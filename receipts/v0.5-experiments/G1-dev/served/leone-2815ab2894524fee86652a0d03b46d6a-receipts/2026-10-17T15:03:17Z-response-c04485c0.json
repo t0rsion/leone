@@ -1,0 +1,28 @@
+{
+  "claim": {
+    "schema_version": 1,
+    "receipt_id": "c04485c0-1b81-4180-9db5-e8d1286a4fac",
+    "created_utc": "2026-10-17T15:03:17.289433526Z",
+    "engine_version": "0.4.0",
+    "model_sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+    "request_sha256": "16398dbfe07cb6c7d79c72cf74abb384dbfbf4b844af847ab4575dcf56ca6654",
+    "prompt_tokens_sha256": "40d2fa017589464c0727b73ff1eac8c69725232ced1f1b51eff2a9dbd1c27d3b",
+    "response_tokens_sha256": "e5bcde96cf2cce2eb93b9605fdb4fc36009909a539c662b054633672d66b13ca",
+    "transcript_sha256": "4c823cea71e5aa4a8f608bb9f470b50268115446c11484c0042db90aa580f9ff",
+    "seed": 0,
+    "prompt_tokens": 15002,
+    "generated_tokens": 1,
+    "finish_reason": "length",
+    "cancelled": false,
+    "session": {
+      "session_id": "a6557170-a474-46ff-b78c-06da6e6dd8a5",
+      "reuse_class": "cold",
+      "cached_tokens": 0,
+      "reused_tokens": 0,
+      "replayed_tokens": 0,
+      "computed_tokens": 15002
+    }
+  },
+  "public_key_ed25519": "5fe8ae99b38fe08976e49b8fb15d352f587f0951b4ee5a70a5e88ae0642bd53c",
+  "signature_ed25519": "b2f15e9e962dba73b4a71ddd2f44fdec78c02a8d1034c203085cacf863e8ff633ef4d680f99e9f72f817f5e3392533a62624b4322ea1f47767cc8ccb76f22807"
+}

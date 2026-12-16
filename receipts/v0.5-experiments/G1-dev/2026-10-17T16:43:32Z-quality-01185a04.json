@@ -1,0 +1,53 @@
+{
+  "schema_version": 6,
+  "receipt_id": "01185a04-8190-4720-86e6-38cde6c3a685",
+  "created_utc": "2026-10-17T16:43:32.349621772Z",
+  "corpus": {
+    "name": "models/quality-long-v3.txt",
+    "sha256": "a4f81b97182b0fb2f48c1e58c14e9ffee8f8e4472aa2742ecf39dd84ac8d95b8",
+    "n_prompts": 1,
+    "n_tokens_scored": 5120
+  },
+  "oracle": {
+    "description": "Single-branch decode through the same engine and KV precision",
+    "artifact_sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+    "engine": {
+      "name": "leone",
+      "git_commit": "60b74954861f78f5d3aeccdf1d85e42cbda76b39"
+    },
+    "dtype": "f16"
+  },
+  "subject": {
+    "model_artifact": {
+      "sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+      "path": "models/Qwen3.5-9B-official-c2022362-Q4_K_M.gguf"
+    },
+    "engine": {
+      "name": "leone",
+      "git_commit": "60b74954861f78f5d3aeccdf1d85e42cbda76b39"
+    }
+  },
+  "execution": {
+    "backend": "cuda",
+    "platform": "linux-x86_64",
+    "target": "x86_64-unknown-linux-gnu",
+    "profile": "release",
+    "source_tree_dirty": false,
+    "source_commit": "60b74954861f78f5d3aeccdf1d85e42cbda76b39",
+    "source_tree_sha256": "a13d72ab24b16eacdc9924a7082e42f74508abcb30b85800a4b6d8bbe76d255e",
+    "purpose": "gate"
+  },
+  "branch_equivalence": {
+    "sampler_definition": "leone-sampler-2",
+    "definition": "N-branch decode from one shared prefix against each branch decoded alone through the same engine: per-row sha256-tree-4k-1 equality and sampled-token equality",
+    "digest_definition": "sha256-tree-4k-1",
+    "branches": 5,
+    "context_tokens": 131072,
+    "decode_tokens": 1024,
+    "compared_rows": 5120,
+    "mismatching_rows": 0,
+    "token_mismatches": 0,
+    "first_mismatch": null
+  },
+  "sample_count": 5120
+}

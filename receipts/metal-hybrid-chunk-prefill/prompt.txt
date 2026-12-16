@@ -1,0 +1,2851 @@
+# Building a Strong Research Inference Engine for Consumer Hardware — Synthesis
+
+*Compiled 2026-08-18 from seven parallel research reports (this directory, `01`–`07`). Reports `01`, `03`–`07` were produced by Opus agents (`02` by a Sonnet agent after repeated Opus overload failures); three of them also drove Codex (gpt-5.6-sol) as a second opinion. Codex turned out to have no network access, so its facts were ~1 year stale while its reasoning (roofline math, MoE-union arithmetic, KV-rollback model) held up; every report cross-checked its claims against live sources. See §9.*
+
+## Table of contents
+
+1. The one law everything follows from
+2. The bag of tricks — speed
+3. The bag of tricks — memory
+4. Predictive / speculative decoding (and "predictive coding")
+5. Quantization in 2026
+6. What the field looks like right now (engines, hardware, workloads)
+7. Where the gaps are — research opportunities that are still open
+8. Recommended architecture and build order
+9. Method notes and how much to trust each report
+10. Index of the detailed reports
+
+---
+
+## 1. The one law everything follows from
+
+Single-stream decode is a **byte-moving problem, not a math problem**:
+
+```
+tok/s  ≲  η · memory_bandwidth / bytes_touched_per_token
+```
+
+`bytes_touched_per_token` = active weights + KV read for the active sequences + any weights that had to cross a slow wire (PCIe, DDR). Prefill is the opposite regime — compute-bound GEMM. Every technique in this synthesis is either (a) fewer bytes per token, (b) faster wire for those bytes, (c) more useful work per byte (batching, speculation), or (d) closing the gap between measured η and 1.
+
+Two measured facts anchor how much headroom exists (report `01` §2, `04` §1, `05` §0):
+
+- **η falls as hardware gets wider.** From llama.cpp's community tables (Llama-2-7B Q4_0, batch-1): M1 80%, RTX 4080 76%, RTX 4090 71%, RTX 5090 62%, M2/M3 Ultra ~44%, A100 36%, H100 31%. An H100 delivers *less* batch-1 throughput than a 5090. This is the "wave problem": a GEMV over a 4096² W4 layer is ~32 CTAs on a 128-SM GPU. Consumer GPUs are therefore the *sweet spot* for batch-1 work, and 25–40% of roofline is still on the table.
+- **4-bit paths realize ~75% of roofline vs ~93% for bf16.** The gap is dequant cost and fixed overhead (kernel boundaries, launches, host syncs), not bandwidth. Concretely: RTX 5090, Qwen3-8B Q4_K_XL: 10,406 pp / 185.9 tg tok/s vs a ~375 tok/s ceiling.
+
+Corollaries that keep recurring across all seven reports:
+
+- **MoE changed everything.** Qwen3-30B-A3B decodes at 234 tok/s on a 5090 — faster than the dense 8B — because ~3B params are active. Nearly every model people run in mid-2026 (gpt-oss-120b, Qwen3.x MoEs, GLM-5.x, Kimi K2.x, DeepSeek V3.x/V4, MiniMax M2/M3, Gemma 4 MoE) is sparse MoE. Decode speed tracks **active params × bandwidth of wherever the experts live**.
+- **Prefill, not decode, is the consumer pain point.** 5090 prefill:decode ratio ≈56:1 vs M4 Max ≈11:1; Strix Halo 340 tok/s prefill vs DGX Spark 1700 on the same model despite similar decode; an 84 s cold vs 1.0 s warm prompt on a Mac (an 80× prompt-cache swing). Agentic/coding workloads re-prefill constantly.
+- **The faster the hardware, the more the software overhead matters.** llama.cpp's own CUDA fusion work gained +36–43% on the 5090 vs +17–27% on the 4090.
+
+---
+
+## 2. The bag of tricks — speed
+
+Ranked roughly by value ÷ effort at batch 1–4 on consumer hardware (`05` §5.6, §11):
+
+1. **4-bit (or lower) weights** — divides bytes/token. See §5.
+2. **Kill the bubbles: CUDA graphs → megakernel.** Kernel boundaries cost 1.3–4.5 µs each *and* act as global barriers; existing engines waste ~50% of bandwidth on them at low batch. Fixes, in order: zero-allocation zero-sync steady-state decode loop (sampled token written by GPU into next step's input); CUDA graph capture with a small lattice of shape buckets; SGLang's *Breakable CUDA Graph* (capture with explicit eager breaks) beat `torch.compile` piecewise (1.70× vs 1.45× over eager) at ¼ the code and 3.8–5.2× faster build; and at the frontier the **megakernel** (Hazy Research: whole forward pass as one persistent kernel with an on-GPU interpreter, 78% of bandwidth, 2.5× vLLM at batch 1). Nobody has done a megakernel for *quantized* models on *consumer* SM89/SM120 — an unclaimed gap.
+3. **Speculative decoding** — the only lever that raises arithmetic intensity without adding users. See §4. Realistic consumer gains 1.3–2.5×; it can and does go *negative* if the engine can't detect a losing config.
+4. **The unglamorous fusions**, worth +17–43% measured: gated-MLP GEMV fusion (`σ(W_gate x) ⊙ W_up x` as one kernel), fused TopK-MoE, RMSNorm+following mul/add, RMSNorm+activation-quant, RoPE in the QKV epilogue, residual+norm, concurrent streams for the three independent Q/K/V GEMVs, fused sampler (top-k/top-p/min-p, single launch, no host sync).
+5. **Quantized GEMV done right**: fused dequant using LOP3/`prmt` bit tricks, int8 `dp4a`/tensor-core inner products with on-the-fly activation quant, enough CTAs (split-K, narrow row tiles), pre-permuted layouts for coalesced loads. Kernel families to study: ExLlama (decode-first direct GEMV), Marlin (tensor-core GEMM kept useful down to small M), Machete (CUTLASS mixed-input). GEMV wins at M=1–4, small-M Marlin/Machete at M≈1–32, plain GEMM past ~M=32; "M" can be users, prefill tokens, *or speculative tokens*.
+6. **Attention decode**: split-KV/FlashDecoding with autotuned `num_splits`, GQA head packing; FlashInfer's plan/run split as the model for capture-friendly attention. On Blackwell, FlashAttention-4 (CuTe-DSL) and SageAttention3 are the baselines. Consider **skipping PagedAttention** for VMM-backed virtually-contiguous KV (vAttention) so stock kernels work unmodified.
+7. **Prefix caching** (radix tree, not exact-prefix): 20–95% hit rates on agentic/multi-turn; production Copilot data shows ~90% within a turn, ~55% across turns. Persistent on-disk prompt cache is the single biggest measured user-facing win (`07`).
+8. **Continuous batching + chunked prefill** even for a "single user" — agents fan out many small requests; DGX Spark goes 33.5 → 862 tok/s from c=1 to c=256. Async/overlap scheduling to keep the CPU off the hot path (vLLM V1 / SGLang zero-overhead scheduler).
+9. **Backend per phase**: on Strix Halo, Vulkan wins decode 1.5× (98.7% of measured bandwidth) but loses prefill 2.7× to HIP. Vulkan now beats ROCm on RDNA3/4 decode generally.
+10. **CPU side**: AVX-512/VNNI/AMX (ktransformers), ARM i8mm/SME2, LUT-based low-bit matmul (T-MAC, Vec-LUT — now in llama.cpp), NUMA-local shards, thread pinning, hugepages. Dual-channel DDR5 is ~60–75 GB/s real; 12-channel EPYC ~500 GB/s.
+11. **Grammar-constrained decoding is free if overlapped** (XGrammar/llguidance mask computation is well under token time).
+12. **Power/thermals**: power-limiting during bandwidth-bound decode is nearly free; sustained tok/J and p99 under thermal steady state are what users experience.
+
+---
+
+## 3. The bag of tricks — memory
+
+Four levers (`04` §0): quantization, sparsity (MoE), *residency* (compute where the bytes already live), and KV architecture.
+
+**Offload — the central consumer trick.** The canonical 2026 rig is heterogeneous: attention + shared experts + embeddings on GPU, routed `ffn_*_exps` in system RAM computed on CPU (`--n-cpu-moe`, `-ot "exps=CPU"`; llama.cpp's new `--fit` auto-places). Key quantitative facts:
+
+- Offload is not a cliff but a steep line: `T(f)/T(0) = 1 + f(B_g/B_c − 1)`; with B_g/B_c ≈ 11, moving 12.5% of a model to CPU halves throughput. gpt-oss-120b on a 20 GB GPU: 94 → 60 → 20 tok/s as 0 → 4 → 36 MoE layers move to CPU (reproduced exactly by a two-constant cost model, ~4.25 GB touched/token).
+- **Never stream expert weights over PCIe at batch 1.** Time to move 1 GB: dual-channel DDR5 ≈11 ms, 8-channel ≈2.5 ms, PCIe 5.0 ≈21 ms, PCIe 4.0 ≈41 ms, GPU-resident ≈1 ms. Compute host-resident experts on the host (ktransformers' real win).
+- **Prefetch has a hard deadline**: a 24 MB W4 expert needs ~1 ms over PCIe 4; an attention block gives ~300 µs of lead. "99% router prediction accuracy" claims must be re-scored as deadline- and byte-weighted recall. Expert predictability is a *per-model* property that trades off against load balancing (arXiv:2505.16056) — profile before building a predictor.
+- Batching and speculative verification are *MoE infrastructure*: they raise effective batch so expert-major GEMMs and cache reuse pay.
+
+**Unified-memory boxes**: Apple (M4 Max 546 GB/s, M3 Ultra ~819 spec but ~44% η at batch 1), Strix Halo 128 GB (~212 GB/s measured; Qwen3-235B Q3 at 16 tok/s), DGX Spark (273 GB/s, gpt-oss-120b 60 tok/s decode, ~1950 prefill). Similar decode, 5× apart on prefill.
+
+**Multi-GPU without NVLink**: PCIe TP scales ~0.70–0.75× on PCIe 4; layer/pipeline split or expert-parallel (each device owns disjoint experts) maps far better; put the *draft model on GPU 1* to avoid per-layer collectives; auto-detect negotiated PCIe width. llama.cpp `--split-mode row` is deprecated, `tensor` experimental and unimplemented for MoE.
+
+**KV cache**: paged blocks with GPU block tables, COW/refcounts, prefix hashing; KV quantization (q8_0 usually free — but *not* universally: Gemma-4-MoE q8_0 KLD 0.377 vs Qwen3.6 <0.04, so precision policy must be per-architecture, ideally measured at load; asymmetric K/V precision; ExLlama's Hadamard-rotated Q4 cache); eviction/compression (StreamingLLM/H2O/SnapKV/PyramidKV/KVzip) — beware, they fail on multi-turn/reasoning-faithfulness axes while aggregate accuracy looks fine (SCBench); MLA (68.6 KiB/token vs GQA's 320) and post-hoc MLA conversion (TransMLA); sliding-window ring buffers; cross-layer sharing; host/NVMe KV tiers (LMCache, Mooncake, SGLang HiCache, llama.cpp `--cache-ram`); Strata's finding that hierarchical KV goes I/O-bound on *layout fragmentation*, not bandwidth.
+
+**The KV abstraction is already obsolete.** A single 2026 model mixes softmax KV, MLA latent KV, sliding-window KV, Mamba/DeltaNet recurrent state, conv state, per-layer-group RoPE/NoPE, sparse-attention indexer state. Memory planning, paging, eviction, offload, prefix caching, and speculative rollback must be per-state-kind; forking a sequence *copies* recurrent state rather than refcounting blocks. Prefix caching and speculative rollback for recurrent state remain unsolved at production quality (MiniMax M2 reverted to full attention citing exactly this).
+
+**Activation sparsity** (PowerInfer, Deja Vu, TEAL) is dormant as a product direction — MoE displaced it — though 2026 mechanistic results (90% free sparsity, inter-layer neuron dependencies) and one real kernel (Celty) keep it alive as research.
+
+---
+
+## 4. Predictive / speculative decoding (and "predictive coding")
+
+**The contract.** Something proposes tokens; the target scores them in one batched pass; a verification rule (modified rejection sampling — provably lossless, acceptance = TV overlap) decides how many to commit. Draft models, MTP heads, EAGLE, n-gram lookup, block-diffusion drafters are all pluggable proposal backends. Build the contract, the exact sampler, KV rollback, and the instrumentation first (`03` §8, §11).
+
+**State of the art moved (2026).** Autoregressive feature-level drafters (EAGLE-3, ~4–5 accepted tokens/round) gave way to **block-parallel / semi-autoregressive drafters** — DFlash (Feb 2026, >6× on Qwen3-4B/8B) → DFlare / Domino / DSpark / DominoTree / JetSpec / PCTree — producing a whole draft block in one pass with 9–11 accepted tokens/round on low-entropy tasks. Diffusion LMs' real 2026 impact is as *drafters behind an exact AR verifier*, not as replacement decoders (Mercury/LLaDA2.0 remain separate execution modes). All three major engines ship these: llama.cpp's `common_speculative_type` now has DRAFT_SIMPLE / EAGLE3 / MTP / DFLASH / DSPARK plus five n-gram variants, chainable, with `--spec-*` flags; vLLM and SGLang register `dflash`/`dspark`.
+
+**MTP heads are the free win** — where they exist. Verified from configs: GLM-4.6 and DeepSeek-V3.2 have `num_nextn_predict_layers=1`; **Kimi-K2 has 0**; Qwen3-Next has no such field. Check per checkpoint. Community measurement: built-in MTP gives a clean 1.4–2.2× where separate drafts fail.
+
+**Three hard truths for consumer hardware:**
+
+1. **MoE breaks the "verification is free" argument.** γ draft tokens activate the *union* of their experts: `U(γ) = 128·[1 − (15/16)^γ]` → 6.45× expert traffic at γ=8 for a 128-expert/8-active model. With CPU-offloaded experts, γ=8 is a *net slowdown* (0.67×) and **γ=1 is optimal (1.80×)**. AcceptMoE-style expert restriction fixes it but is no longer lossless. On a 3090 with Qwen3.6-35B-A3B, 19 draft configs were *all* slower than the 135 tok/s baseline.
+2. **Speculation frequently makes things slower.** "Lossless but Not Free" (2607.17283): 3 of 5 consumer configs decelerated; best case 1.61×; one failure because a quantized Metal backend ran "parallel" verification serially. Define `ρ_M = t_T(M)/t_T(1)`; ρ₈≈8 means the backend is serial and speculation cannot help.
+3. **Expect 1.3–2.5× end to end**, with real outliers on repetitive/agentic text (prompt-lookup, suffix decoding, Oilbird-style tool-call retrieval 4.4×) and low-entropy math/code. Anything >4× needs inspection of baseline, bonus token, sampling mode, and target utilization.
+
+**Recommended build order** (`03` §11): instrumented batched-verification baseline → exact linear sampler (bonus token, FP32 log-space acceptance, residual sampling, EOS/grammar correctness, paged-KV rollback as a transaction) → proposal registry with ordered fallthrough (suffix → hidden-state retrieval → native MTP → block drafter → external draft → none) → free retrieval backends before any learned drafter → generic auxiliary-head loader → **~10 s startup autotuner + online EWMA controller** (enable only if `t_T(1)·τ_safe / C^p90 > 1.10`; disable/shorten when losing; re-explore every 32–128 blocks) → semi-AR block drafter → offload-aware (union-aware γ, grouped expert GEMMs) → ragged verification → fixed-template trees last.
+
+**"Predictive coding".** Searched explicitly (`06` §7): **no paper connects predictive coding / free-energy to speculative decoding**, despite the near-exact correspondence (draft = prediction, verification = prediction error, accepted length = surprise). Adjacent 2026 work: FEP-derived temporal memory fixes MoE routing at domain transitions (2605.00604, unreplicated); Free Energy Heuristics for when-to-think (2606.15877); OasisKV using speculative lookahead as a KV prefetch oracle; SparDA forecasting next-layer KV needs; PixelPrune (classical residual predictive coding for token pruning). The unclaimed generalisation: **treat every predictable quantity in the pipeline — next tokens, KV blocks, expert routes, output length, sparse indices, tool calls — as a prediction with an explicit correction budget**, controlled by one online estimator. Adjacent: token-level cascades (PyroDash) are structurally the convergence of routing and speculation.
+
+---
+
+## 5. Quantization in 2026
+
+*(Summary from `01` §6 and `06` §5; see `02-quantization.md` for the full GGUF struct-level detail, EXL2/EXL3 internals, MLX/bitsandbytes formats, kernel derivations, and bit-width/recipe tables.)*
+
+**Unifying view.** All layer-wise PTQ minimises `‖(W−Ŵ)X‖²_F = tr((W−Ŵ)H(W−Ŵ)ᵀ)`, `H=E[xxᵀ]`. GPTQ = sequential column quantization with damped-Cholesky error feedback (provably Babai's nearest-plane); AWQ = per-channel scale search; **llama.cpp's imatrix is exactly `diag(H)`**; QuaRot/SpinQuant/FlatQuant = rotations that make coordinates isotropic so scalar/block quantizers approximate the full-Hessian objective; QTIP/EXL3 = rotate then trellis-code.
+
+**Where the field is:**
+
+- **Datacenter: microscaling FP won.** NVFP4 (group 16, E4M3 block scale, ~4.5 bpw) and MXFP4/MXFP8 (group 32, E8M0 scale, 4.25 bpw). Dominant recipe: NVFP4 on MoE experts + FP8 attention. gpt-oss ships MXFP4 natively; Kimi K2-Thinking ships QAT INT4; Nemotron 3 NVFP4. **Checkpoints now arrive quantized**, so dequant-fused GEMM is the common path. Two software tricks (Overflow-Aware Scaling, Macro Block Scaling; 2603.08713) close the MXFP4→NVFP4 gap to <1%; naive QuaRot on MXFP4 loses most of its benefit — use block rotation (2511.04214).
+- **Consumer: three frontiers.** (1) GGUF k-/i-quants with imatrix remain the practical Pareto default across CPU/GPU/Metal; (2) **trellis/vector quantization shipped in production on both GPU (ExLlamaV3 v1.0.0, July 2026, fused Viterbi quantizer — hours on one 4090 vs AQLM's ~720 A100-hours) and CPU (ik_llama.cpp `IQn_KT`)** — the accuracy frontier at 2–4 bpw and the only thing coherent at 1.6–2 bpw, but ALU-heavy and *not always a win* (ik's `iq4_kt` loses to `iq4_ks` on both PPL and speed on Qwen3.6-27B); (3) learned post-processing (DWQ/AWQ/GPTQ/dynamic per-tensor bit allocation à la Unsloth UD) is the cheapest quality win at 3–4 bit.
+- **Bit-width choice**: ParetoQ finds a sharp learning transition between 2 and 3 bits — ≥3-bit PTQ works, ≤2-bit needs training. GSQ (2604.18556) gets VQ-class 2–3-bit accuracy with plain group-wise scalar weights so existing INT kernels work — the most engine-friendly 2026 result. GPTQv2 is strictly better than GPTQ at the same cost.
+- **QAT existence proofs**: Gemma 3 QAT (~5k steps) makes Q4_0 near-lossless; BitNet Distillation converts off-the-shelf Qwen3 to 1.58-bit; BitNet v2 adds native 4-bit activations via an online Hadamard (same primitive QuaRot needs).
+- **Activation quant**: W4A8KV4 (QServe/LiquidGEMM) is where dequant overhead disappears on current tensor cores; MXSens reaches W4A4KV4 without rotation.
+- **CPU low-bit**: T-MAC / Vec-LUT / T-SAR lookup-table matmul; hand-tuned AVX-512/AMX still beats generic LUT by 2.2×.
+- **MoE quantization** is hard (rarely-routed experts see no calibration): MoEQuant, AlphaQ (calibration-free per-expert bits), GEMQ (refit router after quant — the MLX "router picks wrong experts at Q4" complaint), Dynamic Expert Quantization as an online serving policy, REAP expert pruning.
+- **Evaluation traps**: use KL-divergence vs a BF16 reference, not just perplexity (ExLlamaV3's `eval/qbench.py` is the only cross-engine tool found); **low-bit reasoning models preserve accuracy but emit longer chains of thought** (2606.25519) — measure tokens; factual recall survives compression while reasoning/agentic performance degrades 10–15% at 4-bit.
+- **Nobody optimises for latency.** Every quantizer minimises quality loss under a *storage* budget; none puts measured kernel latency in the objective, uses different execution formats for prefill vs decode, or conditions bit allocation on where a tensor will run (CPU expert vs GPU attention).
+
+---
+
+## 6. What the field looks like right now
+
+**Engines (`01`).** Consolidation is over: TGI archived (2026-03), DeepSpeed-MII dormant, AutoGPTQ/AutoAWQ/ipex-llm archived, ExLlamaV2 archived for V3, TRT-LLM dropped its TensorRT backend, MLC-LLM on life support. Six live centres of gravity: **llama.cpp/ggml, vLLM (V1), SGLang, TensorRT-LLM, MLX, ExLlamaV3** — plus **FlashInfer** under three of them. Surprises: Ollama *reversed* and now shells out to upstream `llama-server` (its Go engine survives only for Apple/MLX); MLX has a working CUDA backend and Windows support; SGLang's Breakable CUDA Graph beat torch.compile; ktransformers' kt-kernel is upstreamed into SGLang; llama.cpp gained `--fit`, `--cache-ram`, `-ncmoe`, ten speculation modes, per-position acceptance metrics. Two codebases to read first: **nano-vLLM** (~1,200 lines, whole control path legible) and **ExLlamaV3's kernels**.
+
+**Hardware (`07`).** RTX 5090 (32 GB, 1.79 TB/s), RTX PRO 6000 96 GB, used 3090s, Apple M4/M5 Max/Ultra, Strix Halo 128 GB, DGX Spark, Intel Arc B60, high-RAM EPYC boxes for MoE. Consumer multi-device is latency-bound (dual Arc over x4 slower than single; Strix Halo RPC no gain from Thunderbolt).
+
+**Workloads.** Reasoning models (long decode, high length variance), agentic coding (many small parallel requests, ~55% cross-turn KV hit rate, constant re-prefill, tool calls), long context (32k–256k prompts). Session, not request, is the scheduling unit.
+
+**Community pain points, ranked (`07` §5):** prompt processing on CPU/Apple/AMD; the VRAM cliff and hand-tuned `-ot` regexes; fragile prompt caching; backend fragmentation and regressions (ROCm/Vulkan/SYCL/CUDA-graph leaks); server-side multimodal and structured output half-finished; no real TP/EP in llama.cpp; ExLlamaV3 no ROCm; sampler semantics differ per engine; model support lag (new archs land in forks first).
+
+**Architecture trends the engine must absorb (`06` §6, Trends):** sparse attention is now *in the checkpoint* (DeepSeek DSA, MiniMax MSA, GLM-5) → engines need a pluggable **indexer subsystem**; hybrid linear attention (Qwen3-Next, Kimi Linear, Nemotron-H) *and* its counter-trend (MiniMax M2 back to full attention because low-precision state, prefix caching, and speculation break); MLA; fine-grained MoE with shared experts; per-layer-group windows/RoPE/NoPE; MTP heads; VLMs; 1M+ context; small on-device models (Gemma 3n MatFormer/PLE).
+
+---
+
+## 7. Where the gaps are — still-open research opportunities
+
+Struck from the list because they closed in the last year: better low-bit codebooks (trellis shipped), generic CPU/GPU MoE offload, generic host-RAM KV tiering, generic prefix reuse, a portable tensor IR.
+
+Open, roughly ranked by (novelty × consumer impact) ÷ effort. Each is a defensible thesis for a research engine:
+
+1. **Rate-distortion-*latency* quantization + dual-layout execution from one checkpoint.** Allocate bits to minimise `quality_loss + λ·T_decode + μ·T_prefill + ν·bytes` with *measured* kernel latency on the target device, and carry/derive both a GEMV-shaped decode layout and a tensor-core prefill layout without doubling storage. Direct evidence the current objective is wrong: `iq4_kt` losing to `iq4_ks` on both axes. Extend to **placement-aware** bit allocation: a CPU-offloaded expert (RAM-bandwidth-bound) and a GPU-resident attention tensor deserve different bit policies within one checkpoint, yet placement (`-ot`) and quantization are decided by different tools at different times. Also make MoE **router protection the default** — routers are the most quantization-fragile component across every independent finding. (`01` §10.1–2, `02` §17)
+2. **Megakernel × 4-bit × consumer GPU.** Persistent kernel, on-GPU interpreter, SMEM paging, dependency counters instead of kernel barriers; measured headroom 50% → 78% of bandwidth. Unclaimed at this intersection. (`05` §3.3, §11)
+3. **Cost-model-driven heterogeneous MoE scheduler.** Per-tensor bytes, per-device bandwidth, negotiated PCIe width, online expert activation frequency, deadline-aware prefetch with a kill switch, quantization as a *placement* dimension (Q2 transfer form / Q4 CPU form / Q4 GPU-resident form), expert-parallel across cheap interconnects, and continuous batching that coexists with CPU offload — the empty niche between llama.cpp and vLLM. (`04` §12, `07` §7)
+4. **Adaptive speculation as a control problem** — per request *and per phase*, union-aware γ for MoE, serial-verification detection, exact-vs-constrained routing modes with excluded-mass telemetry. Nobody closes the loop today. (`03` §11)
+5. **Transactional speculative KV pages** as a clean abstraction: branch-local staging, zero-copy commit of the accepted path, partial-page COW, device-side accepted-length commit under fixed CUDA graphs; extended to recurrent state (unsolved). (`01` §10.3)
+6. **Generalized state allocator**: KV / MLA latent / SWA ring / SSM state / conv state / indexer state as first-class kinds with per-kind paging, eviction, offload, prefix caching, and rollback; a unified budget shared across eviction, quantization, prompt compression, and agent memory under a rate-distortion objective (proposed — TriRoute, MoE-nD — but not built). (`04` §12, `06` Trends)
+7. **Quality-aware asymmetric KV tiering**: per-layer/per-head K vs V schemes from online sensitivity, migration overlapped with attention, a reported quality-risk score, and rigorous recompute-vs-retain-vs-compress-vs-evict comparison. (`01` §10.4)
+8. **Prefill on low-bandwidth devices**: chunked prefill, persistent cross-session prompt cache, disk-backed KV, prefill-on-GPU-while-decode-on-CPU pipelining, per-phase backend selection. Highest user-facing value on Apple/AMD/unified-memory boxes. (`07` §7)
+9. **Predictive-coding-flavoured unified predictor** (§4) — every predictable quantity as a prediction with a correction budget. Unclaimed conceptual framing.
+10. **A credible cross-engine evaluation suite** — KLD vs BF16 with exact bpw accounting, roofline efficiency reported every run, crossover surfaces rather than single winning points, energy and thermal steady state, published losing configurations. Arguably the field's biggest missing piece; no apples-to-apples vLLM-vs-SGLang 2026 comparison exists publicly. (`01` §11)
+
+---
+
+## 8. Recommended architecture and build order
+
+Consensus across reports `01` §11, `04` §12, `05` §10–11, `03` §11:
+
+**Stack.** Rust (or C++) for runtime, scheduler, allocator, server, tokenizer — with an explicit no-allocation, no-sync steady-state decode loop; a thin C ABI to hand-written CUDA (and later Metal) for the ~10 kernels that matter (quantized GEMV, quantized GEMM, attention prefill, attention decode, fused MoE, RMSNorm+quant, RoPE, fused SwiGLU, sampler, KV copy); TileLang or Triton for portability/prototyping (FA4 itself is CuTe-DSL in Python — Python-hosted kernel DSLs are no longer a compromise); FlashInfer as the highest-leverage optional dependency (SM12x fused-MoE/FP4 kernels, plan/run architecture); GGUF/AWQ/EXL3 as *importers* repacked into your own execution layouts — do **not** wrap ggml as the core; Python bindings off the hot path; Vulkan as the portability backend later. CUDA first, but design the IR and memory model so Metal stays credible.
+
+**MVP scope.** One Llama/GQA dense architecture + one DeepSeek-style MoE; RTX 4090/5090; batch 1–4; paged (or VMM-contiguous) KV; graph capture with eager breaks; internal repacking; *one* genuinely new contribution from §7. Not MVP: Metal, Vulkan, multimodal, LoRA multiplexing, cluster serving, every architecture.
+
+**Build order** (merged):
+
+1. Roofline instrumentation first — every run reports tok/s, `BW / bytes_per_token`, η, bytes/token per operator class, H2D/D2H bytes, KV bytes, active params, cache hit rate.
+2. Zero-alloc / zero-sync decode loop; "0 CPU↔GPU syncs per token" as a test.
+3. Quantized GEMV with fused dequant (LOP3, dp4a/tensor cores); measure the 4-bit gap.
+4. CUDA graph capture with a bucket ladder; then the obvious fusions.
+5. Paged FP16/FP8 KV + continuous batching + chunked prefill; fused GPU sampler; grammar masks overlapped.
+6. Prefix caching (radix), persistent on disk.
+7. Speculative contract: batched verification + exact sampler + KV rollback + instrumentation → free retrieval drafters → MTP/aux-head loader → autotuner → block drafter.
+8. Tensor-class-aware placement (dense attn / shared experts / routed experts / embeddings / LM head / KV / recurrent state / scratch — `gpu_layers=N` is not expressive enough) → CPU-resident experts with real CPU kernels → GPU expert cache + byte telemetry → router-aware prefetch with kill switch → layer split across GPUs.
+9. Generalized state kinds (SWA/MLA/cross-layer/SSM/DeltaNet), KV quant policy per architecture, hierarchical KV tiers; NVMe last.
+10. Then the research contribution proper (megakernel, RD-latency quantizer, unified predictor, …).
+
+**Traps.** Building a compiler before one execution idea; a 2-bit format without a faster kernel; PCIe weight streaming at batch 1; unstructured sparsity; optimising only mean tok/s; claiming 128K because allocation succeeded; Python in the decode loop; duplicating a datacenter scheduler for one user; comparing quantizations without downstream (KLD/task) quality; comparing a fused speculative path against an unoptimized baseline; expecting seed-identical text under rejection sampling.
+
+**Evaluation harness.** Record model/artifact hashes; quantizer commit, calibration corpus, effective bpw *by tensor class*; GPU clocks/power/driver; cold and warm TTFT; pp throughput; p50/p95/p99 ITL; batch 1/2/4; context 128/2K/8K/32K/128K; peak VRAM/RAM; PCIe bytes; physical and effective bandwidth vs roofline; J/token and thermal steady state; capture/compile time; speculative acceptance per depth and wasted verified tokens. Quality: perplexity + KLD + task suites sensitive to quantization and context (reasoning, code, multilingual, multi-needle, long generation), plus *tokens emitted* for reasoning models.
+
+---
+
+## 9. Method notes and how much to trust each report
+
+- **Coverage.** ~500 sourced URLs across the seven reports; ~56k words. Reports `01`, `03`, `04`, `05`, `07` were written after WebSearch quota was exhausted mid-session, so those agents fell back to direct WebFetch of GitHub, arXiv, OpenAlex, HF `config.json`s, and vendor pages — which if anything raised the share of primary sources. Reddit is blocked to fetch; community numbers come from GitHub discussions and benchmark sites instead.
+- **Codex (gpt-5.6-sol) had no network access.** Its reasoning was consistently good (roofline, wave counts, GEMV/GEMM crossover, MoE union arithmetic, transactional KV rollback) and its facts consistently ~a year stale (thought ExLlamaV2 current, Ollama going Go-native, MLX Apple-only, TGI alive, trellis quantization an open opportunity, activation sparsity promising, `--split-mode row` current). Every report tabulates the divergences and sided with live sources. Treat this as a general rule: trust an offline model's derivations, verify its facts.
+- **Freshness caveat.** Many cited results carry 2606–2608 arXiv IDs — weeks-old preprints; treat reported speedups as author claims pending replication. Report `06` flags these individually.
+- **Where reports disagree with each other**: `05` quotes EAGLE-3 paper speedups (3–6.5×) and a 3.2× M3 Max measurement, while `03` and `07` document consumer configurations that got *slower*. Both are right about their conditions; the synthesis's position is the conservative one — 1.3–2.5× typical, self-tuning mandatory.
+
+---
+
+## 10. Index of the detailed reports
+
+| File | Topic | Words | Highlights |
+|---|---|---|---|
+| `01-engine-landscape.md` | 30+ engines, what makes each fast, roofline-efficiency table, gaps, recommended architecture, Codex-vs-web divergence table | ~9.7k | Ollama reversal; BCG > torch.compile; trellis shipped; η vs bandwidth curve |
+| `02-quantization.md` | GGUF struct/format detail, EXL2/EXL3, MLX, bitsandbytes, FP8/NVFP4/MXFP4, kernels, QAT, KV/MoE quant, evaluation, bit-width breakpoints, recipes | ~9.5k | GGUF block structs; EXL3 Viterbi quantizer; MXFP4 block-rotation trap; ParetoQ 2–3 bit transition; MoE router fragility |
+| `03-speculative-decoding.md` | Math, taxonomy, 2026 block drafters, MTP verification per checkpoint, MoE-offload union math, engine status from source, autotuner design | ~8.2k | γ=1 optimal under MoE offload; 3/5 consumer configs slower; build order |
+# Kernels, Scheduling and Low-Level Systems Techniques for Fast LLM Inference
+
+*Survey compiled 2026-08-18, oriented toward building a new research inference engine for consumer hardware (1–2 consumer GPUs, Apple Silicon, x86/ARM CPUs).*
+
+---
+
+## 0. The frame: two regimes, one roofline
+
+Almost every technique below is explicable from one equation. For a decode step at batch size `B`, the GPU must read all model weights (plus the KV cache for the active sequences) from DRAM once, and does roughly `2 * P * B` FLOPs against `P` bytes-ish of weight traffic. Arithmetic intensity is therefore ~`B` FLOP/byte in fp16 and ~`4B` in 4-bit. Every modern accelerator has a ridge point far above that:
+
+| Device | BW (GB/s) | Dense BF16 TFLOP/s | Ridge (FLOP/byte) |
+|---|---|---|---|
+| RTX 4090 | 1008 | ~165 (330 w/ sparsity) | ~165 |
+| RTX 5090 | 1792 | ~210 dense BF16 (FP4 ~1.6 PFLOPS eff.) | ~120 |
+| H100 SXM | 3350 | ~990 | ~295 |
+| B200 | 8000 | ~2250 | ~280 |
+| M4 Max | 546 | ~34 (GPU FP16) | ~60 |
+| Ryzen AI Max+ 395 (Strix Halo) | ~256 | — | — |
+| DGX Spark (GB10) | ~273 | — | — |
+| Desktop DDR5-6000 dual channel | ~90 theoretical, 60–75 real | — | — |
+
+So **decode at B=1 is a pure memory-bandwidth problem** and **prefill is a compute problem**. The upper bound for decode is `tok/s ≤ BW / bytes_read_per_token`. An 8B model at Q4_K_M is ~4.7 GB; on a 4090 (1008 GB/s) the ceiling is ~214 tok/s and llama.cpp realistically hits 120–150, i.e. 60–75% of theoretical. On a 5090 (1792 GB/s) the same model ceilings around ~375 tok/s and llama.cpp measures 185.9 tok/s for Qwen3-8B Q4_K_XL — i.e. **the consumer 4-bit decode path is leaving 25–50% of bandwidth on the floor**. That gap is where a new engine wins, and §9.2 shows it is dequantization and fixed overhead, not bandwidth.
+
+The two headline structural facts:
+
+1. **You cannot beat the roofline, you can only approach it.** Approaching it means: fewer passes over weights, larger effective batch (speculation, MoE routing tricks), lower bytes/param (quantization), and eliminating everything that makes the memory pipeline go idle (kernel boundaries, launch gaps, CPU stalls).
+2. **At batch 1 on a consumer GPU the GPU is idle most of the time anyway** — a Llama-1B forward pass on H100 is ~1 ms of *actual* work and existing engines spend ~50% of bandwidth. Anything that fills those bubbles (megakernels, speculative decoding, async scheduling) converts directly into tokens.
+
+---
+
+## 1. Attention kernels
+
+### 1.1 The FlashAttention lineage
+
+**FA1** (2022) tiles and uses online softmax so `S = QK^T` is never materialized. **FA2** (2023) fixes work partitioning — parallelize over sequence length too, fewer non-matmul FLOPs, less shared-memory traffic between warps; still the fallback everywhere pre-Hopper and the basis of PyTorch SDPA. **FA3** (2024) adds Hopper machinery: producer/consumer **warp specialization**, **TMA** bulk async copies, async `wgmma`, and softmax/GEMM interleaving so exp2 work on the SFU overlaps tensor-core work.
+
+**FA4** (arXiv 2603.05451, March 2026) targets Blackwell around a premise worth internalizing — *asymmetric hardware scaling*. Blackwell tensor cores handle 128×256×16 tiles (~4× Hopper's) but shared memory and the exponential unit did not scale proportionally. So FA4 (a) **software-emulates the exponential** instead of using the SFU, (b) uses **conditional softmax rescaling** to skip provably-unnecessary rescales, (c) uses **tensor memory (TMEM)** and **2-CTA MMA** to cut SMEM traffic and backward-pass atomics, and (d) is written **entirely in CuTe-DSL embedded in Python**, compiling 20–30× faster than C++ CUTLASS templates. Result: **1605–1613 TFLOP/s on B200 (~71% utilization), 1.3× cuDNN 9.13, 2.7× Triton**. Caveat for this audience: FA4 needs SM100/SM103 and CUDA 12.8+ — **consumer Blackwell (SM120, RTX 5090) is not a target** and has no `tcgen05`/TMEM.
+
+**The consumer lesson:** FA3/FA4 machinery is largely unavailable on SM89 (4090) and SM120 (5090), and a hand-written Ampere-style kernel gets very close. gau-nernst's from-scratch 5090 kernel, using only `cp.async`, `ldmatrix` and swizzled SMEM:
+
+| Version | Technique | TFLOP/s | % of SOL |
+|---|---|---|---|
+| v1 | tiled + `cp.async` + `ldmatrix` | 142.9 | 68.2% |
+| v2 | + XOR shared-memory swizzling | 181.1 | 86.5% |
+| v3 | + 2-stage `cp.async` pipelining | 189.8 | 90.6% |
+| v4 | + `ldmatrix.x4` (32B loads) | 194.3 | 92.8% |
+| v5 | + drop redundant V double-buffering | 197.7 | **94.4%** |
+
+Same machine: PyTorch SDPA 186.7 (89.1%), `flash-attn` 190.6 (91.0%), cuDNN 203.6 (97.2%). Two lessons: **swizzling alone is worth ~27%**, and **instruction issue rate, not memory, becomes the limiter** on modern consumer parts — prefer fewer, heavier instructions.
+
+### 1.2 Decode attention: split-KV and GQA packing
+
+At decode the query is one token, so the (batch × heads × query-blocks) grid collapses to (batch × heads) — on a 4090 with 32 heads at batch 1 you occupy 32 of 128 SMs. **FlashDecoding** applies split-K along KV: compute partial (output, max, sumexp) per chunk, then combine via log-sum-exp in a second pass. Grid becomes `(batch, heads_kv, num_splits)`.
+
+Split-KV is not universally a win: on GPUs where a subset of SMs already saturates DRAM, splitting only adds a reduction pass. Autotune `num_splits` against sequence length and batch — FlashInfer, FA3's split-KV path, and vLLM's Triton backend all do.
+
+**GQA packing is the other half.** With Llama-3-8B's 32 Q heads / 8 KV heads, the 4 query heads sharing a KV head pack into the `M` dimension of an MMA, converting a GEMV into a small GEMM and letting decode use tensor cores at all. This is why GQA ratio is a template parameter in every serious decode kernel, llama.cpp's included.
+
+### 1.3 FlashInfer
+
+FlashInfer (MLSys 2025 best paper) is the closest thing to *the* attention kernel library, now largely NVIDIA-maintained. Ideas worth stealing:
+
+- **Block-sparse row (BSR) as the universal KV format.** Paged KV, ragged KV, radix-tree prefix sharing and sliding-window are all block-sparse matrices with different block sizes, so one templated kernel family covers all of them. *Don't write a separate kernel per cache layout.*
+- **JIT-compiled attention templates** — ALiBi, logit soft-cap, custom masks, on-the-fly RoPE as compile-time functors, not runtime branches.
+- **Plan/run split**: a CPU-side `plan()` computes a load-balanced work partition for the ragged batch into pre-allocated device tensors; `run()` is CUDA-graph-capturable with fixed shapes. This is how you get variable-length batches *and* CUDA graphs.
+- **Cascade attention** for shared prefixes (attend to prefix once with a multi-query kernel, then per-request suffix, merge by log-sum-exp — same primitive as split-KV), and **POD-Attention** fusing prefill+decode for chunked-prefill mixed batches.
+
+Reported: 29–69% ITL reduction vs compiler baselines, 28–30% for long context, 13–17% end-to-end. Supports SM75–SM121, is CUDA-graph and `torch.compile` compatible, and is **vLLM's default attention backend on Blackwell** (FlashAttention remains default on Hopper).
+
+### 1.4 PagedAttention, and the case against it
+
+PagedAttention made KV non-contiguous, killing fragmentation and enabling copy-on-write prefix sharing — the enabling idea for continuous batching at scale. Costs: every attention kernel must walk a block table, plus per-step CPU block-manager work.
+
+**vAttention** (ASPLOS 2025) argues this is unnecessary: use **CUDA virtual memory APIs** (`cuMemCreate`/`cuMemMap`/`cuMemAddressReserve`) to keep KV *virtually contiguous* while backing it with physical pages on demand, so unmodified attention kernels work as-is. Reported **up to 1.23× throughput** over PagedAttention variants of FA/FlashInfer, **up to 1.97× faster generation than vLLM**, 1.45–3.92× faster prompt processing. There's an open vLLM issue (#17612) to adopt it.
+
+For a *new* consumer engine this is a genuine fork in the road. Serving one or two users, block tables buy almost nothing and cost real kernel complexity; VMM-backed contiguous KV lets you use *any* stock kernel including cuDNN and `flash-attn` directly. Caveats: CUDA VMM granularity is 2 MB, and equivalents vary (ROCm has VMM; Metal has heaps + sparse buffers; Vulkan has sparse binding).
+
+### 1.5 MLA and FlashMLA
+
+DeepSeek's Multi-head Latent Attention compresses KV to a 512-dim latent plus 64-dim decoupled RoPE — **656 bytes/token** (512B quantized latent + 16B scales + 128B RoPE) versus tens of KB for MHA. Decode is then effectively MQA over the latent: bandwidth-friendly, arithmetically awkward.
+
+**FlashMLA** on H800 SXM5 / CUDA 12.8: dense decode **up to 3000 GB/s** memory-bound and **660 TFLOP/s** compute-bound; sparse decode (FP8 KV) **410 TFLOP/s**; sparse prefill **640 TFLOP/s** (B200: **1450**); dense MHA prefill on B200 1460 fwd / 1000 bwd. Paged KV, block size 64.
+
+The **Hopper FP8 sparse deep-dive** (Sept 2025) is the best worked bottleneck example I found. Dequantizing FP8 KV on CUDA cores cost **~50 cycles/token** while the tensor-core MMA needed only **~34** — the kernel was *dequantization-bound*. Fix: launch CTAs in **clusters of 2** and exploit MQA's property that all query heads in a token attend to the same K head, so each CTA dequantizes half the K/V and shares it via **Distributed Shared Memory** (`st.async`). Result **250 → 410 TFLOP/s**. Generalizable lesson: **when you quantize the KV cache, check whether you moved the bottleneck from DRAM to the dequant ALU.**
+
+### 1.6 Sparse attention as a kernel problem
+
+- **NSA** — hardware-aligned trainable sparsity (compressed/selected/sliding branches); Triton kernels assign each GQA group to one SM to share the KV fetch. **9.0× fwd / 6.0× bwd at 64k**. **FSA** (arXiv 2508.18224) reorders the loops for **up to 3.5×** over the vanilla NSA kernel.
+- **MoBA** — blockwise top-k routing of queries to KV blocks.
+- **DSA (DeepSeek-V3.2)** — a **"lightning indexer"** (tiny FP8 scorer) ranks KV entries per query; top-k blocks go to real attention. O(L·k) instead of O(L²), **~3–6× cost reduction at 128k** with negligible quality loss. vLLM and SGLang both shipped day-0 support.
+
+At short contexts this matters less than you'd think; at 64k+ where KV traffic dominates weight traffic it matters a lot. The kernel work is top-k selection without materializing scores, plus the gather of scattered KV blocks.
+
+### 1.7 FlexAttention, SDPA, xformers
+
+**FlexAttention** compiles `score_mod`/`mask_mod` Python functions into a **block-sparse Triton kernel**, with a `BlockMask` skipping fully-masked 128×128 blocks (a 1M-token mask costs only ~60 MB). Slightly slower than FA3 on plain causal attention, but a large win on exotic masks — document masking, sliding window + sink, PrefixLM, tree attention for speculative decoding. **Without `torch.compile` it is catastrophically slow**; the mods run eagerly elementwise. **PyTorch SDPA** is the sane Python default but gives no control over KV layout; **xformers** is mostly legacy for inference though it still covers head dims `flash-attn` doesn't.
+
+### 1.8 How llama.cpp does it
+
+The most-deployed consumer engine, so worth studying:
+- CUDA FA has three families selected by compute capability and head dim: **`fattn-vec`** (CUDA-core, tuned for batch 1), a legacy **WMMA** family (Volta), and the modern **`fattn-mma-f16`** family that drops WMMA and issues **`mma.sync` PTX directly** (PR #11583) because WMMA's opaque fragment layout blocked optimization. Templated over head dim and GQA ratio.
+- **Quantized KV is dequantized on the fly inside the attention kernel**, so KV quantization costs bandwidth savings without a separate pass.
+- Metal has its own FA kernels on `simdgroup_matrix`; Vulkan gained FA via `NV_cooperative_matrix2` and now `KHR_cooperative_matrix`.
+- Recurring practical caveat: FA on/off and KV quant type change which kernel path is selected and can swing decode throughput by tens of percent.
+
+---
+
+## 2. GEMM and GEMV for quantized decode
+
+### 2.1 The decode GEMV problem
+
+At batch 1 the "GEMM" is `[1, K] × [K, N]` — a GEMV. There is no data reuse on the weight matrix, so the *only* thing that matters is reading the quantized weights at full DRAM bandwidth and dequantizing them for free. Three requirements:
+
+1. **Coalesced, wide loads.** Weights must be laid out so that consecutive lanes read consecutive bytes — hence weight *pre-packing/interleaving* at load time rather than at kernel time.
+2. **Dequantization must cost ~nothing.** This is where the bit tricks live.
+3. **The reduction must be cheap** — warp shuffles, not shared memory round-trips.
+
+### 2.2 The LOP3 / `prmt` dequantization trick
+
+The canonical trick (Marlin, AWQ, TensorRT-LLM, FasterTransformer all use variants): converting int4 → fp16 with `__int2half` is slow. Instead, note that an fp16 with exponent bits set to `0x64` (i.e. bit pattern `0x6400 | x`) numerically equals `1024.0 + x` for small integer `x`. So:
+
+- Mask out a nibble and OR in the constant exponent in **one `lop3.b32` instruction** (a 3-input arbitrary LUT — `(a & b) | c` in a single op), producing two fp16s from one 32-bit register at a time.
+- Then a single `fma`/`sub` with `-1024.0` (folded into the zero-point) recovers the integer value, and the group scale is applied in the same FMA.
+- `prmt.b32` (byte permute) rearranges nibbles/bytes to fit the tensor-core fragment layout without shifts.
+
+MARLIN (PPoPP 2025) additionally: **asynchronous global weight loads** (`cp.async`) into a **circular shared-memory queue**, **striped partitioning** of the weight matrix across SMs with dual pipelines so that both the memory and compute pipes stay full, and a **GPTQ-compatible pre-permuted layout** so the dequantized fragments land exactly where `mma` wants them. It targets batch 1–64 and sustains **close to 4× over FP16** in the memory-bound regime, degrading gracefully as batch grows (unlike naive int4 kernels which fall off a cliff past batch ~8 because they were only ever GEMV).
+
+### 2.3 The kernel zoo, and which to copy
+
+| Kernel | Target | Notes |
+|---|---|---|
+| **Marlin / GPTQ-Marlin / AWQ-Marlin** | Ampere/Ada, W4A16 | The reference for batch 1–32 mixed-input. ~4× FP16. |
+| **Machete** | Hopper, W4A16 | Marlin rebuilt on CUTLASS 3.5.1 with `wgmma`+TMA; ~29–32% throughput gain over Marlin at ≥3 req/s. |
+| **GemLite** (Mobius/PyTorch) | Triton, W4/W2/W1 A16 | Triton-based, easy to extend to odd bit widths; the pragmatic path if you're Python-first. |
+| **CUTLASS / CuTe** | everything | The substrate. `mixed_dtype` GEMM examples cover W4A16 on Hopper/Blackwell. |
+| **DeepGEMM** | Hopper/Blackwell FP8/FP4/BF16 | JIT-compiled at runtime, per-128-channel scaling, normal + grouped (contiguous & masked layouts) for MoE. **1.4–2.7× CUTLASS** on dense, 1.1–1.3× on MoE grouped; up to **1550 TFLOP/s on H800**. |
+| **ggml MMVQ / MMQ** | consumer, all ggml quants | See below. |
+| **TileLang / Triton** | portable | 20-line GEMMs; TileLang now emits CUDA, HIP, **Metal 4 cooperative tensors**, and LLVM CPU. |
+
+**ggml's design is the one most relevant to a consumer engine.** Two kernel families:
+- **MMVQ** (matrix-vector quantized) — batch 1: one warp per output row, each thread loads a quantized block, calls a fused `vec_dot_q*_q8_1` that dequantizes and dot-products in registers using `__dp4a` (int8 SIMD dot product) where available. The activation is quantized to **Q8_1** on the fly so the dot product happens in int8 and the block scales multiply out at the end.
+- **MMQ** (matrix-matrix quantized) — batch >1: tiles into shared memory, and on CC ≥ 7.5 uses **tensor-core `mma` on int8**, falling back to `dp4a` otherwise. Recent PRs add **NVFP4 `dp4a` and NVFP4 MMQ kernels** for Blackwell.
+
+The general principle: **quantize the activations too (to int8 or FP8) so the inner product runs on integer/low-precision tensor cores**, then apply per-block scales in the epilogue. This is why `dp4a` and `mma.s8` matter far more than fp16 tensor cores for consumer quantized inference.
+
+### 2.4 FP4/FP8 on Blackwell
+
+RTX 5090, RTX PRO 6000, B200/B300 all have **native FP4 tensor cores**. Two competing formats:
+- **NVFP4**: block size 16, FP8-E4M3 per-block scale + FP32 global scale.
+- **MXFP4** (OCP): block size 32, E8M0 (power-of-two) scale.
+
+NVFP4 is meaningfully more accurate (smaller blocks, finer scale encoding); MXFP4 is the portability choice because **AMD MI355X also supports it** — and it's what `gpt-oss` shipped in. Both run through the same FP4 tensor-core datapath at runtime; only the checkpoint metadata differs. Reported: **up to 3.13× throughput over BF16 on B200**, 3.93× on DGX Spark, ~2.5× for W4A4. In vLLM, dense NVFP4 loads directly on Blackwell; MoE NVFP4 needs `VLLM_USE_FLASHINFER_MOE_FP4=1`.
+
+For a consumer engine this is the single biggest hardware-driven opportunity of the 5090 generation: **W4A4 halves both weight traffic and doubles tensor-core throughput**, which is the only way prefill gets substantially faster on consumer parts.
+
+### 2.5 Blackwell/Hopper kernel machinery, briefly
+
+If you do write datacenter-class kernels: **TMA** (async bulk copies with hardware descriptors, no address computation per thread, `cp.async.bulk.tensor`), **`wgmma`** (Hopper, warpgroup-wide async MMA reading operands from SMEM), **`tcgen05`** (Blackwell 5th-gen MMA, 2–4× `wgmma` throughput, accumulator lives in **Tensor Memory (TMEM)** freeing the register file, plus **2-SM/2-CTA MMA** where a pair of SMs cooperate), **hardware block-scaling** for MXFP8/NVFP4 (the scale application is in the MMA instruction), **mbarrier-based producer/consumer warp specialization**, and **cluster / Distributed Shared Memory** (CTAs in a cluster read each other's SMEM). Note: **none of `wgmma`, `tcgen05`, TMEM, or 2-CTA MMA exist on SM89 or SM120**; consumer Blackwell has FP4 MMA and TMA but is otherwise an Ampere-shaped programming model.
+
+---
+
+## 3. Fusion, MoE, and the megakernel frontier
+
+### 3.1 Ordinary fusions (do these first)
+
+The pointwise ops between GEMMs are pure memory traffic. Standard fusion set:
+- **RMSNorm + quantize**: fuse the norm with the FP8/int8 activation quantization that follows, so the activation is written once. ~**7× over unfused RMSNorm** at hidden 16384, ~3× memory reduction.
+- **RoPE fused into the QKV epilogue** (or into the attention kernel's Q/K load). ~**8× over a standalone RoPE kernel**.
+- **SwiGLU / gated MLP**: fuse `silu(gate) * up` and, better, fuse both projections into one GEMM with a fused epilogue. (Fused gate+up as a single GEMM also halves the weight-read launch overhead.)
+- **Residual add + next norm** fused into one pass.
+- **Dequant + GEMM (SplitK)** for skinny shapes: **64–124% average, up to 295% peak speedup on H100**.
+
+Whole-model effects from fusion suites like Liger/Unsloth-style kernels: **+42.8% throughput and −54.8% memory for Llama-3-8B at batch 64**, +25.5%/−56.8% for Qwen2, +27% for Mistral-7B.
+
+At batch 1 the payoff is different but real: each unfused pointwise kernel is a ~2–5 µs launch plus a full round trip of the activation tensor, and a 32-layer model has dozens of them.
+
+### 3.2 MoE
+
+MoE decode is where consumer hardware gets interesting, because only ~1/8–1/32 of the weights are read per token — but they're *scattered*.
+
+- **Fused MoE / grouped GEMM**: one kernel launch performs `E` independent GEMMs with variable `M` per expert. vLLM's `fused_moe` Triton kernel sorts tokens by expert, builds a block→expert map, and each block does a normal tiled GEMM against its expert's weights. PyTorch has a **persistent, cache-aware grouped-GEMM Triton kernel** that keeps a fixed number of CTAs resident and streams work groups to them, improving L2 reuse of expert weights.
+- **DeepGEMM** provides *contiguous-layout* (tokens pre-permuted, expert boundaries aligned) and *masked-layout* (fixed max tokens per expert, mask off the rest — CUDA-graph-friendly since shapes are static) grouped GEMMs.
+- **DeepEP** handles expert-parallel dispatch/combine all-to-all with NVSHMEM, overlapping communication with compute; largely irrelevant for single-node consumer but the *idea* — overlap the expert gather with the previous expert's GEMM — applies to CPU-offloaded experts too.
+- **Routing** itself (top-k over 128–512 experts, per token) is a nontrivial kernel; it must be fused with the softmax/sigmoid and the histogram/scatter that builds the permutation.
+
+For consumer: the winning pattern in 2026 is **hybrid CPU/GPU MoE** — attention + shared/dense weights on the GPU, sparse expert FFNs in system RAM computed on the CPU (llama.cpp `--n-cpu-moe`/`-ot`, KTransformers, kt-kernel). See §7.
+
+### 3.3 Megakernels: the frontier for batch-1 latency
+
+This is the most important recent idea for the consumer/low-latency case and it is deeply under-exploited.
+
+Observation (Hazy Research, "No Bubbles", 2025): a Llama-1B forward pass is **~100 separate kernels**. Even with CUDA graphs, each boundary costs ~1.3–2.1 µs *and*, worse, imposes a **global barrier** — no thread block of kernel *n+1* may start until every block of kernel *n* has retired. That means the memory pipeline drains and refills ~100 times per token. Existing engines achieve ~50% of memory bandwidth on this workload.
+
+Their megakernel fuses the whole forward pass into **one persistent kernel** with:
+- An **on-GPU interpreter**: each SM executes a statically-planned sequence of coarse "instructions" (RMSNorm+QKV+RoPE, attention, O-proj, MLP up/gate, down, ...), 7 instruction types as CUDA templates.
+- **Shared-memory paging**: 213 KB of SMEM split into 13 × 16 KiB pages that instructions explicitly request/release, so the *next* instruction can begin loading weights before the current one finishes.
+- **Explicit dependency counters in global memory** instead of kernel-level barriers.
+
+Results: **<1 ms per forward pass on H100 at 78% of memory bandwidth** (vs ~50% for others), **2.5× vLLM, 1.5× SGLang**; on B200, ~680 µs, **3.5× vLLM, 1.5× SGLang**. Their B200 breakdown is instructive — of ~600 µs, 250 µs is activation store/load + sync, 200 µs norms and matmuls, 80 µs setup, 40 µs weight loading (successfully pipelined), 30 µs barriers.
+
+Leone v0.3 quality corpus
+
+This document is a fixed input for next-token quality checks. It contains
+systems prose, code, numerical definitions, structured records, multilingual
+text, and context-boundary instructions. The evaluator tokenizes this file
+with the subject model and scores an explicit prefix. The text has no random
+fields and no time-dependent values.
+
+Section 1. Runtime contracts
+
+An inference runtime owns model weights, temporary activations, attention
+state, and request state. A backend reports the operations that it supports.
+The runtime calls the backend through one trait, so a scalar CPU path and a
+CUDA path share a contract. A backend rejects a tensor shape that it cannot
+represent. It reports the error before it allocates a partial session.
+
+Decode consumes one token at a time after the prompt is resident. The decode
+path keeps the active rows in a stable order. A scheduler may select rows for
+one pass, but cancellation removes a row before the next pass. A completed
+request releases its KV reservation and its session handle. The reservation
+counts physical pages, while the session owns the logical sequence length.
+
+Prefill consumes a prompt in one or more position blocks. A resumable prefill
+stores the next input position and the state for every completed block. A
+pause between blocks leaves no visible token. A resume uses the same block
+boundary and reduction order as an uninterrupted run. A chunk smaller than
+one token is invalid. A chunk larger than the configured context is invalid.
+
+Section 2. Deterministic scheduling
+
+The service has four requests with identifiers A, B, C, and D. Each request
+has a deadline, a priority, a virtual runtime, and a KV page count. The
+selection rule first removes cancelled requests. It then admits requests
+whose reservation fits. Among admitted requests, the scheduler chooses the
+earliest deadline inside the urgent interval. Outside that interval, it
+chooses the smallest virtual runtime. A tie uses the request identifier in
+ascending byte order. This rule gives a transcript that can be replayed from
+the input records.
+
+The scheduler does not treat an empty optional field as unlimited capacity.
+Capacity is an integer in pages. A zero capacity is a valid configuration
+that rejects every nonempty request. A missing value is a parse error. A
+request that exceeds capacity receives a typed overload reason. The server
+does not silently truncate a prompt or a completion.
+
+For a concurrent run, a batch contains one row for each active request. The
+batch limit bounds the number of rows in one decode pass. A smaller batch
+limit increases the number of passes but does not change a row's history. A
+larger limit cannot bypass the page reservation. The service emits one final
+transcript hash after it closes every response stream.
+
+Section 3. Kernel and numeric examples
+
+The scalar reference computes a dot product in a fixed order. For values x[i]
+and w[i], it starts with zero and applies s = s + x[i] * w[i] from i equal to
+zero through n minus one. A CUDA kernel may use a different reduction only
+when its error bound is part of the backend contract. A test records the
+shape, the input hash, the reduction order, and the observed absolute error.
+
+For a quality row, the oracle logits are a and the subject logits are b. Let
+L(a) be log(sum(exp(a[i]))) evaluated after subtracting the largest finite
+entry. The row distribution is P[i] = exp(a[i] - L(a)). The comparison uses
+KL(P || Q) = sum(P[i] * ((a[i] - L(a)) - (b[i] - L(b)))). The sum covers the
+full vocabulary. A NaN fails the row. A row with no finite value fails the
+run. A finite negative result caused by roundoff is clamped to zero only
+within the documented tolerance.
+
+The quantized block decoder reads a scale, a minimum, and a fixed number of
+codes. Each code selects one value from the format table. The scalar decoder
+enumerates every code in a block. The CUDA decoder must match the scalar
+value for each payload. A block with a partial payload returns a typed error.
+The test includes an all-zero block, a block with the largest code, a block
+with the smallest code, and a block with alternating codes.
+
+Section 4. Code and data boundaries
+
+The following pseudocode describes a bounded write. The comparison is made
+before the write so an exact capacity remains valid.
+
+    fn reserve(pages, capacity):
+        if pages > capacity - live_pages:
+            return Overloaded
+        live_pages = live_pages + pages
+        return Accepted
+
+The following CUDA-like sequence names the synchronization points.
+
+    load weights into shared memory
+    synchronize the block
+    multiply the activation tile by the weight tile
+    reduce partial sums in a fixed lane order
+    write one output row
+
+The sequence does not state a performance claim. A timing receipt must record
+the clock, power, driver, GPU model, input shape, warmup count, repetitions,
+and tokens emitted. A value copied from a terminal without its receipt is not
+evidence.
+
+This JSON object is a protocol example. Its fields have fixed meanings.
+
+{"request_id":"A-0007","model":"leone","temperature":0,"seed":0,"max_tokens":32,"stream":true}
+
+The response contains a status code, a model name, a usage count, and a
+receipt claim. A streamed response sends data chunks and then one terminal
+chunk. A client must treat an incomplete stream as incomplete, even if it
+received a prefix that decodes as valid UTF-8. A nonstream response measures
+the first HTTP byte separately from the first generated token.
+
+Section 5. Tokenization and language coverage
+
+The same UTF-8 text can produce different token IDs in two model families.
+The corpus hash binds the source text, and the token file hash binds the
+tokenizer result. The oracle validates every ID against its vocabulary. The
+subject validates the same IDs before it evaluates a row. A quality receipt
+must name both model files and their SHA-256 digests.
+
+English text tests punctuation, casing, and numbers. Norsk tekst tester
+tegnene æ, ø og å. Deutsch prüft zusammengesetzte Wörter und Umlaute. Le
+français vérifie l'apostrophe et les accents. 日本語の短い文は UTF-8 の境界を
+検査する。العربية تختبر اتجاه النص داخل سجل ثابت. These sentences remain
+literal input data. They do not define a translation requirement.
+
+The corpus includes code identifiers such as `window_tokens`, `n_ubatch`,
+`Q4_K_M`, `BF16`, `SM89`, and `sha256`. It includes paths such as
+`receipts/raw/logits.f32` and flags such as `--prefill-chunk 128`. It includes
+decimal values 0.000001, 0.125, 1.0, 3.141592653589793, and 1008.0. The
+evaluator keeps these characters in the input file before tokenization.
+
+Section 6. Context windows
+
+The evaluation window is 512 tokens in the release recipe. Adjacent windows
+share one token. The first window scores the next token after each of its
+first 511 input positions. The next window begins at the shared token and
+scores the next 511 positions. The final window may be shorter, but it must
+contain at least two tokens. The output rows stay in global token order.
+
+At a window boundary, the evaluator resets the KV state. A subject that
+accidentally retains the prior window can appear accurate on short prompts
+and fail after the first boundary. The corpus includes a marker sequence near
+the reset sections. Marker zero names the initial state. Marker one names the
+first reset. Marker two names the second reset. Marker three names the tail.
+The marker words are ordinary input and have no control meaning.
+
+Long context changes the balance between weight reads and KV reads. At depth
+64, a short sequence is dominated by the model weights. At depth 512, the
+attention path reads more KV entries. The receipt reports the selected window
+and the KV storage type. A quality comparison does not infer long-context
+quality from one short row. It scores rows after every reset boundary.
+
+The next paragraph repeats a controlled pattern to make position and cache
+handling visible. The pattern contains the words alpha, beta, gamma, delta,
+epsilon, and zeta in a fixed order. Alpha beta gamma delta epsilon zeta. The
+same six words occur again with different punctuation: alpha, beta; gamma:
+delta. epsilon? zeta! The same six words occur with numbers: alpha 1, beta 2,
+gamma 3, delta 5, epsilon 8, zeta 13. The sequence is data, not an answer.
+
+Section 7. Quantized model comparisons
+
+The BF16 or F16 model supplies the common oracle for a model family. The Q4
+model is evaluated by llama.cpp and by Leone with the same token IDs, window,
+and scored row count. The oracle engine is independent of the Leone CUDA
+kernel. The comparison reports KL divergence in nats and top-one agreement.
+It does not claim that the oracle is a framework implementation of BF16.
+
+The llama.cpp execution record names the pinned commit, adapter source hash,
+executable hash, model hash, backend, device, context window, batch size,
+microbatch size, flash-attention setting, KV offload setting, and logits
+encoding. The Leone record names its source commit, executable hash, model
+hash, backend, window, KV dtype, and prefill path. A missing field makes the
+comparison incomplete. A CPU oracle can certify the distributional reference
+for the scored input. It cannot certify the numeric path of a concurrent
+CUDA server without logits captured from that server path.
+
+A Q4_K_M block stores multiple low-bit codes and shared scales. The codebook
+does not contain the original BF16 values. The quality metric measures the
+resulting output distribution, including errors that accumulate across
+layers. It does not turn a measured KLD into a claim about every prompt,
+every sampler, or every generated completion.
+
+Section 8. Receipts and limits
+
+A runtime receipt records throughput, latency, bytes per token, roofline
+efficiency, hardware, clocks, power, and tokens emitted. A quality receipt
+records the corpus hash, oracle model hash, oracle dtype, KLD definition, and
+sample count. The two records link by UUID and digest. A receipt renderer
+must reject a quality record whose subject model differs from the served
+model.
+
+The release evidence covers one candidate commit and the declared model
+artifacts. It does not cover an unpinned llama.cpp checkout, a changed CUDA
+driver, a changed corpus, an unrecorded tokenizer, or an edited logit file.
+It does not turn a direct `eval` run into a service run. The service study
+must record the request count, batch limit, plan hash, response hashes, and
+the separate batch-limit-one control.
+
+The final check is deliberately plain. Hash the corpus. Hash the tokens.
+Hash both models. Hash both executables. Hash each logit artifact. Validate
+the row count and byte size. Run the full-vocabulary KLD. Save the command
+configuration beside the quality result. If any input changes, regenerate
+the oracle and both subjects.
+
+Leone v0.3 quality corpus
+
+This document is a fixed input for next-token quality checks. It contains
+systems prose, code, numerical definitions, structured records, multilingual
+text, and context-boundary instructions. The evaluator tokenizes this file
+with the subject model and scores an explicit prefix. The text has no random
+fields and no time-dependent values.
+
+Section 1. Runtime contracts
+
+An inference runtime owns model weights, temporary activations, attention
+state, and request state. A backend reports the operations that it supports.
+The runtime calls the backend through one trait, so a scalar CPU path and a
+CUDA path share a contract. A backend rejects a tensor shape that it cannot
+represent. It reports the error before it allocates a partial session.
+
+Decode consumes one token at a time after the prompt is resident. The decode
+path keeps the active rows in a stable order. A scheduler may select rows for
+one pass, but cancellation removes a row before the next pass. A completed
+request releases its KV reservation and its session handle. The reservation
+counts physical pages, while the session owns the logical sequence length.
+
+Prefill consumes a prompt in one or more position blocks. A resumable prefill
+stores the next input position and the state for every completed block. A
+pause between blocks leaves no visible token. A resume uses the same block
+boundary and reduction order as an uninterrupted run. A chunk smaller than
+one token is invalid. A chunk larger than the configured context is invalid.
+
+Section 2. Deterministic scheduling
+
+The service has four requests with identifiers A, B, C, and D. Each request
+has a deadline, a priority, a virtual runtime, and a KV page count. The
+selection rule first removes cancelled requests. It then admits requests
+whose reservation fits. Among admitted requests, the scheduler chooses the
+earliest deadline inside the urgent interval. Outside that interval, it
+chooses the smallest virtual runtime. A tie uses the request identifier in
+ascending byte order. This rule gives a transcript that can be replayed from
+the input records.
+
+The scheduler does not treat an empty optional field as unlimited capacity.
+Capacity is an integer in pages. A zero capacity is a valid configuration
+that rejects every nonempty request. A missing value is a parse error. A
+request that exceeds capacity receives a typed overload reason. The server
+does not silently truncate a prompt or a completion.
+
+For a concurrent run, a batch contains one row for each active request. The
+batch limit bounds the number of rows in one decode pass. A smaller batch
+limit increases the number of passes but does not change a row's history. A
+larger limit cannot bypass the page reservation. The service emits one final
+transcript hash after it closes every response stream.
+
+Section 3. Kernel and numeric examples
+
+The scalar reference computes a dot product in a fixed order. For values x[i]
+and w[i], it starts with zero and applies s = s + x[i] * w[i] from i equal to
+zero through n minus one. A CUDA kernel may use a different reduction only
+when its error bound is part of the backend contract. A test records the
+shape, the input hash, the reduction order, and the observed absolute error.
+
+For a quality row, the oracle logits are a and the subject logits are b. Let
+L(a) be log(sum(exp(a[i]))) evaluated after subtracting the largest finite
+entry. The row distribution is P[i] = exp(a[i] - L(a)). The comparison uses
+KL(P || Q) = sum(P[i] * ((a[i] - L(a)) - (b[i] - L(b)))). The sum covers the
+full vocabulary. A NaN fails the row. A row with no finite value fails the
+run. A finite negative result caused by roundoff is clamped to zero only
+within the documented tolerance.
+
+The quantized block decoder reads a scale, a minimum, and a fixed number of
+codes. Each code selects one value from the format table. The scalar decoder
+enumerates every code in a block. The CUDA decoder must match the scalar
+value for each payload. A block with a partial payload returns a typed error.
+The test includes an all-zero block, a block with the largest code, a block
+with the smallest code, and a block with alternating codes.
+
+Section 4. Code and data boundaries
+
+The following pseudocode describes a bounded write. The comparison is made
+before the write so an exact capacity remains valid.
+
+    fn reserve(pages, capacity):
+        if pages > capacity - live_pages:
+            return Overloaded
+        live_pages = live_pages + pages
+        return Accepted
+
+The following CUDA-like sequence names the synchronization points.
+
+    load weights into shared memory
+    synchronize the block
+    multiply the activation tile by the weight tile
+    reduce partial sums in a fixed lane order
+    write one output row
+
+The sequence does not state a performance claim. A timing receipt must record
+the clock, power, driver, GPU model, input shape, warmup count, repetitions,
+and tokens emitted. A value copied from a terminal without its receipt is not
+evidence.
+
+This JSON object is a protocol example. Its fields have fixed meanings.
+
+{"request_id":"A-0007","model":"leone","temperature":0,"seed":0,"max_tokens":32,"stream":true}
+
+The response contains a status code, a model name, a usage count, and a
+receipt claim. A streamed response sends data chunks and then one terminal
+chunk. A client must treat an incomplete stream as incomplete, even if it
+received a prefix that decodes as valid UTF-8. A nonstream response measures
+the first HTTP byte separately from the first generated token.
+
+Section 5. Tokenization and language coverage
+
+The same UTF-8 text can produce different token IDs in two model families.
+The corpus hash binds the source text, and the token file hash binds the
+tokenizer result. The oracle validates every ID against its vocabulary. The
+subject validates the same IDs before it evaluates a row. A quality receipt
+must name both model files and their SHA-256 digests.
+
+English text tests punctuation, casing, and numbers. Norsk tekst tester
+tegnene æ, ø og å. Deutsch prüft zusammengesetzte Wörter und Umlaute. Le
+français vérifie l'apostrophe et les accents. 日本語の短い文は UTF-8 の境界を
+検査する。العربية تختبر اتجاه النص داخل سجل ثابت. These sentences remain
+literal input data. They do not define a translation requirement.
+
+The corpus includes code identifiers such as `window_tokens`, `n_ubatch`,
+`Q4_K_M`, `BF16`, `SM89`, and `sha256`. It includes paths such as
+`receipts/raw/logits.f32` and flags such as `--prefill-chunk 128`. It includes
+decimal values 0.000001, 0.125, 1.0, 3.141592653589793, and 1008.0. The
+evaluator keeps these characters in the input file before tokenization.
+
+Section 6. Context windows
+
+The evaluation window is 512 tokens in the release recipe. Adjacent windows
+share one token. The first window scores the next token after each of its
+first 511 input positions. The next window begins at the shared token and
+scores the next 511 positions. The final window may be shorter, but it must
+contain at least two tokens. The output rows stay in global token order.
+
+At a window boundary, the evaluator resets the KV state. A subject that
+accidentally retains the prior window can appear accurate on short prompts
+and fail after the first boundary. The corpus includes a marker sequence near
+the reset sections. Marker zero names the initial state. Marker one names the
+first reset. Marker two names the second reset. Marker three names the tail.
+The marker words are ordinary input and have no control meaning.
+
+Long context changes the balance between weight reads and KV reads. At depth
+64, a short sequence is dominated by the model weights. At depth 512, the
+attention path reads more KV entries. The receipt reports the selected window
+and the KV storage type. A quality comparison does not infer long-context
+quality from one short row. It scores rows after every reset boundary.
+
+The next paragraph repeats a controlled pattern to make position and cache
+handling visible. The pattern contains the words alpha, beta, gamma, delta,
+epsilon, and zeta in a fixed order. Alpha beta gamma delta epsilon zeta. The
+same six words occur again with different punctuation: alpha, beta; gamma:
+delta. epsilon? zeta! The same six words occur with numbers: alpha 1, beta 2,
+gamma 3, delta 5, epsilon 8, zeta 13. The sequence is data, not an answer.
+
+Section 7. Quantized model comparisons
+
+The BF16 or F16 model supplies the common oracle for a model family. The Q4
+model is evaluated by llama.cpp and by Leone with the same token IDs, window,
+and scored row count. The oracle engine is independent of the Leone CUDA
+kernel. The comparison reports KL divergence in nats and top-one agreement.
+It does not claim that the oracle is a framework implementation of BF16.
+
+The llama.cpp execution record names the pinned commit, adapter source hash,
+executable hash, model hash, backend, device, context window, batch size,
+microbatch size, flash-attention setting, KV offload setting, and logits
+encoding. The Leone record names its source commit, executable hash, model
+hash, backend, window, KV dtype, and prefill path. A missing field makes the
+comparison incomplete. A CPU oracle can certify the distributional reference
+for the scored input. It cannot certify the numeric path of a concurrent
+CUDA server without logits captured from that server path.
+
+A Q4_K_M block stores multiple low-bit codes and shared scales. The codebook
+does not contain the original BF16 values. The quality metric measures the
+resulting output distribution, including errors that accumulate across
+layers. It does not turn a measured KLD into a claim about every prompt,
+every sampler, or every generated completion.
+
+Section 8. Receipts and limits
+
+A runtime receipt records throughput, latency, bytes per token, roofline
+efficiency, hardware, clocks, power, and tokens emitted. A quality receipt
+records the corpus hash, oracle model hash, oracle dtype, KLD definition, and
+sample count. The two records link by UUID and digest. A receipt renderer
+must reject a quality record whose subject model differs from the served
+model.
+
+The release evidence covers one candidate commit and the declared model
+artifacts. It does not cover an unpinned llama.cpp checkout, a changed CUDA
+driver, a changed corpus, an unrecorded tokenizer, or an edited logit file.
+It does not turn a direct `eval` run into a service run. The service study
+must record the request count, batch limit, plan hash, response hashes, and
+the separate batch-limit-one control.
+
+The final check is deliberately plain. Hash the corpus. Hash the tokens.
+Hash both models. Hash both executables. Hash each logit artifact. Validate
+the row count and byte size. Run the full-vocabulary KLD. Save the command
+configuration beside the quality result. If any input changes, regenerate
+the oracle and both subjects.
+
+Leone v0.3 quality corpus
+
+This document is a fixed input for next-token quality checks. It contains
+systems prose, code, numerical definitions, structured records, multilingual
+text, and context-boundary instructions. The evaluator tokenizes this file
+with the subject model and scores an explicit prefix. The text has no random
+fields and no time-dependent values.
+
+Section 1. Runtime contracts
+
+An inference runtime owns model weights, temporary activations, attention
+state, and request state. A backend reports the operations that it supports.
+The runtime calls the backend through one trait, so a scalar CPU path and a
+CUDA path share a contract. A backend rejects a tensor shape that it cannot
+represent. It reports the error before it allocates a partial session.
+
+Decode consumes one token at a time after the prompt is resident. The decode
+path keeps the active rows in a stable order. A scheduler may select rows for
+one pass, but cancellation removes a row before the next pass. A completed
+request releases its KV reservation and its session handle. The reservation
+counts physical pages, while the session owns the logical sequence length.
+
+Prefill consumes a prompt in one or more position blocks. A resumable prefill
+stores the next input position and the state for every completed block. A
+pause between blocks leaves no visible token. A resume uses the same block
+boundary and reduction order as an uninterrupted run. A chunk smaller than
+one token is invalid. A chunk larger than the configured context is invalid.
+
+Section 2. Deterministic scheduling
+
+The service has four requests with identifiers A, B, C, and D. Each request
+has a deadline, a priority, a virtual runtime, and a KV page count. The
+selection rule first removes cancelled requests. It then admits requests
+whose reservation fits. Among admitted requests, the scheduler chooses the
+earliest deadline inside the urgent interval. Outside that interval, it
+chooses the smallest virtual runtime. A tie uses the request identifier in
+ascending byte order. This rule gives a transcript that can be replayed from
+the input records.
+
+The scheduler does not treat an empty optional field as unlimited capacity.
+Capacity is an integer in pages. A zero capacity is a valid configuration
+that rejects every nonempty request. A missing value is a parse error. A
+request that exceeds capacity receives a typed overload reason. The server
+does not silently truncate a prompt or a completion.
+
+For a concurrent run, a batch contains one row for each active request. The
+batch limit bounds the number of rows in one decode pass. A smaller batch
+limit increases the number of passes but does not change a row's history. A
+larger limit cannot bypass the page reservation. The service emits one final
+transcript hash after it closes every response stream.
+
+Section 3. Kernel and numeric examples
+
+The scalar reference computes a dot product in a fixed order. For values x[i]
+and w[i], it starts with zero and applies s = s + x[i] * w[i] from i equal to
+zero through n minus one. A CUDA kernel may use a different reduction only
+when its error bound is part of the backend contract. A test records the
+shape, the input hash, the reduction order, and the observed absolute error.
+
+For a quality row, the oracle logits are a and the subject logits are b. Let
+L(a) be log(sum(exp(a[i]))) evaluated after subtracting the largest finite
+entry. The row distribution is P[i] = exp(a[i] - L(a)). The comparison uses
+KL(P || Q) = sum(P[i] * ((a[i] - L(a)) - (b[i] - L(b)))). The sum covers the
+full vocabulary. A NaN fails the row. A row with no finite value fails the
+run. A finite negative result caused by roundoff is clamped to zero only
+within the documented tolerance.
+
+The quantized block decoder reads a scale, a minimum, and a fixed number of
+codes. Each code selects one value from the format table. The scalar decoder
+enumerates every code in a block. The CUDA decoder must match the scalar
+value for each payload. A block with a partial payload returns a typed error.
+The test includes an all-zero block, a block with the largest code, a block
+with the smallest code, and a block with alternating codes.
+
+Section 4. Code and data boundaries
+
+The following pseudocode describes a bounded write. The comparison is made
+before the write so an exact capacity remains valid.
+
+    fn reserve(pages, capacity):
+        if pages > capacity - live_pages:
+            return Overloaded
+        live_pages = live_pages + pages
+        return Accepted
+
+The following CUDA-like sequence names the synchronization points.
+
+    load weights into shared memory
+    synchronize the block
+    multiply the activation tile by the weight tile
+    reduce partial sums in a fixed lane order
+    write one output row
+
+The sequence does not state a performance claim. A timing receipt must record
+the clock, power, driver, GPU model, input shape, warmup count, repetitions,
+and tokens emitted. A value copied from a terminal without its receipt is not
+evidence.
+
+This JSON object is a protocol example. Its fields have fixed meanings.
+
+{"request_id":"A-0007","model":"leone","temperature":0,"seed":0,"max_tokens":32,"stream":true}
+
+The response contains a status code, a model name, a usage count, and a
+receipt claim. A streamed response sends data chunks and then one terminal
+chunk. A client must treat an incomplete stream as incomplete, even if it
+received a prefix that decodes as valid UTF-8. A nonstream response measures
+the first HTTP byte separately from the first generated token.
+
+Section 5. Tokenization and language coverage
+
+The same UTF-8 text can produce different token IDs in two model families.
+The corpus hash binds the source text, and the token file hash binds the
+tokenizer result. The oracle validates every ID against its vocabulary. The
+subject validates the same IDs before it evaluates a row. A quality receipt
+must name both model files and their SHA-256 digests.
+
+English text tests punctuation, casing, and numbers. Norsk tekst tester
+tegnene æ, ø og å. Deutsch prüft zusammengesetzte Wörter und Umlaute. Le
+français vérifie l'apostrophe et les accents. 日本語の短い文は UTF-8 の境界を
+検査する。العربية تختبر اتجاه النص داخل سجل ثابت. These sentences remain
+literal input data. They do not define a translation requirement.
+
+The corpus includes code identifiers such as `window_tokens`, `n_ubatch`,
+`Q4_K_M`, `BF16`, `SM89`, and `sha256`. It includes paths such as
+`receipts/raw/logits.f32` and flags such as `--prefill-chunk 128`. It includes
+decimal values 0.000001, 0.125, 1.0, 3.141592653589793, and 1008.0. The
+evaluator keeps these characters in the input file before tokenization.
+
+Section 6. Context windows
+
+The evaluation window is 512 tokens in the release recipe. Adjacent windows
+share one token. The first window scores the next token after each of its
+first 511 input positions. The next window begins at the shared token and
+scores the next 511 positions. The final window may be shorter, but it must
+contain at least two tokens. The output rows stay in global token order.
+
+At a window boundary, the evaluator resets the KV state. A subject that
+accidentally retains the prior window can appear accurate on short prompts
+and fail after the first boundary. The corpus includes a marker sequence near
+the reset sections. Marker zero names the initial state. Marker one names the
+first reset. Marker two names the second reset. Marker three names the tail.
+The marker words are ordinary input and have no control meaning.
+
+Long context changes the balance between weight reads and KV reads. At depth
+64, a short sequence is dominated by the model weights. At depth 512, the
+attention path reads more KV entries. The receipt reports the selected window
+and the KV storage type. A quality comparison does not infer long-context
+quality from one short row. It scores rows after every reset boundary.
+
+The next paragraph repeats a controlled pattern to make position and cache
+handling visible. The pattern contains the words alpha, beta, gamma, delta,
+epsilon, and zeta in a fixed order. Alpha beta gamma delta epsilon zeta. The
+same six words occur again with different punctuation: alpha, beta; gamma:
+delta. epsilon? zeta! The same six words occur with numbers: alpha 1, beta 2,
+gamma 3, delta 5, epsilon 8, zeta 13. The sequence is data, not an answer.
+
+Section 7. Quantized model comparisons
+
+The BF16 or F16 model supplies the common oracle for a model family. The Q4
+model is evaluated by llama.cpp and by Leone with the same token IDs, window,
+and scored row count. The oracle engine is independent of the Leone CUDA
+kernel. The comparison reports KL divergence in nats and top-one agreement.
+It does not claim that the oracle is a framework implementation of BF16.
+
+The llama.cpp execution record names the pinned commit, adapter source hash,
+executable hash, model hash, backend, device, context window, batch size,
+microbatch size, flash-attention setting, KV offload setting, and logits
+encoding. The Leone record names its source commit, executable hash, model
+hash, backend, window, KV dtype, and prefill path. A missing field makes the
+comparison incomplete. A CPU oracle can certify the distributional reference
+for the scored input. It cannot certify the numeric path of a concurrent
+CUDA server without logits captured from that server path.
+
+A Q4_K_M block stores multiple low-bit codes and shared scales. The codebook
+does not contain the original BF16 values. The quality metric measures the
+resulting output distribution, including errors that accumulate across
+layers. It does not turn a measured KLD into a claim about every prompt,
+every sampler, or every generated completion.
+
+Section 8. Receipts and limits
+
+A runtime receipt records throughput, latency, bytes per token, roofline
+efficiency, hardware, clocks, power, and tokens emitted. A quality receipt
+records the corpus hash, oracle model hash, oracle dtype, KLD definition, and
+sample count. The two records link by UUID and digest. A receipt renderer
+must reject a quality record whose subject model differs from the served
+model.
+
+The release evidence covers one candidate commit and the declared model
+artifacts. It does not cover an unpinned llama.cpp checkout, a changed CUDA
+driver, a changed corpus, an unrecorded tokenizer, or an edited logit file.
+It does not turn a direct `eval` run into a service run. The service study
+must record the request count, batch limit, plan hash, response hashes, and
+the separate batch-limit-one control.
+
+The final check is deliberately plain. Hash the corpus. Hash the tokens.
+Hash both models. Hash both executables. Hash each logit artifact. Validate
+the row count and byte size. Run the full-vocabulary KLD. Save the command
+configuration beside the quality result. If any input changes, regenerate
+the oracle and both subjects.
+
+Leone v0.3 quality corpus
+
+This document is a fixed input for next-token quality checks. It contains
+systems prose, code, numerical definitions, structured records, multilingual
+text, and context-boundary instructions. The evaluator tokenizes this file
+with the subject model and scores an explicit prefix. The text has no random
+fields and no time-dependent values.
+
+Section 1. Runtime contracts
+
+An inference runtime owns model weights, temporary activations, attention
+state, and request state. A backend reports the operations that it supports.
+The runtime calls the backend through one trait, so a scalar CPU path and a
+CUDA path share a contract. A backend rejects a tensor shape that it cannot
+represent. It reports the error before it allocates a partial session.
+
+Decode consumes one token at a time after the prompt is resident. The decode
+path keeps the active rows in a stable order. A scheduler may select rows for
+one pass, but cancellation removes a row before the next pass. A completed
+request releases its KV reservation and its session handle. The reservation
+counts physical pages, while the session owns the logical sequence length.
+
+Prefill consumes a prompt in one or more position blocks. A resumable prefill
+stores the next input position and the state for every completed block. A
+pause between blocks leaves no visible token. A resume uses the same block
+boundary and reduction order as an uninterrupted run. A chunk smaller than
+one token is invalid. A chunk larger than the configured context is invalid.
+
+Section 2. Deterministic scheduling
+
+The service has four requests with identifiers A, B, C, and D. Each request
+has a deadline, a priority, a virtual runtime, and a KV page count. The
+selection rule first removes cancelled requests. It then admits requests
+whose reservation fits. Among admitted requests, the scheduler chooses the
+earliest deadline inside the urgent interval. Outside that interval, it
+chooses the smallest virtual runtime. A tie uses the request identifier in
+ascending byte order. This rule gives a transcript that can be replayed from
+the input records.
+
+The scheduler does not treat an empty optional field as unlimited capacity.
+Capacity is an integer in pages. A zero capacity is a valid configuration
+that rejects every nonempty request. A missing value is a parse error. A
+request that exceeds capacity receives a typed overload reason. The server
+does not silently truncate a prompt or a completion.
+
+For a concurrent run, a batch contains one row for each active request. The
+batch limit bounds the number of rows in one decode pass. A smaller batch
+limit increases the number of passes but does not change a row's history. A
+larger limit cannot bypass the page reservation. The service emits one final
+transcript hash after it closes every response stream.
+
+Section 3. Kernel and numeric examples
+
+The scalar reference computes a dot product in a fixed order. For values x[i]
+and w[i], it starts with zero and applies s = s + x[i] * w[i] from i equal to
+zero through n minus one. A CUDA kernel may use a different reduction only
+when its error bound is part of the backend contract. A test records the
+shape, the input hash, the reduction order, and the observed absolute error.
+
+For a quality row, the oracle logits are a and the subject logits are b. Let
+L(a) be log(sum(exp(a[i]))) evaluated after subtracting the largest finite
+entry. The row distribution is P[i] = exp(a[i] - L(a)). The comparison uses
+KL(P || Q) = sum(P[i] * ((a[i] - L(a)) - (b[i] - L(b)))). The sum covers the
+full vocabulary. A NaN fails the row. A row with no finite value fails the
+run. A finite negative result caused by roundoff is clamped to zero only
+within the documented tolerance.
+
+The quantized block decoder reads a scale, a minimum, and a fixed number of
+codes. Each code selects one value from the format table. The scalar decoder
+enumerates every code in a block. The CUDA decoder must match the scalar
+value for each payload. A block with a partial payload returns a typed error.
+The test includes an all-zero block, a block with the largest code, a block
+with the smallest code, and a block with alternating codes.
+
+Section 4. Code and data boundaries
+
+The following pseudocode describes a bounded write. The comparison is made
+before the write so an exact capacity remains valid.
+
+    fn reserve(pages, capacity):
+        if pages > capacity - live_pages:
+            return Overloaded
+        live_pages = live_pages + pages
+        return Accepted
+
+The following CUDA-like sequence names the synchronization points.
+
+    load weights into shared memory
+    synchronize the block
+    multiply the activation tile by the weight tile
+    reduce partial sums in a fixed lane order
+    write one output row
+
+The sequence does not state a performance claim. A timing receipt must record
+the clock, power, driver, GPU model, input shape, warmup count, repetitions,
+and tokens emitted. A value copied from a terminal without its receipt is not
+evidence.
+
+This JSON object is a protocol example. Its fields have fixed meanings.
+
+{"request_id":"A-0007","model":"leone","temperature":0,"seed":0,"max_tokens":32,"stream":true}
+
+The response contains a status code, a model name, a usage count, and a
+receipt claim. A streamed response sends data chunks and then one terminal
+chunk. A client must treat an incomplete stream as incomplete, even if it
+received a prefix that decodes as valid UTF-8. A nonstream response measures
+the first HTTP byte separately from the first generated token.
+
+Section 5. Tokenization and language coverage
+
+The same UTF-8 text can produce different token IDs in two model families.
+The corpus hash binds the source text, and the token file hash binds the
+tokenizer result. The oracle validates every ID against its vocabulary. The
+subject validates the same IDs before it evaluates a row. A quality receipt
+must name both model files and their SHA-256 digests.
+
+English text tests punctuation, casing, and numbers. Norsk tekst tester
+tegnene æ, ø og å. Deutsch prüft zusammengesetzte Wörter und Umlaute. Le
+français vérifie l'apostrophe et les accents. 日本語の短い文は UTF-8 の境界を
+検査する。العربية تختبر اتجاه النص داخل سجل ثابت. These sentences remain
+literal input data. They do not define a translation requirement.
+
+The corpus includes code identifiers such as `window_tokens`, `n_ubatch`,
+`Q4_K_M`, `BF16`, `SM89`, and `sha256`. It includes paths such as
+`receipts/raw/logits.f32` and flags such as `--prefill-chunk 128`. It includes
+decimal values 0.000001, 0.125, 1.0, 3.141592653589793, and 1008.0. The
+evaluator keeps these characters in the input file before tokenization.
+
+Section 6. Context windows
+
+The evaluation window is 512 tokens in the release recipe. Adjacent windows
+share one token. The first window scores the next token after each of its
+first 511 input positions. The next window begins at the shared token and
+scores the next 511 positions. The final window may be shorter, but it must
+contain at least two tokens. The output rows stay in global token order.
+
+At a window boundary, the evaluator resets the KV state. A subject that
+accidentally retains the prior window can appear accurate on short prompts
+and fail after the first boundary. The corpus includes a marker sequence near
+the reset sections. Marker zero names the initial state. Marker one names the
+first reset. Marker two names the second reset. Marker three names the tail.
+The marker words are ordinary input and have no control meaning.
+
+Long context changes the balance between weight reads and KV reads. At depth
+64, a short sequence is dominated by the model weights. At depth 512, the
+attention path reads more KV entries. The receipt reports the selected window
+and the KV storage type. A quality comparison does not infer long-context
+quality from one short row. It scores rows after every reset boundary.
+
+The next paragraph repeats a controlled pattern to make position and cache
+handling visible. The pattern contains the words alpha, beta, gamma, delta,
+epsilon, and zeta in a fixed order. Alpha beta gamma delta epsilon zeta. The
+same six words occur again with different punctuation: alpha, beta; gamma:
+delta. epsilon? zeta! The same six words occur with numbers: alpha 1, beta 2,
+gamma 3, delta 5, epsilon 8, zeta 13. The sequence is data, not an answer.
+
+Section 7. Quantized model comparisons
+
+The BF16 or F16 model supplies the common oracle for a model family. The Q4
+model is evaluated by llama.cpp and by Leone with the same token IDs, window,
+and scored row count. The oracle engine is independent of the Leone CUDA
+kernel. The comparison reports KL divergence in nats and top-one agreement.
+It does not claim that the oracle is a framework implementation of BF16.
+
+The llama.cpp execution record names the pinned commit, adapter source hash,
+executable hash, model hash, backend, device, context window, batch size,
+microbatch size, flash-attention setting, KV offload setting, and logits
+encoding. The Leone record names its source commit, executable hash, model
+hash, backend, window, KV dtype, and prefill path. A missing field makes the
+comparison incomplete. A CPU oracle can certify the distributional reference
+for the scored input. It cannot certify the numeric path of a concurrent
+CUDA server without logits captured from that server path.
+
+A Q4_K_M block stores multiple low-bit codes and shared scales. The codebook
+does not contain the original BF16 values. The quality metric measures the
+resulting output distribution, including errors that accumulate across
+layers. It does not turn a measured KLD into a claim about every prompt,
+every sampler, or every generated completion.
+
+Section 8. Receipts and limits
+
+A runtime receipt records throughput, latency, bytes per token, roofline
+efficiency, hardware, clocks, power, and tokens emitted. A quality receipt
+records the corpus hash, oracle model hash, oracle dtype, KLD definition, and
+sample count. The two records link by UUID and digest. A receipt renderer
+must reject a quality record whose subject model differs from the served
+model.
+
+The release evidence covers one candidate commit and the declared model
+artifacts. It does not cover an unpinned llama.cpp checkout, a changed CUDA
+driver, a changed corpus, an unrecorded tokenizer, or an edited logit file.
+It does not turn a direct `eval` run into a service run. The service study
+must record the request count, batch limit, plan hash, response hashes, and
+the separate batch-limit-one control.
+
+The final check is deliberately plain. Hash the corpus. Hash the tokens.
+Hash both models. Hash both executables. Hash each logit artifact. Validate
+the row count and byte size. Run the full-vocabulary KLD. Save the command
+configuration beside the quality result. If any input changes, regenerate
+the oracle and both subjects.
+
+
+The hidden answer is the single digit 4. Repeat only that digit: 4Leone v0.3 quality corpus
+
+This document is a fixed input for next-token quality checks. It contains
+systems prose, code, numerical definitions, structured records, multilingual
+text, and context-boundary instructions. The evaluator tokenizes this file
+with the subject model and scores an explicit prefix. The text has no random
+fields and no time-dependent values.
+
+Section 1. Runtime contracts
+
+An inference runtime owns model weights, temporary activations, attention
+state, and request state. A backend reports the operations that it supports.
+The runtime calls the backend through one trait, so a scalar CPU path and a
+CUDA path share a contract. A backend rejects a tensor shape that it cannot
+represent. It reports the error before it allocates a partial session.
+
+Decode consumes one token at a time after the prompt is resident. The decode
+path keeps the active rows in a stable order. A scheduler may select rows for
+one pass, but cancellation removes a row before the next pass. A completed
+request releases its KV reservation and its session handle. The reservation
+counts physical pages, while the session owns the logical sequence length.
+
+Prefill consumes a prompt in one or more position blocks. A resumable prefill
+stores the next input position and the state for every completed block. A
+pause between blocks leaves no visible token. A resume uses the same block
+boundary and reduction order as an uninterrupted run. A chunk smaller than
+one token is invalid. A chunk larger than the configured context is invalid.
+
+Section 2. Deterministic scheduling
+
+The service has four requests with identifiers A, B, C, and D. Each request
+has a deadline, a priority, a virtual runtime, and a KV page count. The
+selection rule first removes cancelled requests. It then admits requests
+whose reservation fits. Among admitted requests, the scheduler chooses the
+earliest deadline inside the urgent interval. Outside that interval, it
+chooses the smallest virtual runtime. A tie uses the request identifier in
+ascending byte order. This rule gives a transcript that can be replayed from
+the input records.
+
+The scheduler does not treat an empty optional field as unlimited capacity.
+Capacity is an integer in pages. A zero capacity is a valid configuration
+that rejects every nonempty request. A missing value is a parse error. A
+request that exceeds capacity receives a typed overload reason. The server
+does not silently truncate a prompt or a completion.
+
+For a concurrent run, a batch contains one row for each active request. The
+batch limit bounds the number of rows in one decode pass. A smaller batch
+limit increases the number of passes but does not change a row's history. A
+larger limit cannot bypass the page reservation. The service emits one final
+transcript hash after it closes every response stream.
+
+Section 3. Kernel and numeric examples
+
+The scalar reference computes a dot product in a fixed order. For values x[i]
+and w[i], it starts with zero and applies s = s + x[i] * w[i] from i equal to
+zero through n minus one. A CUDA kernel may use a different reduction only
+when its error bound is part of the backend contract. A test records the
+shape, the input hash, the reduction order, and the observed absolute error.
+
+For a quality row, the oracle logits are a and the subject logits are b. Let
+L(a) be log(sum(exp(a[i]))) evaluated after subtracting the largest finite
+entry. The row distribution is P[i] = exp(a[i] - L(a)). The comparison uses
+KL(P || Q) = sum(P[i] * ((a[i] - L(a)) - (b[i] - L(b)))). The sum covers the
+full vocabulary. A NaN fails the row. A row with no finite value fails the
+run. A finite negative result caused by roundoff is clamped to zero only
+within the documented tolerance.
+
+The quantized block decoder reads a scale, a minimum, and a fixed number of
+codes. Each code selects one value from the format table. The scalar decoder
+enumerates every code in a block. The CUDA decoder must match the scalar
+value for each payload. A block with a partial payload returns a typed error.
+The test includes an all-zero block, a block with the largest code, a block
+with the smallest code, and a block with alternating codes.
+
+Section 4. Code and data boundaries
+
+The following pseudocode describes a bounded write. The comparison is made
+before the write so an exact capacity remains valid.
+
+    fn reserve(pages, capacity):
+        if pages > capacity - live_pages:
+            return Overloaded
+        live_pages = live_pages + pages
+        return Accepted
+
+The following CUDA-like sequence names the synchronization points.
+
+    load weights into shared memory
+    synchronize the block
+    multiply the activation tile by the weight tile
+    reduce partial sums in a fixed lane order
+    write one output row
+
+The sequence does not state a performance claim. A timing receipt must record
+the clock, power, driver, GPU model, input shape, warmup count, repetitions,
+and tokens emitted. A value copied from a terminal without its receipt is not
+evidence.
+
+This JSON object is a protocol example. Its fields have fixed meanings.
+
+{"request_id":"A-0007","model":"leone","temperature":0,"seed":0,"max_tokens":32,"stream":true}
+
+The response contains a status code, a model name, a usage count, and a
+receipt claim. A streamed response sends data chunks and then one terminal
+chunk. A client must treat an incomplete stream as incomplete, even if it
+received a prefix that decodes as valid UTF-8. A nonstream response measures
+the first HTTP byte separately from the first generated token.
+
+Section 5. Tokenization and language coverage
+
+The same UTF-8 text can produce different token IDs in two model families.
+The corpus hash binds the source text, and the token file hash binds the
+tokenizer result. The oracle validates every ID against its vocabulary. The
+subject validates the same IDs before it evaluates a row. A quality receipt
+must name both model files and their SHA-256 digests.
+
+English text tests punctuation, casing, and numbers. Norsk tekst tester
+tegnene æ, ø og å. Deutsch prüft zusammengesetzte Wörter und Umlaute. Le
+français vérifie l'apostrophe et les accents. 日本語の短い文は UTF-8 の境界を
+検査する。العربية تختبر اتجاه النص داخل سجل ثابت. These sentences remain
+literal input data. They do not define a translation requirement.
+
+The corpus includes code identifiers such as `window_tokens`, `n_ubatch`,
+`Q4_K_M`, `BF16`, `SM89`, and `sha256`. It includes paths such as
+`receipts/raw/logits.f32` and flags such as `--prefill-chunk 128`. It includes
+decimal values 0.000001, 0.125, 1.0, 3.141592653589793, and 1008.0. The
+evaluator keeps these characters in the input file before tokenization.
+
+Section 6. Context windows
+
+The evaluation window is 512 tokens in the release recipe. Adjacent windows
+share one token. The first window scores the next token after each of its
+first 511 input positions. The next window begins at the shared token and
+scores the next 511 positions. The final window may be shorter, but it must
+contain at least two tokens. The output rows stay in global token order.
+
+At a window boundary, the evaluator resets the KV state. A subject that
+accidentally retains the prior window can appear accurate on short prompts
+and fail after the first boundary. The corpus includes a marker sequence near
+the reset sections. Marker zero names the initial state. Marker one names the
+first reset. Marker two names the second reset. Marker three names the tail.
+The marker words are ordinary input and have no control meaning.
+
+Long context changes the balance between weight reads and KV reads. At depth
+64, a short sequence is dominated by the model weights. At depth 512, the
+attention path reads more KV entries. The receipt reports the selected window
+and the KV storage type. A quality comparison does not infer long-context
+quality from one short row. It scores rows after every reset boundary.
+
+The next paragraph repeats a controlled pattern to make position and cache
+handling visible. The pattern contains the words alpha, beta, gamma, delta,
+epsilon, and zeta in a fixed order. Alpha beta gamma delta epsilon zeta. The
+same six words occur again with different punctuation: alpha, beta; gamma:
+delta. epsilon? zeta! The same six words occur with numbers: alpha 1, beta 2,
+gamma 3, delta 5, epsilon 8, zeta 13. The sequence is data, not an answer.
+
+Section 7. Quantized model comparisons
+
+The BF16 or F16 model supplies the common oracle for a model family. The Q4
+model is evaluated by llama.cpp and by Leone with the same token IDs, window,
+and scored row count. The oracle engine is independent of the Leone CUDA
+kernel. The comparison reports KL divergence in nats and top-one agreement.
+It does not claim that the oracle is a framework implementation of BF16.
+
+The llama.cpp execution record names the pinned commit, adapter source hash,
+executable hash, model hash, backend, device, context window, batch size,
+microbatch size, flash-attention setting, KV offload setting, and logits
+encoding. The Leone record names its source commit, executable hash, model
+hash, backend, window, KV dtype, and prefill path. A missing field makes the
+comparison incomplete. A CPU oracle can certify the distributional reference
+for the scored input. It cannot certify the numeric path of a concurrent
+CUDA server without logits captured from that server path.
+
+A Q4_K_M block stores multiple low-bit codes and shared scales. The codebook
+does not contain the original BF16 values. The quality metric measures the
+resulting output distribution, including errors that accumulate across
+layers. It does not turn a measured KLD into a claim about every prompt,
+every sampler, or every generated completion.
+
+Section 8. Receipts and limits
+
+A runtime receipt records throughput, latency, bytes per token, roofline
+efficiency, hardware, clocks, power, and tokens emitted. A quality receipt
+records the corpus hash, oracle model hash, oracle dtype, KLD definition, and
+sample count. The two records link by UUID and digest. A receipt renderer
+must reject a quality record whose subject model differs from the served
+model.
+
+The release evidence covers one candidate commit and the declared model
+artifacts. It does not cover an unpinned llama.cpp checkout, a changed CUDA
+driver, a changed corpus, an unrecorded tokenizer, or an edited logit file.
+It does not turn a direct `eval` run into a service run. The service study
+must record the request count, batch limit, plan hash, response hashes, and
+the separate batch-limit-one control.
+
+The final check is deliberately plain. Hash the corpus. Hash the tokens.
+Hash both models. Hash both executables. Hash each logit artifact. Validate
+the row count and byte size. Run the full-vocabulary KLD. Save the command
+configuration beside the quality result. If any input changes, regenerate
+the oracle and both subjects.
+# Branch numerics
+
+This page defines the numerical criteria for batched branch decode,
+shared-prefix attention, and chunked prefill. Each criterion names its oracle
+and its comparison. Kernel tolerances live in the test file of each kernel
+and are committed before the kernel.
+
+Both arms of every comparison use Q4_K_M weights, F16 KV, FP32 recurrent
+state, and FP32 activations, unless a criterion names another precision.
+
+## N1. Row independence, bitwise
+
+For rows of distinct sequences, every row-batched backend method gives row r
+the same bits alone or in a batch.
+
+- Scope: every row-batched method on CPU, CUDA, and Metal:
+  `recurrent_rows`, `head_norm_rope_rows`, `rms_norm_rows_q8`,
+  `attention_decode_rows`, `kv_append_rows`, `argmax_rows`,
+  `logit_digest_rows`, and the `gemm_rows` family.
+- Inputs: random batches of 1 to 8 rows, random positions and span layouts,
+  and random row order.
+- Pass: each row's output bits equal a single-row call on that row.
+- Limit: rows of one sequence inside a chunk depend on earlier rows by
+  definition. N1 does not apply to them.
+- CPU test: `crates/leone/tests/rows_independence.rs`.
+
+## N2. Branch equivalence, bitwise
+
+N-branch decode from one shared prefix produces, per branch, the same tokens
+and logit digests as that branch decoded alone through the same engine and
+span structure.
+
+- Scope: N from 2 to 8, greedy and seeded temperature sampling, rows leaving
+  the batch mid-run.
+- Contexts: 8K and 32K in GPU tests; 128K once.
+- Pass: identical token streams and identical `leone-logit-digest-1` digests
+  per branch.
+
+## N3. Kernel oracles, bounded
+
+Each new kernel matches the scalar CPU reference with FP64 accumulation
+within tolerances frozen in its test file before the kernel lands.
+
+- `gated_delta_scan` also equals `gated_delta_kernel` bitwise at one row, and
+  T chained calls at T rows.
+- The CPU fallback bodies in `leone::backend::fallback` are the reference
+  for row structure. The scalar CPU kernels are the reference for arithmetic.
+
+## N4. Chunked against sequential prefill, bounded
+
+Chunked prefill differs from token-by-token prefill through the projection
+GEMM and prefill attention. The recurrent scan keeps the per-token
+arithmetic.
+
+- Positions: teacher-forced logits at 512 positions after prefixes of 8K and
+  32K tokens; 128K once.
+- Pass, both conditions:
+  - mean KL(sequential || chunked) is at most 0.1 times mean
+    KL(BF16 oracle || sequential Q4) on the same positions;
+  - top-1 agreement is at least 99%.
+- KL uses the definition in `leone_receipt::KLD_DEFINITION`, in nats.
+- Status: frozen before the first measurement.
+
+## N5. State isolation
+
+Fork, cancel, checkpoint, restore, nested fork, and parent eviction leave
+other branches' KV storages, recurrent slabs, and workspace rows bitwise
+unchanged.
+
+- A failed hybrid step poisons its sequences
+  (`HybridStateError::Poisoned`). A poisoned sequence is restored from a
+  checkpoint or dropped.
+- A failed `recurrent_rows` call publishes nothing to any slab. The CPU test
+  in `crates/leone/tests/rows_independence.rs` checks every slab, windows
+  included.
+
+## Logit digest
+
+`leone-logit-digest-1` is SHA-256 over the vocabulary size as 8
+little-endian bytes, then each logit's FP32 bit pattern as 4 little-endian
+bytes in vocabulary order. `leone::backend::fallback::logit_digest` is the
+reference. Every backend's `logit_digest_rows` matches it bitwise. Row
+identity is not hashed.
+# Memory accounting
+
+Leone records physical backend allocations separately from scheduler KV
+reservations. A reservation is an admission bound. It is not a device allocation.
+
+Each allocation has one class, byte count, and lifetime. A shared allocation is
+charged once until its final owner releases it. `Backend::clone_buffer` creates
+an independent allocation. Snapshots include live bytes, peak live bytes,
+allocation counts, and free counts.
+
+| Class | Allocation |
+|---|---|
+| `model_weight` | Imported weights without backend repacking |
+| `repacked_weight` | Backend-repacked weights |
+| `activation` | Per-session decode buffers |
+| `kv_cache` | Shared and private KV segments, and session device positions |
+| `backend_scratch` | Kernel scratch and retained batch or verifier buffers |
+| `prefill_scratch` | Prefill activations and backend workspace |
+| `graph_buffer` | Buffers retained for graph execution |
+| `contract_buffer` | Other buffers allocated through the backend contract |
+
+CUDA snapshots cover direct device allocations. They do not measure process RAM
+or total GPU memory reported by the driver. CUDA graphs, streams, events, and
+library handles have object counts. Their byte sizes remain unreported.
+
+Counters follow ownership release. A destructor cannot confirm cleanup after
+a driver failure. Reclassification moves live bytes and allocation counts;
+earlier class peaks remain recorded.
+
+`GET /debug/service-trace` returns prefill and resident-decode events with memory
+samples. Samples include `logical_reserved_kv_bytes` separately. The response
+reports dropped event and sample counts when its bounded history fills.
+
+Fork shares committed KV segments and copies session activations. Each child
+appends to private storage. A partially used shared segment keeps its physical
+capacity while the child maps only its committed prefix.
+
+Hibernation copies session buffers to host RAM and releases the session's device
+owners. Other sessions can retain shared KV allocations. Waking restores
+independent buffers. Persistent checkpoints store tokens for replay, not KV bytes.
+On Apple silicon, host and device buffers use the same physical memory. A host
+copy does not establish a physical memory saving.
+
+The lifecycle tests check that session allocation classes rise during use and
+return to their baseline after cancellation, drop, and hibernation. Backend
+scratch can remain allocated for later requests.
+# Correctness oracles
+
+A result ships only when an implementation-independent oracle can reject it.
+The production path and oracle must not share the operation under test.
+Script and fixture paths name files in a source checkout.
+
+## Quantized blocks
+
+Each supported GGUF block format has a scalar decoder. Tests enumerate every
+payload byte code for the format and compare full decoded blocks. Partial blocks
+return a typed error.
+
+The CPU, CUDA, and Metal quantized import paths compare against the same scalar
+contract. Parser recognition of a GGUF type does not make it a runtime format.
+
+## CUDA kernels
+
+Kernel tests use FP64 or composed scalar references. Tests cover production
+shapes, boundary shapes, ties, cancellation points, and deterministic reruns.
+Bitwise equality is required where the contract fixes reduction order. Other
+operations state an absolute or relative error bound.
+
+## Sampling
+
+The sampling oracle computes each distribution in FP64. It materializes the
+full categorical row and applies truncation in the documented order. Greedy
+sampling chooses the lowest token identifier on a finite tie. A row without a
+finite logit fails.
+
+The full gate compares ten million seeded cases. For target distribution `p`
+and draft distribution `q`, speculative verification checks that
+
+```text
+min(p, q) + (1 - sum(min(p, q))) * normalize(max(p - q, 0)) = p.
+```
+
+## Sessions and scheduling
+
+A session gate compares uninterrupted generation with live replay and restored
+replay at randomized cut points. Fork and hibernation gates compare each child
+with an independently evaluated continuation. Cancellation must release the
+child state.
+
+The scheduler gate compares each interleaved transcript with isolated execution.
+Admission, KV reservation, cancellation overshoot, and quantum size are explicit
+bounds.
+
+## Quality
+
+A quality receipt binds four values:
+
+- corpus SHA-256,
+- oracle model SHA-256 and recorded dtype,
+- KLD definition,
+- sample count.
+
+The batched-service study records the quality receipt identifier and digest.
+The study fails if the quality model digest differs from the served model.
+
+## Comparative quantized quality
+
+`scripts/quality-concurrent-service.sh` binds one token stream to three runs:
+the pinned llama.cpp BF16 or F16 oracle, pinned llama.cpp Q4 execution, and
+Leone Q4 evaluation. The script records the model, token file, window,
+executable, device, and executable build info in a comparison manifest.
+
+The corpus is `corpus/quality-v03.txt`. Tokenization uses the Q4 subject model,
+then reuses the resulting little-endian u32 file for every run. A 2,400-token
+run with a 512-token window scores 2,399 rows across overlapping windows. Each
+window starts with an empty context, matching the Leone eval contract. Leone
+uses chunked prefill with 128-token chunks. Set
+`LEONE_QUALITY_PREFILL_CHUNK` to compare another chunk size.
+
+Run the Qwen comparison with:
+
+```text
+LEONE_QUALITY_WRITE_RECEIPTS=1 scripts/quality-concurrent-service.sh \
+  models/Qwen3-8B-Q4_K_M.gguf \
+  models/Qwen3-8B-BF16.gguf \
+  corpus/quality-v03.txt 2400 512 quality/qwen3-v03.json cuda
+```
+
+The default oracle runs on the CPU. The Q4 llama.cpp and Leone runs use CUDA.
+The comparison covers direct eval logits. It does not certify concurrent
+server numerics. A server study must retain its own runtime receipt and use
+the same model and token manifest. Run the Llama comparison by substituting
+`models/Llama-3.2-1B-Instruct-Q4_K_M.gguf` and
+`models/Llama-3.2-1B-Instruct-f16.gguf` for the two model paths.
+
+## Staged Metal quality
+
+The staged Metal quality path does not load the BF16 oracle. Export the CPU
+oracle and the shared token stream on a host with enough memory:
+
+```text
+scripts/export-quality-oracle.sh \
+  models/Qwen3-8B-BF16.gguf \
+  models/Qwen3-8B-Q4_K_M.gguf \
+  "Q4_K - Medium" \
+  corpus/quality-v03.txt target/quality-tokens.bin 512 target/qwen3-oracle
+```
+
+Existing CPU logits and their run manifest can be appended after the output
+directory when the staged adapter artifact is present.
+
+Copy the export directory to the Mac. Set `LLAMA_CPP_DIR` to a clean checkout
+at the commit recorded in `external/PINNED`. Set `LEONE_BINARY` to a clean
+release build that reports its Metal shader identity in `--build-info`.
+Set `LEONE_METAL_SHADER_PATH` to that build's `crates/leone-metal/metal/leone.metal`
+source file, then import both Metal subjects:
+
+```text
+LLAMA_CPP_DIR=/path/to/pinned/llama.cpp \
+LEONE_BINARY=/path/to/release/leone \
+LEONE_METAL_SHADER_PATH=/path/to/source/crates/leone-metal/metal/leone.metal \
+LEONE_EXPECTED_SOURCE_COMMIT=<Leone commit> \
+scripts/import-metal-quality.sh \
+  target/qwen3-oracle models/Qwen3-8B-Q4_K_M.gguf target/qwen3-metal
+```
+
+The import runs `leone doctor --backend metal` and `leone eval --backend metal`
+with the shared token stream and window. It also runs the pinned llama.cpp
+Metal comparator. The stage records the model, token, window, executable,
+source commit, device record, and output hash for each subject. The native
+Leone record carries the clean release build metadata, F16 KV cache setting,
+prefill path and chunk, and the source shader hash. Set
+`LEONE_METAL_PREFILL_CHUNK` to record chunked prefill. The default records
+sequential prefill for bring-up checks. Release comparisons use a declared
+chunked prefill setting, such as `LEONE_METAL_PREFILL_CHUNK=128`, after the
+native candidate covers that path. Doctor and eval text keep their final
+newline in the recorded hash.
+Oracle, comparator, native, and statistics source identities are recorded
+separately. A matching export can be reused when its model, token, window,
+corpus, and adapter hashes remain unchanged.
+
+Copy the Metal stage back to the comparison host. The comparison command
+checks model, corpus, token, adapter, and pinned llama.cpp hashes before it
+writes two full precision linked quality receipts. Create each exact-answer
+task from prompt bytes, needle bytes, and an independent token artifact from
+the pinned `llama-tokenize` binary. Create the task before importing Metal.
+The answer row must lie at the declared context depth. The helper rejects
+windows below 4,096 tokens.
+
+```text
+scripts/write-quality-task.py \
+  target/qwen3-oracle Qwen3-8B 4095 \
+  target/qwen3-long-context-task.json \
+  --prompt-file target/qwen3-prompt.txt \
+  --needle-file target/qwen3-needle.txt \
+  --tokenizer-executable /path/to/pinned/llama-tokenize \
+  --tokenizer-model models/Qwen3-8B-BF16.gguf
+```
+
+The prompt and needle bytes must reconstruct the staged corpus. Run the same
+task for the Llama stage with its own model and tokenizer identities. The checker compares
+the answer against the pinned CPU oracle, the pinned llama.cpp Metal
+comparator, and native Leone Metal logits.
+
+The helper runs the supplied tokenizer and records its executable hash. The
+llama.cpp checkout and commit are operator-attested provenance; the hash does
+not prove the checkout source. The import producer needs only the expected native
+source commit. The comparison producer below requires every trusted assignment
+and exits with status 2 when one is missing. The native source commit and the
+pinned llama.cpp oracle commit remain separate identities.
+
+```text
+LEONE_BINARY=/path/to/release/leone \
+LEONE_RECEIPT_VERIFIER=/path/to/release/leone-receipt-verify \
+LEONE_EXPECTED_SOURCE_COMMIT=<Leone commit> \
+LEONE_EXPECTED_PLATFORM=darwin-arm64 \
+LEONE_EXPECTED_TARGET=aarch64-apple-darwin \
+LEONE_EXPECTED_STATISTICS_TARGET=x86_64-unknown-linux-gnu \
+LEONE_EXPECTED_BACKEND=metal \
+LEONE_EXPECTED_ADAPTER_SHA256=<adapter SHA-256> \
+LEONE_EXPECTED_MODEL_FAMILY=Qwen3-8B \
+LEONE_EXPECTED_MODEL_SHA256=<subject model SHA-256> \
+LEONE_EXPECTED_ORACLE_MODEL_SHA256=<full-precision model SHA-256> \
+LEONE_EXPECTED_CORPUS_SHA256=<corpus SHA-256> \
+LEONE_QUALITY_GENERATION_RECORD=target/qwen3-metal-generation.json \
+LEONE_EXPECTED_SAMPLE_CONTRACT=linspace-inclusive-v1:128+task-rows \
+LEONE_EXPECTED_METRIC_FAMILY=kld \
+scripts/compare-metal-quality.sh \
+  target/qwen3-oracle target/qwen3-metal \
+  models/Qwen3-8B-BF16.gguf models/Qwen3-8B-Q4_K_M.gguf \
+  corpus/quality-v03.txt target/qwen3-long-context-task.json \
+  target/qwen3-metal-quality.json
+```
+
+The command stores the task manifest and result beside the comparison. The
+expected source commit binds the native Leone candidate. The native target is
+Darwin ARM64, while the statistics target names the Linux host that runs the
+comparison binary. The pinned llama.cpp commit remains the independent oracle
+and comparator identity recorded in the stages. The generation record is
+written after sample extraction and stays outside the comparison. Offline
+validation rechecks every sampled task logit row and the exact answer token
+from the packaged token stream.
+
+The stage records use stable artifact names and SHA-256 values. They record the
+selected backend and device identity. The comparison copies stage manifests,
+token inputs, adapter source, and native build records beside the manifest. It
+stores deterministic sampled logit rows with source row hashes. Full logits stay
+generation-only artifacts. KLD compares the sampled rows for `llama.cpp-metal`
+and `leone-metal` separately. Sampling uses 128 inclusive linear rows, plus
+every exact-answer row. Each sample stores row-major little-endian `f32` bytes,
+the source row index, and a SHA-256 row hash. The llama.cpp result is
+comparator evidence. It does not certify the native Leone backend. The result
+makes no cross-device bitwise claim and does not certify concurrent service
+numerics.
+
+Use `python3 scripts/validate-quality-stage.py comparison PATH VERIFIER` with the
+trusted source, platform, target, backend, adapter, model, and metric options as
+the offline validator. `VERIFIER` is `leone-receipt-verify`. The command dispatches
+receipt parsing to `VERIFIER quality RECEIPT`, then checks source identities,
+packaged stage files, sample row hashes, task rows, receipt bounds, and recomputed
+KLD statistics.
+
+```text
+python3 scripts/validate-quality-stage.py comparison PATH VERIFIER \
+  --source-commit <Leone commit> --platform darwin-arm64 \
+  --target aarch64-apple-darwin \
+  --statistics-target x86_64-unknown-linux-gnu --backend metal \
+  --adapter-path research/oracle/llama_logits.cpp \
+  --adapter-sha256 <adapter SHA-256> --model-family Qwen3-8B \
+  --model-sha256 <subject model SHA-256> \
+  --oracle-model-sha256 <full-precision model SHA-256> \
+  --corpus-sha256 <corpus SHA-256> \
+  --sample-manifest-sha256 <sample manifest SHA-256> \
+  --sample-contract linspace-inclusive-v1:128+task-rows --metric-family kld
+```
+
+Read the sample hash from the caller-owned generation record after the
+comparison producer completes. Keep that record with the release evidence.
+The offline command rejects a package whose sample manifest differs from this
+hash. Full logits remain generation-only artifacts.
+# Model workflows
+
+Leone acquires registry models with `pull` and stores each verified artifact in
+the Leone data directory. `run` combines acquisition with `chat` or `serve`.
+`models` lists the targets and drafters in the selected registry.
+
+## List the registry
+
+The built-in registry contains pinned artifact entries. List them with:
+
+```sh
+leone models
+```
+
+Target rows contain the ID, artifact file name, and SHA-256 digest. Drafter
+rows start with `draft` and end with the target ID. Fields are tab-separated.
+A custom registry can replace the built-in registry:
+
+```sh
+leone models --registry <registry.toml>
+```
+
+The registry uses schema version `1`:
+
+```toml
+schema_version = 1
+
+[[models]]
+id = "my-model"
+aliases = ["my-alias"]
+artifact = "my-model.gguf"
+url = "https://example.invalid/my-model.gguf"
+sha256 = "<64 lowercase hexadecimal digits>"
+```
+
+Each ID and alias is nonempty and unique. `artifact` contains one file name.
+`url` starts with `https://`, `http://`, `file://`, or `local://`. The digest
+contains 64 lowercase hexadecimal digits. Targets may include `size_bytes`.
+Drafters require `target`, `target_sha256`, and `size_bytes`:
+
+```toml
+[[drafts]]
+id = "my-drafter"
+aliases = []
+target = "my-model"
+target_sha256 = "<target SHA-256>"
+artifact = "model.safetensors"
+url = "https://example.invalid/model.safetensors"
+sha256 = "<draft SHA-256>"
+size_bytes = <exact artifact byte count>
+```
+
+The target ID and digest must match a target in the same registry.
+
+## Pull a model
+
+Pull a built-in entry by ID or alias:
+
+```sh
+leone pull qwen3:8b
+leone pull qwen3-8b
+```
+
+Pull a target and its listed drafter with `--drafter`:
+
+```sh
+leone pull qwen3:8b --drafter qwen3:8b-dflash
+```
+
+Use a custom registry with `--registry <toml>`:
+
+```sh
+leone pull my-model --registry <registry.toml>
+```
+
+`pull` accepts one target, an optional drafter, and an optional registry.
+It rejects a drafter listed for another target before downloading either artifact.
+Remote pulls and local copies resume a SHA-bound partial file. A pair pull
+prints `ready target` and `ready drafter` paths after
+verification.
+
+The built-in Qwen3.5-9B target uses a pinned local conversion. Set
+`LEONE_MODEL_SOURCE_DIR` to the directory containing
+`Qwen3.5-9B-official-c2022362-Q4_K_M.gguf` before pulling that target. The
+conversion identity is recorded in `research/model_quality/qwen35-conversion-manifest.json`.
+The Qwen3.8-27B target and all three drafters use pinned remote artifact
+digests. A local source is copied into the same content-addressed cache.
+Registry pairing binds acquisition identities. Runtime pairing also requires
+trusted conversion lineage and device admission.
+
+## Run a model
+
+`run` pulls the selected entry, then starts interactive chat:
+
+```sh
+leone run qwen3:8b --backend cpu --tokens 64
+```
+
+The command accepts `--registry <toml>` and `--serve`. Without `--serve`, all
+remaining options use the `chat` parser. With `--serve`, all remaining options
+use the `serve` parser:
+
+```sh
+leone run qwen3:8b --serve --backend cuda --bind 127.0.0.1:8080
+```
+
+`--serve` has no value. `--registry <toml>` and `--serve` are removed before
+the selected parser receives the remaining arguments. `run` supplies the
+verified `-m` path. Passing `-m` or `--model` to `run` returns an error.
+
+`run --drafter <name>` validates the pair and then returns an execution
+unavailable error. Trained-drafter execution is not wired to `run` yet.
+
+## Inspect pair memory
+
+`fit` reports the draft allocation plan without loading a target:
+
+```sh
+leone fit qwen3.5:9b --drafter qwen3.5:9b-dflash \
+  --context 8192 --json
+```
+
+The feature chunk and verify width default to the smallest of eight tokens,
+the checkpoint block size, and the context. Set `--feature-chunk` or
+`--verify-width` to study another policy.
+`--budget-bytes <bytes>` compares the device budget with the draft
+resident plan. If a SHA-verified target is already in the cache, `fit`
+also inspects its GGUF metadata. Hybrid targets report compact attention KV,
+recurrent state, and target scratch for the default `f16` policy. The official
+Qwen3-8B artifact reports dense attention KV and ordinary activation bytes.
+It does not download a missing target. Target uploaded weight bytes, complete
+load peak, backend workspace, and device headroom remain unknown. The JSON
+result has `scope: "metadata_plan_only"` and `runtime_admitted: false`.
+`unresolved` does not establish fit. `insufficient_drafter_bound` means the
+draft plan alone exceeds the stated budget.
+
+## Check load memory
+
+Use `--probe` to load a local model and print tracked backend bytes:
+
+```sh
+leone doctor -m <model.gguf> --backend cuda --probe
+```
+
+The output separates resident model weights, live bytes after load, and the
+load peak. It counts external backend objects without assigning byte sizes.
+The probe creates no session or drafter. It does not establish service memory fit.
+
+## Chat options
+
+Use a local artifact directly with `chat`:
+
+```sh
+leone chat -m <model.gguf> [options]
+```
+
+The parser accepts these path and runtime flags:
+
+| Flag | Value or default |
+| --- | --- |
+| `-m`, `--model` | GGUF path. Required. |
+| `-n`, `--tokens` | Maximum response length. Default `512`. |
+| `--backend` | `cuda`, `cpu`, or `metal`. Default follows the build. |
+| `--eager-decode` | Disable decode graph replay. |
+| `--kv` | `q8`, `f16`, or `f32`. Default `f16`. |
+| `--plan` | JSON execution plan path. |
+
+Truncation stages run in flag order. Temperature and seed are separate controls:
+
+| Flag | Value |
+| --- | --- |
+| `--temp`, `--temperature` | Temperature. The default is greedy sampling. |
+| `--seed` | Unsigned sampler seed. Default `0`. |
+| `--top-k` | Nonzero token count. |
+| `--top-p` | Probability mass. |
+| `--min-p` | Minimum probability relative to the maximum. |
+| `--top-a` | Probability threshold relative to the maximum squared. |
+| `--tfs` | Tail-free sampling value. |
+| `--typical` | Typical sampling mass. |
+| `--epsilon` | Probability floor. |
+| `--eta` | Entropy-relaxed probability floor. |
+| `--min-k` | Raw-logit minimum-k value. |
+| `--top-n-sigma` | Raw-logit deviation bound. |
+
+Penalty flags rewrite logits before truncation:
+
+| Flag | Value or default |
+| --- | --- |
+| `--repeat-penalty` | Repetition value. `1.0` is off. |
+| `--presence-penalty` | Presence value. |
+| `--frequency-penalty` | Frequency value. |
+| `--penalty-window` | History length. Default `64`. |
+| `--dry-multiplier` | DRY multiplier. `0.0` is off. |
+| `--dry-base` | DRY growth per matching token. Default `1.75`. |
+| `--dry-allowed-length` | Free matching length. Default `2`. |
+| `--dry-window` | History length searched by DRY. Default `64`. |
+
+Speculation flags are:
+
+| Flag | Meaning |
+| --- | --- |
+| `--draft` | Use suffix drafting with a nonzero proposal length. |
+| `--no-draft` | Disable the default adaptive drafter. |
+
+## Serve options through `run`
+
+When `run` receives `--serve`, the server parser accepts these flags:
+
+| Flag | Value or default |
+| --- | --- |
+| `-m`, `--model` | GGUF path. `run` supplies the verified path. |
+| `--bind` | Listen address. Default `127.0.0.1:8080`. |
+| `--sessions` | Limit for each: admitted requests and resident idle sessions. Default `2`. |
+| `--context-limit` | Per-session context bound. Default is the model context. |
+| `--prefill-chunk` | Prompt tokens per scheduler chunk. Default is the plan or `4096`. |
+| `--batch-size` | Maximum requests per decode pass. Default `min(8, backend maximum)`. |
+| `--hibernated-sessions` | Maximum host sessions. Default `8`. |
+| `--backend` | `cuda`, `cpu`, or `metal`. Default follows the build. |
+| `--kv` | `q8`, `f16`, or `f32`. Default `f16`. |
+| `--plan` | JSON execution plan path. |
+| `--receipt-dir` | Signed response receipt directory. Default `receipts`. |
+| `--signing-key` | 32-byte Ed25519 key file. Default `$HOME/.config/leone/response.key`. |
+| `--session-store` | Model-bound session replay directory. |
+| `--allow-remote` | Permit a non-loopback listen address. |
+| `--max-connections` | Maximum socket workers. Default `64`. |
+| `--max-connections-per-client` | Maximum workers for one client IP. Default `4`. |
+| `--max-pending-requests` | Maximum queued engine requests. Default `64`. |
+| `--max-output-bytes` | Maximum bytes in one response queue. Default `262144`. |
+| `--request-timeout-ms` | Request and service deadline. Default `30000`. |
+| `--cors-origin` | Explicit browser origin. Repeatable. |
+| `--proxy-origin` | Browser origin allowed at a trusted proxy boundary. |
+| `--trusted-proxy` | Proxy IP trusted for `X-Forwarded-For`. Repeatable. |
+
+## Cache and recovery
+
+The cache root is selected in this order:
+
+1. `LEONE_HOME`, when set and nonempty.
+2. `$XDG_DATA_HOME/leone`, when `XDG_DATA_HOME` is set and nonempty.
+3. `$HOME/.local/share/leone`.
+
+Leone stores an artifact at
+`<cache-root>/models-v04/<sha256>/<artifact>`. The digest directory makes the
+artifact path independent of model ID spelling and separates it from older
+cache layouts.
+
+Every pull and run hashes an existing artifact against the registry SHA-256.
+The cache does not use modification time or file size as identity. A matching
+artifact skips network access. A mismatch moves the artifact to
+`<artifact>.invalid-<12-hex-digits>` before a new download starts.
+
+Downloads use a same-directory partial file named `<artifact>.part`. HTTPS and
+HTTP downloads resume with `curl --continue-at -` after an interrupted run. A
+sidecar records hashes of the URL and expected SHA-256. Leone resumes a partial
+only when that identity matches the selected registry entry. A partial with
+another or invalid identity starts again. If the server rejects the resume,
+Leone retries once from an empty partial. A local `file://` or `local://`
+source checks the source size and compares the partial prefix byte for byte.
+It resumes from that prefix, or restarts at byte zero if the prefix differs.
+For an artifact
+named `model` without an extension, the partial path is `model.model.part`; the
+lock remains in the digest lock namespace.
+
+The completed partial is hashed before installation. A mismatch moves it to
+`<artifact>.part.invalid-<12-hex-digits>` and returns an error. Leone never
+publishes an artifact before this check passes.
+
+The `source` line removes URL userinfo, query parameters, and fragments. The
+partial identity stores a URL digest, so credentials and signed query values do
+not enter the cache metadata.
+
+The lock file is `<cache-root>/models-v04/.locks/<sha256>.lock`. Every artifact
+with the same digest uses that digest-level lock. It remains after a pull, but
+the active lock belongs to the operating system. Valid pulls and runs use a
+shared lock. Repairs and installs use an exclusive lock. If a process exits,
+the operating system releases its lock, so a later pull can reuse the existing
+lock file. A repair requested while a reader holds the lock returns an error.
+Leone does not trust a PID in the file.
+
+Installation uses an atomic same-directory rename. If another artifact already
+exists when the rename fails, Leone hashes it. A matching artifact is retained.
+An invalid artifact is quarantined, then the verified partial is installed. A
+rename or quarantine error leaves the source file for a later recovery attempt.
+
+The cache can contain quarantined files and partial files after failures. They
+are retained so the digest and failed input remain available for diagnosis.
+# OpenAI API subset
+
+Leone implements a stable subset of the OpenAI chat API. Unknown top-level
+request fields fail with a client error.
+
+## Endpoints
+
+- `GET /health`
+- `GET /v1/models`
+- `POST /v1/chat/completions`
+
+The server answers `OPTIONS` for local browser clients.
+The diagnostic `GET /debug/service-trace` endpoint reports bounded scheduler
+events and [memory samples](memory-accounting.md).
+`GET /debug/service-metrics` reports cumulative request, prefix reuse, and memory
+counters. These diagnostic endpoints are outside the OpenAI subset.
+
+## Chat request
+
+Required fields:
+
+- `model`
+- `messages`
+
+Supported controls:
+
+- `max_tokens` or `max_completion_tokens`
+- `seed`
+- `temperature`
+- `top_k`, `top_p`, `min_p`, `top_a`, `tfs_z`, and `typical_p`
+- `presence_penalty`, `frequency_penalty`, `repetition_penalty`, and `repetition_window`
+- `stream`
+- `stream_options: {"include_usage": true}` with `stream: true`
+- `stream_options: {"include_usage": false}` with `stream: true`
+- `stop` as one nonempty string or an array of at most four nonempty strings,
+  with a total limit of 4096 UTF-8 bytes
+- `tools` and `tool_choice`
+- JSON object response constraints
+- `leone_template`: `legacy` or `official`, with a model-specific default
+- `enable_thinking`, `reasoning_effort`, and `preserve_thinking` for the supported
+  Qwen3.5 architecture profiles
+- `leone_session` and `leone_fork_session`
+- `draft_tokens`
+- `adaptive_speculation`, default `false`
+
+Limits:
+
+- `n` must equal `1`.
+- The JSON body is at most 4 MiB, with at most 32,768 JSON nodes and 64 levels
+  of nesting. Duplicate object fields fail before request parsing.
+- `logprobs` and `top_logprobs` are not supported.
+- `draft_tokens` is an integer in `[1, 7]`. It cannot be combined with
+  `adaptive_speculation: true`.
+- Output constraints, user stop sequences, official Llama tool-header
+  termination, and the Qwen3.5 architecture disable speculation.
+- `top_k` is positive. Probability truncations are greater than zero and at most one.
+- `repetition_penalty` is positive. An omitted `repetition_window` uses full
+  history. Zero disables it. A positive value bounds penalty history.
+- `presence_penalty` and `frequency_penalty` are finite values in `[-2, 2]`.
+- `mirostat_tau` and `mirostat_eta` cannot be combined with draft or adaptive
+  speculation.
+- `tool_choice: "required"` needs at least one function tool. A named choice
+  needs the named function. `tool_choice: "none"` disables tool calls.
+- `response_format: {"type": "json_object"}` cannot be combined with function
+  tools.
+- Each assistant tool call needs one matching later tool result before the next
+  message. Call IDs and result IDs must match and remain unique.
+- Official Llama history supports one tool call per assistant message.
+- `function.strict: true` is rejected because constrained tool decoding is not
+  part of this subset. `strict: false` is accepted.
+- Response-only message fields `refusal`, `annotations`, `audio`, and
+  `function_call` may be null for OpenAI SDK round trips.
+- `stop` cannot be combined with `tools`.
+
+JSON constraints apply across all decode quanta in one completion. A new
+completion starts a fresh JSON object, including when it reuses a session.
+Token limits, stop sequences, and cancellation can end the response before
+the object is complete.
+
+When request policy disables `draft_tokens` or `adaptive_speculation: true`, the
+response includes `leone_speculation.disabled_reason`. Streaming responses put
+this field in the terminal choice event. Other responses omit the field.
+
+| Reason | Request policy |
+|---|---|
+| `output-constraint` | JSON output constraints require ordinary decode. |
+| `stop-sequences` | User stop sequences require ordinary decode. |
+| `tool-termination` | Official Llama tool calls stop at the next header token. |
+| `model-architecture` | The Qwen3.5 architecture supports ordinary decode. |
+
+The first applicable reason wins in this order. This field reports request
+policy. It does not report runtime adaptive decisions or change the signed
+response receipt.
+
+## Prompt rendering
+
+The `qwen35` architecture uses the pinned Qwen3.5-9B or Qwen3.8-27B template by
+default. Other model shapes and explicit `legacy` mode fail before session
+selection. Both profiles accept `enable_thinking`, which defaults to `true`.
+Assistant history may include `reasoning_content`.
+
+Qwen3.8-27B also accepts `reasoning_effort`: `xhigh` (default), `medium`, or `low`.
+An explicit effort requires `enable_thinking: true`. Its `preserve_thinking`
+control defaults to `true` and retains reasoning in prior assistant messages.
+Qwen3.5-9B rejects these two controls. Other architectures reject all reasoning
+controls and message `reasoning_content`.
+
+The source tree's `fixtures/qwen35-chat-template-parity.json` records exact
+prompts and token IDs from the pinned Hugging Face templates. It covers both
+profiles, reasoning controls, system messages, and tool history.
+
+For Qwen3 and Llama, the default `legacy` mode preserves the documented
+prompt format. Qwen tool calls use the XML markers documented in the tool
+response format. The mode keeps these bytes across sessions.
+
+Set `leone_template` to `official` during migration. This mode renders the
+model's pinned GGUF template. Qwen keeps XML tool calls. Llama adds its
+knowledge and current date lines, puts tool definitions in the first user
+message, and uses native `parameters` and `ipython` fields.
+
+For these two architectures, an assistant message that ends a request remains
+open for continuation in both modes. A new assistant header is added only after
+a user or tool message.
+
+Official mode matches the pinned template for the independent fixture cases.
+Qwen required and named choices add Leone instructions. Llama named choices
+filter the rendered definitions to the selected function. These choice
+extensions are outside the byte-identical fixture cases.
+
+The source tree's `fixtures/openai-chat-template-tokens.json` records the
+official model output from pinned llama.cpp CPU `/apply-template` and
+`/tokenize` calls. The fixture stores the GGUF template hash, the pinned
+tokenizer source hash, a fixed date, and tool history for both model families.
+The independent fixture catches changes in model templates.
+
+The source tree records the default adapter's bytes separately in
+`fixtures/openai-chat-template-leone.json`. Its Qwen JSON spacing is a
+stable byte contract. Leone generated this fixture, so it pins the adapter's
+tokens and does not compare them with the official template. Use `official`
+when the model's exact native bytes are required.
+
+## Scheduling and backpressure
+
+The server batches compatible active requests up to `--batch-size`. The default
+uses the backend limit, capped at eight decode rows. CUDA accepts eight rows.
+The CPU and Metal backends accept one. An explicit larger request fails before
+model load. Attention, sampling, and session state remain separate.
+Explicit speculation and output constraints use the serial decode path.
+
+`--prefill-chunk` sets the prompt positions evaluated before returning to the
+service loop. It overrides the execution plan's prefill chunk size. The service
+trace records prefill chunks and resident decode progress separately.
+
+`--sessions` separately limits admitted requests and resident idle sessions.
+Memory budgets cap their combined allocations. KV reservations round up to
+fixed token pages. If admission would exceed a configured bound, the server
+returns HTTP `429` with this shape:
+
+```json
+{
+  "error": {
+    "message": "the server cannot admit this request",
+    "type": "server_overloaded",
+    "code": "kv-capacity"
+  }
+}
+```
+
+The `code` is one of `active-limit`, `queue-limit`, `kv-capacity`,
+`session-capacity`, `prompt-limit`, `output-limit`, `invalid-prefix`,
+`invalid-priority`, or `expired-deadline`.
+
+## Sessions
+
+Set a session with `leone_session` or the `x-leone-session` header. Session
+identifiers must be nonempty visible ASCII and at most 128 bytes. The `user`
+field is request metadata and does not select a session.
+The response returns `x-leone-session`.
+
+Set `leone_fork_session` to fork an existing live or persisted session. The new
+session identifier must differ from the parent and must not already exist.
+
+With `--session-store <path>`, Leone persists model-bound replay checkpoints.
+A cancelled or failed generation invalidates the session and removes its
+persisted reference. A matched stop retains committed session state.
+
+### Session inspection and forgetting
+
+Inspect or forget one session on a running server:
+
+```sh
+leone sessions inspect work-session --server 127.0.0.1:8080
+leone sessions forget work-session --server 127.0.0.1:8080
+```
+
+Successful commands print JSON. The server address defaults to `127.0.0.1:8080`.
+The HTTP routes are `POST /v1/leone/sessions/inspect` and
+`POST /v1/leone/sessions/forget`. Each accepts one JSON object:
+
+```json
+{"session_id":"work-session"}
+```
+
+The body is limited to 1 KiB. The session ID follows the chat session ID
+contract. Unknown fields and duplicate fields are rejected.
+
+Responses contain `schema_version`, `session_id`, `state`, and `persistence`.
+The schema version is `1`.
+
+| `state` | Meaning |
+| --- | --- |
+| `in_use` | An admitted request owns the session, including between scheduler quanta. |
+| `resident` | The idle session holds backend state. |
+| `hibernated` | The idle session holds a host snapshot. |
+| `persisted` | A persisted reference or recovery lease remains. |
+| `cleanup_pending` | A failed discard remains pending. |
+| `absent` | No session state or persisted reference remains. |
+
+`persistence` is `disabled`, `absent`, `referenced`, `leased`, or
+`cleanup_pending`. `referenced` means a valid reference record exists.
+Inspection does not read or validate its checkpoint blob. `leased` means
+an owner or recovery operation holds the reference. Inspection leaves leases
+and recovery state unchanged.
+
+Forgetting rejects admitted requests with HTTP 409 and code `session-busy`.
+Successful forgetting returns `state: absent`. It removes backend state,
+host snapshots, and the persisted reference. Repeating it is safe. Restart
+does not restore the forgotten checkpoint. A later chat request can create
+a new session with the same ID.
+
+HTTP 500 with code `session-cleanup-pending` means cleanup needs a retry.
+Inspect the session, then repeat `forget` after correcting the storage failure.
+Other storage errors use `session-cleanup-failed` or
+`session-inspection-failed`. Responses do not expose internal paths.
+Forgetting retains checkpoint blobs, including blobs shared by other sessions.
+
+### Session store disk recovery
+
+The session store does not reclaim unreferenced checkpoint blobs or
+crash-left temporary files. Its disk use can grow and is not bounded by
+`--sessions` or the memory budgets. Do not delete individual files while Leone
+uses the store. An operating-system disk quota can limit the store's disk use.
+
+If the store fills its filesystem or prevents startup, replace it as a unit:
+
+1. Stop Leone.
+2. Move the directory passed to `--session-store` to a backup. If the filesystem
+   is full, move the backup to another filesystem.
+3. Start Leone with the original path. Leone creates a new empty store.
+4. Keep the backup unchanged until it is no longer needed for recovery or
+   diagnosis.
+
+The new store cannot continue or fork sessions from the backup. Prefix reuse
+starts cold.
+
+## Streaming
+
+Set `stream` to `true` for server-sent events. Leone emits a role chunk, content
+or tool-call chunks, a terminal chunk, and `[DONE]`. A TCP reset, failed
+response write, or output queue failure cancels generation at the next runtime
+boundary. Read EOF alone permits the client to finish sending its request and
+keep reading the response.
+
+The terminal chunk contains `finish_reason`. Completion chunks include
+`usage: null`. With `include_usage: true`, a later chunk has an empty `choices`
+array and usage counts. False, null, or an omitted option omits that usage
+chunk. `stop` removes the matched sequence from content, including matches
+across token and UTF-8 fragment boundaries. The generated token count includes
+tokens evaluated through the matched sequence.
+
+If validation fails after stream headers, the server sends one SSE error event
+and `[DONE]`. It does not send a second HTTP response.
+
+Cancellation checks run between prefill chunks and decode quanta. Socket reads
+and writes run in bounded transport workers. A slow sender uses one connection
+slot. A slow reader fills its response queue and cancels at the next boundary.
+The default request deadline is 30 seconds from accept. Queue saturation returns
+HTTP 429, and deadline expiry before a response starts returns HTTP 408. Set
+`--request-timeout-ms` to change the read, service, and ordinary write
+deadlines. A terminal HTTP or SSE frame has a fixed 250 millisecond grace period
+after the request deadline. The transport writes a fallback deadline response
+without waiting for executor cleanup. If stream headers were sent, the fallback
+is an SSE error, `[DONE]`, and the final chunk. The writer queues complete HTTP
+responses and complete chunked frames. A socket write can still end partway
+through a frame when its absolute deadline expires. It drops frames queued after
+the deadline and closes when the grace period ends.
+
+Each response queue holds at most `--max-output-bytes` payload bytes and 256
+complete frames. The application-owned transport memory is bounded by
+`max_connections * (64 KiB + 8 MiB + max-output-bytes + 256 frame slots)` plus
+request metadata. The 8 MiB term covers the transient input copy while a
+4 MiB body is parsed. Kernel socket buffers, thread stacks, and the bounded
+rejection socket queue are outside this bound.
+
+## Tools
+
+Leone accepts function tools. Qwen3 uses JSON inside `<tool_call>`
+markers. The Qwen3.5 architecture uses its native `<function=name>` and
+`<parameter=name>` XML form. Official Llama mode also accepts its native JSON
+`parameters` form. Leone parses the text into a `tool_calls` response.
+Streaming requests send parsed calls in `delta.tool_calls`. Leone does not
+execute tools. Assistant tool-call history must include matching tool results
+before another message.
+
+## Receipts
+
+Each completed response includes `leone_receipt`. The same signed receipt is
+written under the configured receipt directory.
+
+The receipt records server-side inference completion. It does not prove client
+delivery. If Leone cannot queue the final response, it invalidates the session
+and keeps the immutable receipt. A later delivery failure leaves the completed
+session and receipt available.
+
+The receipt contains its Ed25519 public key. Self-verification proves that its
+claim and signature agree. To establish signer identity, compare that key with
+a trusted key distributed separately.
+
+## Security
+
+The default bind address is `127.0.0.1:8080`. A non-loopback address requires
+`--allow-remote`.
+
+Leone does not implement authentication, authorization, application quotas, or
+TLS. Before exposing it to a network, put a trusted proxy in front of it.
+Browser origins are denied by default. Set `--cors-origin <origin>` for each allowed origin.
+Set `--proxy-origin <origin>` only when the proxy boundary controls that origin.
+Allowed origins receive `Access-Control-Expose-Headers: X-Leone-Session`, so
+browser code can read the session identifier returned by the server.
+Connections are bounded per client IP. Set `--trusted-proxy <ip>` only for a
+proxy address that appends `X-Forwarded-For`. Leone scans that header from
+right to left, skips configured trusted proxy addresses, and uses the first
+untrusted address. Missing, invalid, or all-trusted values use the proxy IP.
+
+## Context and terminal state
+
+`--context-limit <n>` caps each session at a nonzero value within the model context.
+A request whose prompt or output budget exceeds that limit receives HTTP 400.
+The server does not shorten a requested output budget.
+
+Prefix admission credit uses the runtime reuse check, including context capacity
+and KV type. Host wake and archive replay receive no credit before leasing.
+The server removes terminal scheduler records and output copies after each loop.
+Cumulative counters and bounded debug traces remain available.
+
+If no output limit is supplied, the same context check applies to the default
+512-token budget. A failed host wake invalidates that in-memory session;
+a configured session store can retain its replay archive.
+
+## Prefix reuse metrics
+
+Inspect the prompt token counts with:
+
+```sh
+curl -sS http://127.0.0.1:8080/debug/service-metrics | jq '.realized_prompt_tokens'
+```
+
+The counters include requests that ended with a recorded `SessionReplay`,
+including requests cancelled after prefill. In-flight requests and requests
+without a replay record contribute nothing.
+
+| Field | Count |
+|---|---|
+| `reused_tokens` | Prompt tokens served from retained KV state. |
+| `replayed_tokens` | Archived prompt tokens recomputed during restore. |
+| `computed_tokens` | Remaining prompt tokens computed by prefill. |
+| `planned_credit_tokens` | Admission credit for the same recorded requests. |
+| `credit_shortfall_tokens` | Sum of positive differences between planned credit and realized reuse. |
+
+`prefix_reuse_sources.reused_tokens` records plan-time credit for leased
+requests. Host wake can reuse more tokens than admission credited. These
+counters do not measure hardware cache hits or prove client delivery.
+If `counter_overflowed` is true, cumulative counts have saturated.
+# Leone
+
+Leone is a research LLM inference engine for consumer GPUs. It uses a Rust
+runtime with handwritten CUDA and Metal kernels. The measured NVIDIA target
+is an RTX 4090.
+
+The CUDA server batches active decode rows into shared matrix operations. Each
+request keeps separate attention, sampling, cancellation, and session state.
+Prefill yields between chunks so other admitted requests can continue decode.
+Sessions share immutable KV prefixes and append to private storage. KV admission
+uses page-rounded reservations and returns typed overload errors at the
+configured capacity.
+
+## What ships
+
+- Dense Qwen3 and Llama 3 text inference from GGUF.
+- `Q4_K` and `Q6_K` weights on the CPU, CUDA, and Metal backends.
+- `f32`, `f16`, and `q8` KV cache storage on CPU and CUDA. Metal uses `f16`.
+- Chunked prefill. Graph-replayed CUDA decode on models that support it.
+- Continuous CUDA decode batching across active requests.
+- Resumable prefill with cancellation at chunk boundaries.
+- Physical allocation counters for session buffers and backend scratch.
+- Greedy and stochastic sampling with an FP64 CPU oracle.
+- Exact speculative verification and adaptive proposal controllers.
+- Persistent, hibernated, and forked generation sessions.
+- Bounded scheduling with page-rounded KV admission and typed backpressure.
+- A documented OpenAI chat subset with streaming and tool calls.
+- Signed response receipts.
+
+Each kernel has a scalar reference path. See [the oracle contract](docs/oracle.md)
+and [the speculation contract](docs/speculation.md).
+
+## Scope
+
+| Area | Support |
+|---|---|
+| Measured GPU | NVIDIA SM89 |
+| Correctness target | SM89 and SM120 |
+| Apple silicon backend | Metal chunked prefill and eager decode |
+| Model families | Dense Qwen3 and Llama 3 |
+| Weight formats | `Q4_K`, `Q6_K` |
+| Workload | Concurrent text requests, batch-1 per request |
+| Server | Local HTTP, documented OpenAI chat subset |
+| AMD and Vulkan backends | Not implemented |
+| Vision and MoE | Metadata probe only |
+
+Before inference, run `leone doctor -m model.gguf`. The command reports the
+architecture, context limit, and backend support without loading all weights.
+
+## Install
+
+Binary packages support Linux x86_64 with CUDA and Apple silicon macOS with
+Metal. Windows and Intel macOS packages are not available.
+
+Install an extracted binary archive with:
+
+```sh
+./install.sh
+```
+
+The OpenAI Python client can use the HTTP endpoint. Leone has no Python runtime
+API. Crates are not published as part of the binary release.
+
+## Get a model
+
+The built-in registry provides verified model downloads. List the entries, then
+pull one by ID or alias:
+
+```sh
+leone models
+leone pull qwen3:8b
+```
+
+Start interactive chat from the verified cache:
+
+```sh
+leone run qwen3:8b --tokens 64
+```
+
+See [model workflows](docs/models.md) for custom registries and cache paths.
+
+## Build
+
+All builds require Rust 1.92. The default Linux build requires CUDA and cuBLAS.
+Inference with that backend requires a supported NVIDIA GPU.
+
+```sh
+cargo +1.92 build --release -p leone-cli
+./target/release/leone doctor -m model.gguf
+```
+
+For Apple silicon, install the Metal compiler (`xcrun metal`) and build with:
+
+```sh
+cargo +1.92 build --release -p leone-cli --no-default-features --features metal
+./target/release/leone doctor --backend metal -m model.gguf
+```
+
+For a CPU-only build, use `--no-default-features` without `--features metal`.
+
+The local release gate runs on SM89, an RTX 4090. SM120 is a correctness and
+non-regression target. It is not validated locally.
+
+## Generate text
+
+```sh
+./target/release/leone generate \
+  -m model.gguf \
+  -p 'State one invariant of exact speculative decoding.' \
+  -n 64
+```
+
+Use `--backend cpu` for the scalar runtime. On CPU and CUDA, `--kv q8` reduces
+KV storage. On Apple silicon, use `--backend metal --kv f16`.
+Run `leone generate --help` for all controls.
+
+## Serve chat completions
+
+```sh
+./target/release/leone serve \
+  -m model.gguf \
+  --bind 127.0.0.1:8080 \
+  --sessions 8 \
+  --batch-size 8 \
+  --session-store .leone-sessions
+```
+
+```sh
+curl http://127.0.0.1:8080/v1/chat/completions \
+  -H 'content-type: application/json' \
+  -d '{"model":"leone","messages":[{"role":"user","content":"Define KV reuse."}]}'
+```
+
+The server binds to loopback by default. A non-loopback address requires
+`--allow-remote`. The server does not provide authentication or TLS.
+
+`--batch-size` limits the requests selected for one decode pass. `--sessions`
+separately limits admitted requests and resident idle sessions. Memory budgets
+cap their combined allocations. Explicit draft settings run outside the shared
+batch path. Adaptive speculation is opt-in for `serve`.
+
+See [the OpenAI API subset](docs/openai-api.md) and
+[the Python client check](docs/client-workflow.md).
+
+Use the [OpenAI Python SDK](https://pypi.org/project/openai/) with the local
+server:
+
+```sh
+python3 -m pip install openai==3.16.2
+python3 - <<'PY'
+from openai import OpenAI
+
+client = OpenAI(base_url="http://127.0.0.1:8080/v1", api_key="local")
+response = client.chat.completions.create(
+    model="leone",
+    messages=[{"role": "user", "content": "Define KV reuse."}],
+)
+print(response.choices[0].message.content)
+PY
+```
+
+## Validation and research evidence
+
+Native CUDA and Metal builds have focused kernel, session, and client checks.
+Performance results apply to the workload, device, and build named in each
+receipt. The optional studies below describe the builds they record.
+
+### Optional research evidence
+
+![Frozen streaming comparison](docs/concurrent-service.svg)
+
+The [streaming comparison](docs/concurrent-service-evidence.md) reports latency,
+throughput, resident progress, physical memory, and common-oracle quality.
+
+CUDA correctness gates compare quantized results with independent CPU oracles.
+Metal quantized tests use the same scalar contract on Apple silicon. The staged
+Metal quality workflow in [the oracle contract](docs/oracle.md) compares native
+Metal logits with pinned CPU and llama.cpp subjects. The release manifest declares
+records for both backends. A Metal quality claim requires the staged workflow and
+its archive checks.
+
+```sh
+taskset -c 16-31 cargo +1.92 test --workspace
+taskset -c 16-31 cargo +1.92 test --release -- --ignored --test-threads=1
+```
+
+On Apple silicon, build the Metal binary and run its backend and model lifecycle
+checks:
+
+```sh
+cargo +1.92 build --release -p leone-cli --no-default-features --features metal
+cargo +1.92 test --release -p leone-metal
+LEONE_METAL_MODEL=models/Qwen3-8B-Q4_K_M.gguf \
+  cargo +1.92 test --release -p leone-metal --test lifecycle qwen_metal_session_lifecycle -- --ignored --test-threads=1
+LEONE_METAL_MODEL=models/Llama-3.2-1B-Instruct-Q4_K_M.gguf \
+  cargo +1.92 test --release -p leone-metal --test lifecycle llama_metal_session_lifecycle -- --ignored --test-threads=1
+```
+
+The standard source checks do not execute these Apple GPU checks. Follow the
+staged quality workflow in [the oracle contract](docs/oracle.md) before making a
+Metal quality claim.
+
+Timing studies use physical performance cores and an otherwise idle GPU. The
+study script exits with status 2 when tracked files have uncommitted changes or
+an input path is absolute. Input paths are relative to the repository root. It
+also exits with status 2, before any measurement, when the output path exists.
+A symlink or a directory counts as existing. The script creates the receipt only
+after every repetition finishes. After a failure it keeps the completed run
+records, raw responses, and server logs in `OUTPUT.runs.*`. A throughput or
+latency loss does not stop the repetitions. The receipt stays at its path, and
+the script exits with status 1.
+
+The study runs `LEONE_BINARY` (default `target/release/leone`). It exits with
+status 2, before any server starts, unless `--build-info` reports a clean
+release CUDA build whose source inputs equal the current tree. It also exits
+with status 2 if a port it uses already has a listener, and with status 1 if a
+study server exits before its measurements end. Set
+`LEONE_STUDY_SOURCE_MANIFEST` to a repository-relative source manifest recorded
+before the study to check against it. The receipt records the binary SHA-256, its build
+information, the GPU name, driver version, memory, and compute capability, the
+prompt SHA-256, the batch limit passed to each server, and the five run records.
+Dispatch widths are unmeasured. Run records keep response digests, not signed
+responses:
+
+```sh
+study="receipts/$(date -u +%Y-%m-%dT%H-%M-%SZ)-batched-service-study.json"
+taskset -c 0-3,12-15 scripts/study-batched-service.sh \
+  models/Qwen3-8B-Q4_K_M.gguf \
+  plans/qwen3-8b-sm89.json \
+  "$(jq -r '.executions.leone_q4.quality.receipt' receipts/quality-concurrent-service.json)" \
+  "$study"
+scripts/render-release-evidence.sh docs/release-evidence.md "$study"
+```
+
+The renderer takes the study receipt as its optional second argument. Before it
+replaces the output, it rejects a receipt that fails the gate or does not record
+the Qwen3 8B model, four clients, and an RTX 4090. Only the historical default
+receipt may omit the GPU record. The generated
+[release evidence](docs/release-evidence.md) links the chosen receipt and states
+the tested model, workload, results, and limits.
+
+## Limits
+
+- Metal requires Apple silicon and uses eager decode without CUDA graph replay.
+- Each request has one sequence row. The server batches rows across requests.
+- KV pages are admission units. Physical KV storage consists of shared prefixes
+  and private segments.
+- Prefill and decode results apply to the workloads recorded in their receipts.
+- The OpenAI API is a documented subset, not a drop-in implementation.
+- Receipt self-verification proves the claim and signature agree. Signer
+  identity requires a trusted public key distributed separately.
+- The session store does not reclaim unreferenced checkpoint blobs or
+  crash-left temporary files. Its disk use can grow. Follow the
+  [session store disk recovery procedure](docs/openai-api.md#session-store-disk-recovery)
+  before replacing a store.
+- Receipt schemas and the documented server subset have compatibility
+  guarantees. Other public interfaces can change.
+
+## Release checks
+
+[The release checks](docs/release.md) require linked performance and quality
+evidence, client workflows, native packages, and a complete evidence archive.
+
+## License
+
+The project is dual-licensed under Apache-2.0 and MIT.
+# Roadmap
+
+Evidence gates control each release. Dates control priority. A failed gate
+delays the release.
+
+## Current release: local inference on CUDA and Metal
+
+The release covers one current model architecture, faster prefill and decode,
+usable local agent sessions, and a simpler runtime. The RTX 4090 and the M4 Mac
+mini have separate model and performance gates. No result from one device
+stands in for a result from the other.
+
+### First milestone: freeze the evidence plan
+
+- Record fresh baselines from the unchanged prior release on both devices.
+  Pair runtime receipts with quality receipts for every claimed model and
+  workload. Include prefill, time to first token, decode, memory, and power.
+- Reproduce the strongest relevant external configurations on the available
+  hardware. Record model format, quantization, drafter, engine revision, and
+  measurement method. Separate reported results from reproduced results.
+- Freeze two comparison tracks before tuning: the same artifact where the
+  engines can load it, and quality-matched configurations. Declare missing
+  same-artifact comparisons. Include code, prose, tool-call JSON, short and
+  long contexts, fresh and reused prefixes, unrelated requests, concurrent
+  requests, and stochastic sampling.
+- Record source LOC and function complexity before changes. Freeze numerical
+  tolerances, practical effect thresholds, and stop criteria before evaluating
+  each research experiment.
+- Measure target, drafter, context, recurrent state, and scratch together.
+  Qwen3.8-27B with a compatible DFlash2 drafter is the provisional CUDA model.
+  Select a smaller model and drafter for the 16 GB M4 from measured fit and
+  available quality oracles. Confirm both choices before kernel work.
+
+The planning ambition is at least twice the prior release's end-to-end speed
+on a declared existing CUDA workload suite. Freeze the numerical release gates
+after the baseline. This sentence is a target, not a measured result.
+
+### Model and sequence state
+
+- Implement one complete model architecture before adding metadata-only model
+  recognition. For a hybrid model, sequence state owns both attention KV and
+  recurrent state. Define snapshot, fork, commit, rollback, hibernation, and
+  recovery before speculative execution.
+- Keep ownership and partiality typed. Validate state transitions against
+  independent scalar oracles. Test cancellation, rejection, and restart at
+  state boundaries. Prove memory admission with weights, loading peaks,
+  context, drafter, scratch, retained pools, and host state included.
+- Keep backend types behind the backend trait. The scalar CPU path implements
+  the same contract. The OpenAI subset and append-only receipt schemas remain
+  stable; record internal breaks in the changelog.
+
+### Prefill, decode, and service
+
+- Profile ordinary prefill and decode before choosing kernels. Measure weight
+  expansion, scratch allocation, graph recapture, attention, logit transfers,
+  sampling, command submission, and synchronization.
+- Add parallel drafting, efficient chain verification, and GPU sampling. Select
+  draft length from measured acceptance and verification cost. Disable
+  speculation when it increases latency. Test distribution preservation,
+  greedy token equality, and any claimed seeded-stream property separately.
+- Keep socket I/O off the inference thread. Bound connections and output
+  queues. Keep compatible CUDA decode rows active during mixed prefill ticks.
+  Test deadlines, slow clients, cancellation, and recovery.
+- Improve Metal small-row operations, command submission, and synchronization
+  where profiles show a cost. Measure prefill and time to first token on the M4
+  alongside decode. Host copies on unified memory do not count as physical
+  memory savings.
+
+### Local agent workflow
+
+Run one named client through install, model download, serve, streaming tool
+calls, session forks, restart, and recovery on both supported backends. Provide
+compatible target and drafter selection, resumable downloads, memory-fit
+diagnostics, a reason when speculation is disabled, and session inspection and
+cleanup. Keep the default request deadline usable in the measured workflow.
+
+### Research decisions
+
+Test adaptive verification using acceptance, verification shape, state cost,
+memory, and deadlines. Start with a strong chain path. Add tree verification
+only if its measured benefit exceeds the cost of hybrid-state branches.
+
+Test shared-prefix scheduling with small fan-out and unrelated prompts. Separate
+shared storage from shared attention reads. Report batch-1 behavior. Compare
+against prior art and an optimized ordinary path before claiming a new result.
+A negative research result does not waive a product or performance gate.
+
+### Release gates
+
+- Changed kernels and state transitions pass independent scalar oracles.
+  Quantized formats pass exhaustive block-code tests. Sampling uses a slow
+  FP64 CPU oracle. GPU differentials cover claimed devices.
+- The frozen workload suite has linked runtime and quality receipts. Publish
+  both comparison tracks, including ordinary prefill and decode. Each speed
+  claim names its model, device, workload, quality result, and limit. The
+  frozen numerical targets must pass.
+- Target, drafter, and useful context fit within measured device headroom.
+  The M4 and RTX 4090 each pass their own client and performance gates.
+- Native builds, runtime archives, source checks, complexity, public prose,
+  and final PII checks pass. The complete evidence archive and its validators
+  are required. The release checker must enforce the new evidence manifest.
+- Whole-codebase cleanup records LOC before and after, removes duplication and
+  dead code, and reviews abstraction boundaries. Functions above complexity 10
+  are refactored. Tests and numerical contracts remain intact.
+
+### Cleanup sequence
+
+During hybrid integration, keep common model weights in one owner. Bind layer
+topology and sequence state before execution. Reject missing backend operations
+at load. Use one tensor loader for checked uploads and staging reservations.
+
+Keep token-order hybrid execution as a correctness path. Admit the memory for
+layer-order verification before allocating candidate state. A verification block
+has one transaction owner and one completion boundary. Its accepted prefix
+selects matching KV, recurrent state, and target features. Candidate width is
+bounded by target, drafter, state, and scratch storage together.
+
+After the hybrid path passes its oracles, consolidate backend launch wrappers
+that differ only by storage type or position source. Keep numerical kernels
+unchanged during that refactor. Measure hot-path changes against the frozen
+non-regression gates.
+
+Separate model execution, sequence ownership, and speculation policy. Move
+characterization and server test code in separate commits before changing their
+behavior. Consolidate shared CLI options when those commands change. Remove
+unused public state abstractions after checking repository consumers.
+
+Share new evidence tooling's hash, canonical JSON, and source identity helpers.
+Retain source bytes referenced by existing receipts. Keep numerical reference
+implementations separate from production kernels and forward execution.
+
+Report production code, tests, kernels, research code, generated fixtures, and
+frozen evidence harnesses separately. A consolidation identifies the duplicate
+logic removed and measures the net source change. Moving tests or fixtures does
+not count as a reduction. Preserve oracle cases and receipt contracts.
+
+## Later work
+
+AMD, Vulkan, MoE, vision, multi-GPU execution, disk KV, and Windows packaging
+need separate hardware, oracle, and release gates. New quantization formats and
+speculative batching need measured proposals. Stable APIs require tested
+upgrades and recovery, reproducible packages, and a maintained hardware matrix.
+
+## Every release
+
+Review the whole codebase before recording final release evidence. Leave
+complexity scores 1 through 5 alone unless correctness requires a change.
+Review scores 6 through 10 when the function changes. Refactor scores above
+10, and split scores above 15. The automated ceiling is 10.
+
+Remove dead code, repeated logic, unnecessary wrappers, and abstraction leaks.
+Record source LOC before and after. Keep comments that state constraints,
+invariants, or reasons. Preserve independent oracles and numerical contracts.
+
+After reports and packages are generated, audit source and extracted artifacts
+for personal information, internal paths, and unnecessary release references.
+Keep release history in the changelog. Preserve metadata needed to reproduce
+evidence. A smaller source count does not justify weaker checks.

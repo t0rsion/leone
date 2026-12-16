@@ -1,0 +1,252 @@
+{
+  "schema_version": "leone.peer-runtime.v1",
+  "receipt_id": "llama-metal-peer-20261011T040419Z-18548",
+  "quality_receipt_id": "llama-metal-peer-20261011T040419Z-18548-quality",
+  "created_utc": "2026-10-11T04:04:42.693718+00:00",
+  "status": "complete",
+  "failure": null,
+  "engine": "llama.cpp Metal",
+  "engine_revision": "d7fa69b7de2186b16c1024572273130d631038d7",
+  "model_sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+  "model_size_bytes": 5629108704,
+  "prompt_sha256": "57d8f0973e00e35cf4befbc5d618ad5d08fc92589ddb627d6e2c508bf7e4997f",
+  "plan_sha256_at_start": "6bd679eb04db5b83176a5bf8ee9b4b46851616b07335bf0c66fd557e9b479481",
+  "plan_sha256_after": "6bd679eb04db5b83176a5bf8ee9b4b46851616b07335bf0c66fd557e9b479481",
+  "runner_sha256_at_start": "845e74d226ea1aa47113c1268f3e99f93defa68630e5fe08c2427c161cf7a68e",
+  "runner_sha256_after": "845e74d226ea1aa47113c1268f3e99f93defa68630e5fe08c2427c161cf7a68e",
+  "peer_evidence_sha256_at_start": "a0f9f1ac14b0da29fcd2b141a057ef5e16e8a96d70145de48a116491ac5f3033",
+  "peer_evidence_sha256_after": "a0f9f1ac14b0da29fcd2b141a057ef5e16e8a96d70145de48a116491ac5f3033",
+  "device": {
+    "architecture": "arm64",
+    "os_version": "27.0",
+    "os_build": "26A428",
+    "cpu_brand": "Apple M4",
+    "physical_memory_bytes": 17179869184,
+    "metal_device_name": null
+  },
+  "build_receipt": "build.json",
+  "build_receipt_sha256": "36575d02c054157e9f503906c6a9695836b2c59eb0e45f1a7f3abce32b949eb5",
+  "identity_before": {
+    "source": {
+      "revision": "d7fa69b7de2186b16c1024572273130d631038d7",
+      "tree": "84064c0210ecc4f2444e64d301c3f0a2cdb1e9aa"
+    },
+    "model": {
+      "sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+      "size_bytes": 5629108704,
+      "verification": "full_file_local"
+    },
+    "prompt_sha256": "57d8f0973e00e35cf4befbc5d618ad5d08fc92589ddb627d6e2c508bf7e4997f",
+    "binary_sha256": "6d49b46f77c7fe063223599b40cf7e458369aeae7d9151ada028df478a25314a",
+    "runtime_libraries": {
+      "libggml-base.0.21.0.dylib": "645d0607d5249b1a60c19526f050ba5965cf8478b507e3d6c95aa88f1277b83f",
+      "libggml-base.0.dylib": "645d0607d5249b1a60c19526f050ba5965cf8478b507e3d6c95aa88f1277b83f",
+      "libggml-base.dylib": "645d0607d5249b1a60c19526f050ba5965cf8478b507e3d6c95aa88f1277b83f",
+      "libggml-blas.0.21.0.dylib": "26808983c563d6e60e8dba50b714ed2378b0b7e3ee43bf925ebe0b43fe964d2d",
+      "libggml-blas.0.dylib": "26808983c563d6e60e8dba50b714ed2378b0b7e3ee43bf925ebe0b43fe964d2d",
+      "libggml-blas.dylib": "26808983c563d6e60e8dba50b714ed2378b0b7e3ee43bf925ebe0b43fe964d2d",
+      "libggml-cpu.0.21.0.dylib": "77c1c8d5c9f86f061862b9fff1de29acd9dc8bfde80c93c0dfe4f2f82a798197",
+      "libggml-cpu.0.dylib": "77c1c8d5c9f86f061862b9fff1de29acd9dc8bfde80c93c0dfe4f2f82a798197",
+      "libggml-cpu.dylib": "77c1c8d5c9f86f061862b9fff1de29acd9dc8bfde80c93c0dfe4f2f82a798197",
+      "libggml-metal.0.21.0.dylib": "2ad35800b9c70fb0b76dafeccc452bfbdffc26a7a844d4591626b538c69c17da",
+      "libggml-metal.0.dylib": "2ad35800b9c70fb0b76dafeccc452bfbdffc26a7a844d4591626b538c69c17da",
+      "libggml-metal.dylib": "2ad35800b9c70fb0b76dafeccc452bfbdffc26a7a844d4591626b538c69c17da",
+      "libggml.0.21.0.dylib": "90c97d1605e0441c0fad1e70531f571859327c1f5fb7af9db22e98ecf1e01ec4",
+      "libggml.0.dylib": "90c97d1605e0441c0fad1e70531f571859327c1f5fb7af9db22e98ecf1e01ec4",
+      "libggml.dylib": "90c97d1605e0441c0fad1e70531f571859327c1f5fb7af9db22e98ecf1e01ec4",
+      "libllama-common.0.2.0.dylib": "ab4586a39ea804fc304e65090536f06cdc9664194b173c415b9eba2facde044a",
+      "libllama-common.0.dylib": "ab4586a39ea804fc304e65090536f06cdc9664194b173c415b9eba2facde044a",
+      "libllama-common.dylib": "ab4586a39ea804fc304e65090536f06cdc9664194b173c415b9eba2facde044a",
+      "libllama-server-impl.dylib": "0c582c417bc35efc92b8b43dce3fa6a1bdf7f20abd26ed0529864db8ab9108c1",
+      "libllama.0.2.0.dylib": "1b101b659ee39958f12ddfa327ec69e35e8dd424aef79c5e2c908cb503c7733f",
+      "libllama.0.dylib": "1b101b659ee39958f12ddfa327ec69e35e8dd424aef79c5e2c908cb503c7733f",
+      "libllama.dylib": "1b101b659ee39958f12ddfa327ec69e35e8dd424aef79c5e2c908cb503c7733f",
+      "libmtmd.0.2.0.dylib": "232211829fcd9d058ccdc292ac79353854374f11350cae82bd09a8585f241a44",
+      "libmtmd.0.dylib": "232211829fcd9d058ccdc292ac79353854374f11350cae82bd09a8585f241a44",
+      "libmtmd.dylib": "232211829fcd9d058ccdc292ac79353854374f11350cae82bd09a8585f241a44"
+    },
+    "cmake_cache_sha256": "93ee7bb9a6415d7dd12a2e77d938c0f3bf70d533007bc16f6597f745e84ca421",
+    "plan_sha256": "6bd679eb04db5b83176a5bf8ee9b4b46851616b07335bf0c66fd557e9b479481",
+    "runner_sha256": "845e74d226ea1aa47113c1268f3e99f93defa68630e5fe08c2427c161cf7a68e",
+    "peer_evidence_sha256": "a0f9f1ac14b0da29fcd2b141a057ef5e16e8a96d70145de48a116491ac5f3033",
+    "cmake": "cmake version 3.31.10\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake).",
+    "clang": "Apple clang version 21.0.0 (clang-2100.3.34.2)\nTarget: arm64-apple-darwin27.0.0\nThread model: posix\nInstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin",
+    "xcodebuild": "Xcode 27.0\nBuild version 27A266a",
+    "power_guard": {
+      "tool": "caffeinate",
+      "pid": "18549",
+      "assertions": [
+        "PreventSystemSleep",
+        "PreventUserIdleSystemSleep"
+      ]
+    }
+  },
+  "identity_after": {
+    "source": {
+      "revision": "d7fa69b7de2186b16c1024572273130d631038d7",
+      "tree": "84064c0210ecc4f2444e64d301c3f0a2cdb1e9aa"
+    },
+    "model": {
+      "sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+      "size_bytes": 5629108704,
+      "verification": "full_file_local"
+    },
+    "prompt_sha256": "57d8f0973e00e35cf4befbc5d618ad5d08fc92589ddb627d6e2c508bf7e4997f",
+    "binary_sha256": "6d49b46f77c7fe063223599b40cf7e458369aeae7d9151ada028df478a25314a",
+    "runtime_libraries": {
+      "libggml-base.0.21.0.dylib": "645d0607d5249b1a60c19526f050ba5965cf8478b507e3d6c95aa88f1277b83f",
+      "libggml-base.0.dylib": "645d0607d5249b1a60c19526f050ba5965cf8478b507e3d6c95aa88f1277b83f",
+      "libggml-base.dylib": "645d0607d5249b1a60c19526f050ba5965cf8478b507e3d6c95aa88f1277b83f",
+      "libggml-blas.0.21.0.dylib": "26808983c563d6e60e8dba50b714ed2378b0b7e3ee43bf925ebe0b43fe964d2d",
+      "libggml-blas.0.dylib": "26808983c563d6e60e8dba50b714ed2378b0b7e3ee43bf925ebe0b43fe964d2d",
+      "libggml-blas.dylib": "26808983c563d6e60e8dba50b714ed2378b0b7e3ee43bf925ebe0b43fe964d2d",
+      "libggml-cpu.0.21.0.dylib": "77c1c8d5c9f86f061862b9fff1de29acd9dc8bfde80c93c0dfe4f2f82a798197",
+      "libggml-cpu.0.dylib": "77c1c8d5c9f86f061862b9fff1de29acd9dc8bfde80c93c0dfe4f2f82a798197",
+      "libggml-cpu.dylib": "77c1c8d5c9f86f061862b9fff1de29acd9dc8bfde80c93c0dfe4f2f82a798197",
+      "libggml-metal.0.21.0.dylib": "2ad35800b9c70fb0b76dafeccc452bfbdffc26a7a844d4591626b538c69c17da",
+      "libggml-metal.0.dylib": "2ad35800b9c70fb0b76dafeccc452bfbdffc26a7a844d4591626b538c69c17da",
+      "libggml-metal.dylib": "2ad35800b9c70fb0b76dafeccc452bfbdffc26a7a844d4591626b538c69c17da",
+      "libggml.0.21.0.dylib": "90c97d1605e0441c0fad1e70531f571859327c1f5fb7af9db22e98ecf1e01ec4",
+      "libggml.0.dylib": "90c97d1605e0441c0fad1e70531f571859327c1f5fb7af9db22e98ecf1e01ec4",
+      "libggml.dylib": "90c97d1605e0441c0fad1e70531f571859327c1f5fb7af9db22e98ecf1e01ec4",
+      "libllama-common.0.2.0.dylib": "ab4586a39ea804fc304e65090536f06cdc9664194b173c415b9eba2facde044a",
+      "libllama-common.0.dylib": "ab4586a39ea804fc304e65090536f06cdc9664194b173c415b9eba2facde044a",
+      "libllama-common.dylib": "ab4586a39ea804fc304e65090536f06cdc9664194b173c415b9eba2facde044a",
+      "libllama-server-impl.dylib": "0c582c417bc35efc92b8b43dce3fa6a1bdf7f20abd26ed0529864db8ab9108c1",
+      "libllama.0.2.0.dylib": "1b101b659ee39958f12ddfa327ec69e35e8dd424aef79c5e2c908cb503c7733f",
+      "libllama.0.dylib": "1b101b659ee39958f12ddfa327ec69e35e8dd424aef79c5e2c908cb503c7733f",
+      "libllama.dylib": "1b101b659ee39958f12ddfa327ec69e35e8dd424aef79c5e2c908cb503c7733f",
+      "libmtmd.0.2.0.dylib": "232211829fcd9d058ccdc292ac79353854374f11350cae82bd09a8585f241a44",
+      "libmtmd.0.dylib": "232211829fcd9d058ccdc292ac79353854374f11350cae82bd09a8585f241a44",
+      "libmtmd.dylib": "232211829fcd9d058ccdc292ac79353854374f11350cae82bd09a8585f241a44"
+    },
+    "cmake_cache_sha256": "93ee7bb9a6415d7dd12a2e77d938c0f3bf70d533007bc16f6597f745e84ca421",
+    "plan_sha256": "6bd679eb04db5b83176a5bf8ee9b4b46851616b07335bf0c66fd557e9b479481",
+    "runner_sha256": "845e74d226ea1aa47113c1268f3e99f93defa68630e5fe08c2427c161cf7a68e",
+    "peer_evidence_sha256": "a0f9f1ac14b0da29fcd2b141a057ef5e16e8a96d70145de48a116491ac5f3033",
+    "cmake": "cmake version 3.31.10\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake).",
+    "clang": "Apple clang version 21.0.0 (clang-2100.3.34.2)\nTarget: arm64-apple-darwin27.0.0\nThread model: posix\nInstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin",
+    "xcodebuild": "Xcode 27.0\nBuild version 27A266a",
+    "power_guard": {
+      "tool": "caffeinate",
+      "pid": "18549",
+      "assertions": [
+        "PreventSystemSleep",
+        "PreventUserIdleSystemSleep"
+      ]
+    }
+  },
+  "power_guard": {
+    "tool": "caffeinate",
+    "pid": "18549",
+    "assertions": [
+      "PreventSystemSleep",
+      "PreventUserIdleSystemSleep"
+    ]
+  },
+  "server_argv": [
+    "llama-server",
+    "-m",
+    "VERIFIED_GGUF",
+    "--n-gpu-layers",
+    "all",
+    "--alias",
+    "qwen35-9b-q4-0683820a742ba2d7",
+    "--ctx-size",
+    "4096",
+    "--parallel",
+    "1",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "LOCAL_PORT"
+  ],
+  "request": {
+    "prompt": "PINNED_PROMPT",
+    "n_predict": 32,
+    "temperature": 0,
+    "samplers": [
+      "temperature"
+    ],
+    "seed": 42,
+    "cache_prompt": false,
+    "return_tokens": true,
+    "stream": false
+  },
+  "runs": [
+    {
+      "client_wall_seconds": 3.3810568330227397,
+      "response_file": "response-0.json",
+      "response_sha256": "75168ce7f4d0b6f54f0726f974cd2277a5299cedcac034e014b1fa3a3409829f",
+      "prompt_tokens": 285,
+      "decoded_tokens": 32,
+      "prompt_processed_tokens": 285,
+      "prompt_cached_tokens": 0,
+      "prefill_ms": 1497.366,
+      "prefill_tok_s": 190.3342269024407,
+      "decode_steps": 31,
+      "decode_ms": 1882.47,
+      "decode_tok_s": 16.467725913294768,
+      "stop_type": "limit",
+      "token_ids_sha256": "c7bd9b39e4ab8b481ad8777a45a8920bba1273c04ab955442257acb542cef4b1"
+    },
+    {
+      "client_wall_seconds": 3.384049625019543,
+      "response_file": "response-1.json",
+      "response_sha256": "9894fc3310a2a3f99976ec247845a957403f2456306349d9dafa8b37165d6362",
+      "prompt_tokens": 285,
+      "decoded_tokens": 32,
+      "prompt_processed_tokens": 285,
+      "prompt_cached_tokens": 0,
+      "prefill_ms": 1498.211,
+      "prefill_tok_s": 190.22687725560687,
+      "decode_steps": 31,
+      "decode_ms": 1884.572,
+      "decode_tok_s": 16.449358262777967,
+      "stop_type": "limit",
+      "token_ids_sha256": "c7bd9b39e4ab8b481ad8777a45a8920bba1273c04ab955442257acb542cef4b1"
+    },
+    {
+      "client_wall_seconds": 3.3814583749626763,
+      "response_file": "response-2.json",
+      "response_sha256": "a0050f83f26823cc0cfd48c7d7fab010f050436185d3310d833388a0ffadd538",
+      "prompt_tokens": 285,
+      "decoded_tokens": 32,
+      "prompt_processed_tokens": 285,
+      "prompt_cached_tokens": 0,
+      "prefill_ms": 1497.562,
+      "prefill_tok_s": 190.3093160750607,
+      "decode_steps": 31,
+      "decode_ms": 1882.77,
+      "decode_tok_s": 16.465101950849014,
+      "stop_type": "limit",
+      "token_ids_sha256": "c7bd9b39e4ab8b481ad8777a45a8920bba1273c04ab955442257acb542cef4b1"
+    }
+  ],
+  "rate_numerators": {
+    "prefill": "prompt_processed_tokens",
+    "decode": "decode_steps"
+  },
+  "timing_validation": "prefill_ms + decode_ms <= 1050 * client_wall_seconds + 10",
+  "server_stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "tokens_emitted": 96,
+  "bytes_per_token_by_class": null,
+  "roofline_eta": null,
+  "traffic_scope": "Tensor-class bytes and calibrated bandwidth were not measured.",
+  "server_stderr_sha256": "03383ec290c1050af61cff029b18d75b352e8f29e8d8e0af6ee112021eec2c25",
+  "native_responses": [
+    "response-0.json",
+    "response-1.json",
+    "response-2.json",
+    "warmup-response.json"
+  ],
+  "diagnostic_logs": "absolute local paths redacted; native response JSON remains raw",
+  "ttft_seconds": null,
+  "memory_scope": "not measured",
+  "power_scope": "not measured",
+  "clocks": null,
+  "quality": {
+    "status": "unverified",
+    "receipt": "quality.json"
+  }
+}

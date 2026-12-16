@@ -66,8 +66,8 @@ pub fn prepare_backend_preferred(
 }
 
 pub fn quantized_matrix(format: QuantFormat, rows: usize, columns: usize, salt: u8) -> Vec<u8> {
-    assert!(columns.is_multiple_of(256));
-    let row_bytes = columns / 256 * format.block_bytes();
+    assert!(columns.is_multiple_of(format.block_elements()));
+    let row_bytes = columns / format.block_elements() * format.block_bytes();
     let mut matrix = vec![0_u8; rows * row_bytes];
     for (index, byte) in matrix.iter_mut().enumerate() {
         let block = index / format.block_bytes();
@@ -76,17 +76,24 @@ pub fn quantized_matrix(format: QuantFormat, rows: usize, columns: usize, salt: 
             .wrapping_add(block as u8);
     }
     for block in matrix.chunks_exact_mut(format.block_bytes()) {
-        match format {
-            QuantFormat::Q4K => {
-                block[0..2].copy_from_slice(&f16::from_f32(0.25).to_bits().to_le_bytes());
-                block[2..4].copy_from_slice(&f16::from_f32(0.125).to_bits().to_le_bytes());
-            }
-            QuantFormat::Q6K => {
-                block[208..210].copy_from_slice(&f16::from_f32(0.125).to_bits().to_le_bytes());
-            }
-        }
+        set_quantized_scales(block, format);
     }
     matrix
+}
+
+fn set_quantized_scales(block: &mut [u8], format: QuantFormat) {
+    match format {
+        QuantFormat::Q4K => {
+            block[0..2].copy_from_slice(&f16::from_f32(0.25).to_bits().to_le_bytes());
+            block[2..4].copy_from_slice(&f16::from_f32(0.125).to_bits().to_le_bytes());
+        }
+        QuantFormat::Q6K => {
+            block[208..210].copy_from_slice(&f16::from_f32(0.125).to_bits().to_le_bytes());
+        }
+        QuantFormat::Q8Zero => {
+            block[0..2].copy_from_slice(&f16::from_f32(0.125).to_bits().to_le_bytes());
+        }
+    }
 }
 
 pub fn f64_gemm(decoded: &[f32], rows: usize, columns: usize, input: &[f32]) -> Vec<f64> {

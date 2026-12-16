@@ -1,0 +1,70 @@
+{
+  "model": "Qwen3-8B-Q4_K_M.gguf",
+  "model_sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
+  "baseline_revision": "71274b8e854a33e6d8040ea28ba064239347147c",
+  "nvcc": "nvcc: NVIDIA (R) Cuda compiler driver\nCopyright (c) 2005-2026 NVIDIA Corporation\nBuilt on Tue_Sep_01_08:45:21_PDT_2026\nCuda compilation tools, release 13.4, V13.4.92\nBuild cuda_13.4.r13.4/compiler.38855100_0\n",
+  "occupancy": [
+    {
+      "format": "f32",
+      "status": 0,
+      "blocks_per_sm": 8,
+      "sms": 128,
+      "registers": 64,
+      "shared_bytes": 8400
+    },
+    {
+      "format": "f16",
+      "status": 0,
+      "blocks_per_sm": 9,
+      "sms": 128,
+      "registers": 56,
+      "shared_bytes": 9168
+    },
+    {
+      "format": "q8",
+      "status": 0,
+      "blocks_per_sm": 9,
+      "sms": 128,
+      "registers": 56,
+      "shared_bytes": 8400
+    }
+  ],
+  "prompt_token": 1,
+  "prompt_tokens": 512,
+  "continuation_tokens": 32,
+  "chunk_tokens": 512,
+  "sequential_tokens": [
+    82,
+    271,
+    474,
+    330,
+    3817,
+    3302,
+    474,
+    5708,
+    198,
+    474,
+    2643,
+    198,
+    474,
+    882,
+    198,
+    474,
+    4194,
+    198,
+    474,
+    6888,
+    198,
+    474,
+    8591,
+    438,
+    2595,
+    198,
+    474,
+    18617,
+    438,
+    7744,
+    198,
+    474
+  ]
+}

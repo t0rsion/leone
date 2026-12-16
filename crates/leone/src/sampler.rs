@@ -1,16 +1,38 @@
 //! Provides exact sampling and speculative verification.
 //!
-//! Every distribution here is computed in `f64`. Sampling costs one pass over
-//! the vocabulary, which is negligible beside the weight stream a decode step
-//! reads, so precision is cheaper than the risk of a wrong token.
+//! This module implements the `leone-sampler-2` definition.
+//! Weight bits depend only on the inputs: CORE-MATH exp rounds correctly to binary64.
+//! Exact fixed-point sums round once, so normalizers are independent of summation order.
+//! CORE-MATH log makes Mirostat, typical, and eta platform independent for fixed
+//! inputs, configuration, state, and random draws. Entropy also uses exact sums.
+//! Top-n-sigma mean and variance retain fixed descending-logit summation order.
+//! Prefix filters, tie rules, and token selection retain their specified scan orders.
 //!
 //! The speculative rule follows Leviathan et al. and Chen et al. Accept a
 //! drafted token with probability `min(1, p(x) / q(x))`. On rejection, sample
 //! from `normalize(max(p - q, 0))`. The emitted distribution then equals the
 //! target distribution exactly, for any drafter.
 
+use rayon::prelude::*;
+use std::cell::RefCell;
 use std::num::NonZeroUsize;
 use thiserror::Error;
+
+mod binned_sum;
+pub(crate) mod cr_exp;
+pub(crate) mod cr_log;
+mod exact_sum;
+mod scratch;
+mod truncation;
+use binned_sum::BinnedSum;
+use cr_exp::{
+    batch::{exp_batch, LANES},
+    cr_exp,
+};
+use cr_log::cr_log;
+use exact_sum::ExactSum;
+use scratch::*;
+use truncation::*;
 
 /// An invalid sampler configuration or input.
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -35,6 +57,8 @@ pub enum SamplerError {
     MirostatState,
     #[error("the Mirostat learning rate must be finite and in (0, 1]")]
     MirostatLearningRate,
+    #[error("the sampler worker threads could not start")]
+    Workers,
 }
 
 /// How logits are scaled before sampling.
@@ -49,8 +73,7 @@ pub enum Temperature {
 
 /// The purpose of one random draw.
 ///
-/// The stream is keyed by purpose as well as position, so the acceptance draw
-/// and the categorical draw at one position never collide.
+/// Each purpose has its own stream at a given position.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Draw {
     /// The uniform value compared against an acceptance ratio.
@@ -64,8 +87,8 @@ pub enum Draw {
 /// A counter-based random stream for sampling.
 ///
 /// A draw is a pure function of the seed, the position, and the purpose.
-/// A rejected draft does not shift later positions, so speculative and
-/// non-speculative decode produce the same tokens for the same seed.
+/// Rejecting a draft leaves later draws at their original positions.
+/// Draft and target draws can still select different tokens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SamplerRng {
     seed: u64,
@@ -88,9 +111,8 @@ impl SamplerRng {
             Draw::Draft => 0x94d0_49bb_1331_11eb,
         };
         let mixed = splitmix64(self.seed ^ splitmix64(position ^ purpose));
-        // 53 bits is the full mantissa of an f64, so every representable value
-        // in [0, 1) is reachable and none is favored.
-        (mixed >> 11) as f64 * (1.0 / (1_u64 << 53) as f64)
+        // SplitMix64 permutes the seeds. Each grid point has 2^11 preimages.
+        (mixed >> 11) as f64 / DRAW_COUNT as f64
     }
 }
 
@@ -162,6 +184,8 @@ impl MirostatState {
         self.maximum_surprise
     }
 }
+
+const DRAW_COUNT: u64 = 1 << 53;
 
 const fn splitmix64(value: u64) -> u64 {
     let mut z = value.wrapping_add(0x9e37_79b9_7f4a_7c15);
@@ -342,6 +366,17 @@ impl Sampler {
     }
 }
 
+/// Reports whether a sampler uses positive finite temperature and device-supported stages.
+pub fn device_eligible(sampler: &Sampler) -> bool {
+    matches!(sampler.temperature, Temperature::Scaled(t) if t.is_finite() && t > 0.0)
+        && sampler.truncations.iter().all(|stage| {
+            matches!(
+                stage,
+                Truncation::TopK(_) | Truncation::TopP(_) | Truncation::MinP(_)
+            )
+        })
+}
+
 /// A sampling distribution over one vocabulary.
 ///
 /// Entries outside the eligible set are exactly zero, and the eligible entries
@@ -361,7 +396,7 @@ impl Distribution {
         {
             return Err(SamplerError::InvalidDistribution);
         }
-        let total = probabilities.iter().sum::<f64>();
+        let total = probabilities.iter().copied().sum::<ExactSum>().round();
         if !total.is_finite() || total <= 0.0 {
             return Err(SamplerError::InvalidDistribution);
         }
@@ -381,6 +416,21 @@ impl Distribution {
 
     pub fn is_empty(&self) -> bool {
         self.probabilities.is_empty()
+    }
+
+    /// Sums the probability of tokens that have zero probability in `other`.
+    ///
+    /// Both distributions must use the same token IDs. This compares the
+    /// probabilities before conversion to the sampler's finite draw grid.
+    pub fn mass_outside_support(&self, other: &Self) -> Result<f64, SamplerError> {
+        check_pair(self, other)?;
+        Ok(self
+            .probabilities
+            .iter()
+            .zip(&other.probabilities)
+            .filter_map(|(&p, &q)| (q == 0.0).then_some(p))
+            .sum::<ExactSum>()
+            .round())
     }
 
     /// Returns the probability of one token.
@@ -418,7 +468,7 @@ impl MirostatState {
         }
         let filtered = Distribution { probabilities };
         let token = select(&filtered, rng, position)?;
-        let observed = -target.probability(token)?.ln();
+        let observed = -cr_log(target.probability(token)?);
         self.maximum_surprise -=
             self.config.learning_rate * (observed - self.config.target_surprise);
         self.maximum_surprise = self.maximum_surprise.max(f64::EPSILON);
@@ -428,7 +478,7 @@ impl MirostatState {
     fn mirostat_candidates(&self, source: &[f64]) -> (Vec<f64>, Option<(usize, f64)>, f64) {
         let mut probabilities = vec![0.0; source.len()];
         let mut highest = None;
-        let mut total = 0.0;
+        let mut total = ExactSum::new();
         for (token, probability) in source.iter().copied().enumerate() {
             if probability <= 0.0 {
                 continue;
@@ -436,47 +486,86 @@ impl MirostatState {
             if highest.map(|(_, best)| probability > best).unwrap_or(true) {
                 highest = Some((token, probability));
             }
-            if -probability.ln() <= self.maximum_surprise {
+            if -cr_log(probability) <= self.maximum_surprise {
                 probabilities[token] = probability;
-                total += probability;
+                total.add(probability);
             }
         }
-        (probabilities, highest, total)
+        (probabilities, highest, total.round())
     }
 }
 
 /// Builds the distribution one sampler produces from one logit row.
 ///
 /// Non-finite logits are excluded. A row without a finite value is an error.
+///
+/// CORE-MATH exp gives each weight platform-independent, correctly rounded bits.
+/// Exact fixed-point sums round once, making every normalizer independent of summation order.
+/// CORE-MATH log makes Mirostat, typical, and eta platform independent for fixed
+/// inputs, configuration, state, and random draws. Entropy also uses exact sums.
+/// Top-n-sigma mean and variance retain fixed descending-logit summation order.
+/// Prefix filters, tie rules, and token selection retain their specified scan orders.
+///
+/// For maximum logit `m` and temperature `t`, each weight is
+/// `cr_exp(f64(logit) / t - f64(m) / t)`. Each probability is `weight / S`,
+/// where `S` is the exact weight sum rounded to nearest with ties to even.
 pub fn distribution(logits: &[f32], sampler: &Sampler) -> Result<Distribution, SamplerError> {
-    validate_distribution_options(sampler)?;
-    validate_distribution_row(logits)?;
-    if let Some(probabilities) = greedy_distribution(logits, sampler.temperature)? {
-        return Ok(Distribution { probabilities });
-    }
-    let temperature = scaled_temperature(sampler.temperature);
-    let (mut order, mut kept) = scaled_distribution(logits, temperature)?;
-    apply_raw_truncations(logits, &mut order, &mut kept, &sampler.truncations)?;
-    for truncation in &sampler.truncations {
-        apply_truncation(truncation, &mut order, &mut kept)?;
-    }
-    let mut probabilities = vec![0.0_f64; logits.len()];
-
-    for (slot, index) in order.iter().enumerate() {
-        probabilities[*index] = kept[slot];
-    }
-    Ok(Distribution { probabilities })
-}
-
-fn validate_distribution_options(sampler: &Sampler) -> Result<(), SamplerError> {
-    sampler.validate()
-}
-
-fn validate_distribution_row(logits: &[f32]) -> Result<(), SamplerError> {
+    sampler.validate()?;
     if logits.is_empty() {
         return Err(SamplerError::EmptyRow);
     }
-    Ok(())
+    if sampler.temperature == Temperature::Greedy {
+        let best = argmax(logits).ok_or(SamplerError::AllNaN)?;
+        let mut probabilities = vec![0.0; logits.len()];
+        probabilities[best] = 1.0;
+        return Ok(Distribution { probabilities });
+    }
+    // A Rayon wait may execute another row on this thread. Each active row
+    // owns its buffers, and no RefCell borrow crosses a parallel section.
+    let mut scratch = SAMPLER_SCRATCH.with(|pool| pool.borrow_mut().pop().unwrap_or_default());
+    let result = scratch.distribution(logits, sampler);
+    SAMPLER_SCRATCH.with(|pool| pool.borrow_mut().push(scratch));
+    result
+}
+
+/// One logit row and the policy that samples it.
+#[derive(Debug, Clone, Copy)]
+pub struct SamplerRow<'a> {
+    pub logits: &'a [f32],
+    pub sampler: &'a Sampler,
+}
+
+/// A fixed pool of threads that build distributions for many rows at once.
+///
+/// The threads live as long as the pool. Each keeps its scratch buffers
+/// between calls, so a step allocates only the returned probability rows.
+#[derive(Debug)]
+pub struct SamplerWorkers {
+    pool: rayon::ThreadPool,
+}
+
+impl SamplerWorkers {
+    /// Starts `threads` sampler threads.
+    pub fn new(threads: NonZeroUsize) -> Result<Self, SamplerError> {
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(threads.get())
+            .thread_name(|index| format!("leone-sampler-{index}"))
+            .build()
+            .map(|pool| Self { pool })
+            .map_err(|_| SamplerError::Workers)
+    }
+
+    /// Returns [`distribution`] for every row, in row order.
+    pub fn distributions(
+        &self,
+        rows: &[SamplerRow<'_>],
+    ) -> Vec<Result<Distribution, SamplerError>> {
+        self.pool.install(|| {
+            rows.par_iter()
+                .map(|row| distribution(row.logits, row.sampler))
+                .collect()
+        })
+    }
 }
 
 fn scaled_temperature(temperature: Temperature) -> f64 {
@@ -486,299 +575,33 @@ fn scaled_temperature(temperature: Temperature) -> f64 {
     }
 }
 
-fn greedy_distribution(
+// Ascending IDs preserve both rank ties and the token-order CDF. If the
+// support exceeds the scratch space, draw from the full masked row.
+pub(crate) fn select_masked(
     logits: &[f32],
-    temperature: Temperature,
-) -> Result<Option<Vec<f64>>, SamplerError> {
-    if !matches!(temperature, Temperature::Greedy) {
-        return Ok(None);
+    draw: impl FnOnce(&[f32]) -> Result<u32, SamplerError>,
+) -> Result<u32, SamplerError> {
+    if logits.len() <= INITIAL_HEAD || logits.len() > u32::MAX as usize {
+        return draw(logits);
     }
-    let best = argmax(logits).ok_or(SamplerError::AllNaN)?;
-    let mut probabilities = vec![0.0_f64; logits.len()];
-    probabilities[best] = 1.0;
-    Ok(Some(probabilities))
-}
-
-fn scaled_distribution(
-    logits: &[f32],
-    temperature: f64,
-) -> Result<(Vec<usize>, Vec<f64>), SamplerError> {
-    // Only finite logits are candidates. A negative infinity has zero
-    // probability and is excluded from the order.
-    let mut order: Vec<usize> = (0..logits.len())
-        .filter(|index| logits[*index].is_finite())
-        .collect();
-    if order.is_empty() {
-        return Err(SamplerError::AllNaN);
-    }
-    order.sort_by(|left, right| {
-        f64::from(logits[*right])
-            .total_cmp(&f64::from(logits[*left]))
-            .then_with(|| left.cmp(right))
-    });
-    let highest = f64::from(logits[order[0]]) / temperature;
-    let mut kept = Vec::with_capacity(order.len());
-    let mut total = 0.0_f64;
-    for index in &order {
-        let weight = (f64::from(logits[*index]) / temperature - highest).exp();
-        total += weight;
-        kept.push(weight);
-    }
-    if total <= 0.0 || !total.is_finite() {
-        return Err(SamplerError::AllNaN);
-    }
-    for weight in &mut kept {
-        *weight /= total;
-    }
-    Ok((order, kept))
-}
-
-fn apply_raw_truncations(
-    logits: &[f32],
-    order: &mut Vec<usize>,
-    kept: &mut Vec<f64>,
-    truncations: &[Truncation],
-) -> Result<(), SamplerError> {
-    let mut changed = false;
-    for truncation in truncations {
-        let keep = match truncation {
-            Truncation::TopNSigma(sigmas) => top_n_sigma_keep(logits, order, *sigmas),
-            Truncation::MinK(tau) => min_k_keep(logits, order, *tau),
-            _ => continue,
-        };
-        order.truncate(keep.max(1));
-        kept.truncate(order.len());
-        changed = true;
-    }
-    if changed {
-        renormalize(kept)?;
-    }
-    Ok(())
-}
-
-fn apply_truncation(
-    truncation: &Truncation,
-    order: &mut Vec<usize>,
-    kept: &mut Vec<f64>,
-) -> Result<(), SamplerError> {
-    if matches!(truncation, Truncation::TopNSigma(_) | Truncation::MinK(_)) {
-        return Ok(());
-    }
-    if let Some(keep) = truncation_keep(truncation, kept) {
-        let keep = keep.max(1);
-        order.truncate(keep);
-        kept.truncate(keep);
-        renormalize(kept)?;
-        return Ok(());
-    }
-    if let Truncation::Typical(mass) = truncation {
-        let selected = typical_select(kept, *mass);
-        let mut next_order = Vec::with_capacity(selected.len());
-        let mut next_kept = Vec::with_capacity(selected.len());
-        for slot in selected {
-            next_order.push(order[slot]);
-            next_kept.push(kept[slot]);
+    let mut ids = [0; INITIAL_HEAD];
+    let mut values = [0.0; INITIAL_HEAD];
+    let mut count = 0;
+    for (id, &value) in logits.iter().enumerate() {
+        if !value.is_finite() {
+            continue;
         }
-        *order = next_order;
-        *kept = next_kept;
-        renormalize(kept)?;
-    }
-    Ok(())
-}
-
-fn truncation_keep(truncation: &Truncation, kept: &[f64]) -> Option<usize> {
-    match truncation {
-        Truncation::TopK(count) => Some(count.get().min(kept.len())),
-        Truncation::TopP(mass) => Some(prefix_reaching_mass(kept, *mass)),
-        Truncation::MinP(fraction) => Some(threshold_keep(kept, fraction * kept[0])),
-        Truncation::TopA(fraction) => Some(threshold_keep(kept, fraction * kept[0] * kept[0])),
-        Truncation::Epsilon(floor) => Some(threshold_keep(kept, *floor)),
-        Truncation::Eta(floor) => {
-            let entropy = entropy(kept);
-            Some(threshold_keep(
-                kept,
-                floor.min(floor.sqrt() * (-entropy).exp()),
-            ))
+        if count == ids.len() {
+            return draw(logits);
         }
-        Truncation::TailFree(share) => Some(tail_free_keep(kept, *share)),
-        Truncation::TopNSigma(_) | Truncation::MinK(_) | Truncation::Typical(_) => None,
+        ids[count] = id as u32;
+        values[count] = value;
+        count += 1;
     }
-}
-
-fn renormalize(kept: &mut [f64]) -> Result<(), SamplerError> {
-    let total: f64 = kept.iter().sum();
-    if total <= 0.0 || !total.is_finite() {
-        return Err(SamplerError::AllNaN);
+    if count == 0 {
+        return draw(logits);
     }
-    for value in kept {
-        *value /= total;
-    }
-    Ok(())
-}
-
-/// Returns the entropy of a normalized distribution in nats.
-fn entropy(kept: &[f64]) -> f64 {
-    kept.iter()
-        .filter(|value| **value > 0.0)
-        .map(|value| -value * value.ln())
-        .sum()
-}
-
-/// Returns how many leading entries have probability at least `floor`.
-///
-/// The input is sorted descending, so the survivors are always a prefix.
-fn threshold_keep(kept: &[f64], floor: f64) -> usize {
-    kept.iter().take_while(|value| **value >= floor).count()
-}
-
-/// Returns the shortest prefix whose cumulative mass reaches `mass`.
-fn prefix_reaching_mass(kept: &[f64], mass: f64) -> usize {
-    let mut covered = 0.0_f64;
-    for (count, value) in kept.iter().enumerate() {
-        covered += value;
-        if covered >= mass {
-            return count + 1;
-        }
-    }
-    kept.len()
-}
-
-/// Returns how many leading raw logits lie within `sigmas` of the highest.
-///
-/// The standard deviation is the population figure over the surviving
-/// candidates, which is what llama.cpp computes. The paper's reference code
-/// uses the sample figure over the whole vocabulary instead. At a vocabulary
-/// this size the two differ by about four parts in a million, which no decode
-/// run would notice but an exhaustive oracle would.
-fn top_n_sigma_keep(logits: &[f32], order: &[usize], sigmas: f64) -> usize {
-    if order.len() < 2 {
-        return order.len();
-    }
-    let count = order.len() as f64;
-    let mean: f64 = order
-        .iter()
-        .map(|index| f64::from(logits[*index]))
-        .sum::<f64>()
-        / count;
-    let variance: f64 = order
-        .iter()
-        .map(|index| {
-            let value = f64::from(logits[*index]) - mean;
-            value * value
-        })
-        .sum::<f64>()
-        / count;
-    let deviation = variance.sqrt();
-    if !deviation.is_finite() {
-        return order.len();
-    }
-    let cut = f64::from(logits[order[0]]) - sigmas * deviation;
-    order
-        .iter()
-        .take_while(|index| f64::from(logits[**index]) >= cut)
-        .count()
-        .max(1)
-}
-
-/// Returns the tail-free prefix length for share `z`.
-///
-/// Position one is always kept and the last position is always dropped, which
-/// is what the surviving reference implementation does. A row too short to
-/// have a second difference keeps every candidate, because the criterion is
-/// undefined there rather than maximally aggressive.
-fn tail_free_keep(kept: &[f64], share: f64) -> usize {
-    let count = kept.len();
-    if count < 3 {
-        return count;
-    }
-    let mut second = Vec::with_capacity(count - 2);
-    let mut total = 0.0_f64;
-    for slot in 0..count - 2 {
-        let value = (kept[slot] - 2.0 * kept[slot + 1] + kept[slot + 2]).abs();
-        total += value;
-        second.push(value);
-    }
-    if total <= 0.0 || !total.is_finite() {
-        return count;
-    }
-    let mut covered = 0.0_f64;
-    let mut keep = 1;
-    for value in second {
-        covered += value / total;
-        // The comparison keeps equality, so a share of exactly `z` survives.
-        if covered <= share {
-            keep += 1;
-        } else {
-            break;
-        }
-    }
-    keep
-}
-
-/// Returns how many leading raw logits Min-k keeps for `tau`.
-///
-/// Min-k, Ding et al. Finds the sharpest relative drop in the sorted logits,
-/// weighting each gap by its rank so an early cliff wins, and falls back to a
-/// rank proportional to the logit range when the row is nearly flat. Like
-/// top-n-sigma it runs before temperature and is exactly temperature
-/// invariant, because scaling every logit scales the gaps and the range alike.
-fn min_k_keep(logits: &[f32], order: &[usize], tau: f64) -> usize {
-    if order.len() < 2 {
-        return order.len();
-    }
-    let highest = f64::from(logits[order[0]]);
-    let lowest = f64::from(logits[order[order.len() - 1]]);
-    let range = highest - lowest + 1e-8;
-    if !range.is_finite() || range <= 0.0 {
-        return order.len();
-    }
-    let mut cliff = 1;
-    let mut best = f64::NEG_INFINITY;
-    for rank in 1..order.len() {
-        let gap = f64::from(logits[order[rank - 1]]) - f64::from(logits[order[rank]]);
-        let weighted = (gap / range) / rank as f64;
-        // Ties go to the lowest rank, so compare strictly.
-        if weighted > best {
-            best = weighted;
-            cliff = rank;
-        }
-    }
-    let fallback = (tau / range).floor();
-    let fallback = if fallback.is_finite() && fallback >= 0.0 {
-        (fallback as usize).min(order.len())
-    } else {
-        order.len()
-    };
-    cliff.max(fallback).clamp(1, order.len())
-}
-
-/// Returns the candidate slots locally typical sampling keeps, in descending
-/// probability order.
-fn typical_select(kept: &[f64], mass: f64) -> Vec<usize> {
-    let target = entropy(kept);
-    let mut scored: Vec<(usize, f64)> = kept
-        .iter()
-        .enumerate()
-        .map(|(slot, value)| (slot, ((-value.ln()) - target).abs()))
-        .collect();
-    scored.sort_by(|left, right| {
-        left.1
-            .total_cmp(&right.1)
-            .then_with(|| left.0.cmp(&right.0))
-    });
-    let mut covered = 0.0_f64;
-    let mut selected = Vec::new();
-    for (slot, _) in scored {
-        selected.push(slot);
-        covered += kept[slot];
-        if covered >= mass {
-            break;
-        }
-    }
-    // Restore descending probability order so the rest of the pipeline and the
-    // token scan see the same convention as every other stage.
-    selected.sort_unstable();
-    selected
+    Ok(ids[draw(&values[..count])? as usize])
 }
 
 /// Returns the index of the highest logit, taking the lowest index on a tie.
@@ -819,33 +642,81 @@ pub fn select_draft(
     select_with(distribution, rng.uniform(position, Draw::Draft))
 }
 
-/// Returns the total-variation distance between two categorical distributions.
-pub fn total_variation(left: &Distribution, right: &Distribution) -> Result<f64, SamplerError> {
+fn check_pair(left: &Distribution, right: &Distribution) -> Result<(), SamplerError> {
     if left.len() != right.len() {
         return Err(SamplerError::RowMismatch {
             target: left.len(),
             draft: right.len(),
         });
     }
+    Ok(())
+}
+
+/// Returns the fraction of seeds where [`select`] chooses different tokens.
+///
+/// Both draws use the same position and token order. The result counts all
+/// 2^53 uniform draws exactly for one pair of fixed distributions. Later
+/// distributions can depend on earlier tokens.
+pub fn same_seed_disagreement(
+    left: &Distribution,
+    right: &Distribution,
+) -> Result<f64, SamplerError> {
+    check_pair(left, right)?;
+    if u32::try_from(left.len()).is_err() {
+        return Err(SamplerError::InvalidDistribution);
+    }
+    // Token i matches on the intersection of its two half-open draw intervals.
+    let mut overlap_start = 0;
+    let mut matched = 0;
+    for (a, b) in draw_ends(left).zip(draw_ends(right)) {
+        matched += a.min(b).saturating_sub(overlap_start);
+        overlap_start = a.max(b);
+    }
+    Ok((DRAW_COUNT - matched) as f64 / DRAW_COUNT as f64)
+}
+
+// select_with tests u < cumulative. The last positive mass absorbs any
+// rounding gap before 1, including when the row ends in zeroes.
+fn draw_ends(distribution: &Distribution) -> impl Iterator<Item = u64> + '_ {
+    let row = distribution.probabilities();
+    let last = row.iter().rposition(|&p| p > 0.0).expect("positive mass");
+    let mut sum = ExactSum::new();
+    let mut end = 0;
+    row.iter().enumerate().map(move |(index, &p)| {
+        if index == last {
+            end = DRAW_COUNT;
+        } else if p > 0.0 {
+            sum.add(p);
+            end = (sum.round().min(1.0) * DRAW_COUNT as f64).ceil() as u64;
+        }
+        end
+    })
+}
+
+/// Returns the total-variation distance between two categorical distributions.
+pub fn total_variation(left: &Distribution, right: &Distribution) -> Result<f64, SamplerError> {
+    check_pair(left, right)?;
     Ok(0.5
         * left
             .probabilities()
             .iter()
             .zip(right.probabilities())
             .map(|(left, right)| (left - right).abs())
-            .sum::<f64>())
+            .sum::<ExactSum>()
+            .round())
 }
 
-fn select_with(distribution: &Distribution, uniform: f64) -> Result<u32, SamplerError> {
-    let mut cumulative = 0.0_f64;
+/// Selects against rounded exact cumulative mass in token order.
+pub(crate) fn select_with(distribution: &Distribution, uniform: f64) -> Result<u32, SamplerError> {
+    let mut cumulative = ExactSum::new();
     let mut last_eligible = None;
     for (index, probability) in distribution.probabilities.iter().copied().enumerate() {
         if probability <= 0.0 {
             continue;
         }
         last_eligible = Some(index);
-        cumulative += probability;
-        if uniform < cumulative {
+        cumulative.add(probability);
+        if uniform < cumulative.round() {
             return Ok(index as u32);
         }
     }
@@ -924,7 +795,7 @@ pub fn correction_residual(
         });
     }
     let mut probabilities = Vec::with_capacity(target.len());
-    let mut total = 0.0_f64;
+    let mut total = ExactSum::new();
     for (left, right) in target
         .probabilities
         .iter()
@@ -932,9 +803,10 @@ pub fn correction_residual(
         .zip(draft.probabilities.iter().copied())
     {
         let value = (left - right).max(0.0);
-        total += value;
+        total.add(value);
         probabilities.push(value);
     }
+    let total = total.round();
     if total <= 0.0 || !total.is_finite() {
         return Ok(target.clone());
     }
@@ -946,3 +818,19 @@ pub fn correction_residual(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+#[path = "sampler/cr_exp_tests.rs"]
+mod cr_exp_tests;
+
+#[cfg(test)]
+#[path = "sampler/exact_sum_tests.rs"]
+mod exact_sum_tests;
+
+#[cfg(test)]
+#[path = "sampler/cr_log_tests.rs"]
+mod cr_log_tests;
+
+#[cfg(test)]
+#[path = "sampler/core_math_test_support.rs"]
+mod core_math_test_support;

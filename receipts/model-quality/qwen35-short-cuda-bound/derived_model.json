@@ -1,0 +1,173 @@
+{
+  "converter": {
+    "arguments": [
+      "target/quality-venv/bin/python",
+      "external/llama.cpp/convert_hf_to_gguf.py",
+      "--outtype",
+      "bf16",
+      "--no-nextn",
+      "--outfile",
+      "models/Qwen3.5-9B-official-c2022362-BF16.gguf.part",
+      "models/Qwen3.5-9B-official-c2022362"
+    ],
+    "dependency_versions": {
+      "numpy": "2.5.3",
+      "python": "3.14.8",
+      "safetensors": "0.8.0",
+      "sentencepiece": "0.2.2",
+      "torch": "2.14.1",
+      "transformers": "4.57.6"
+    },
+    "engine": "llama.cpp",
+    "python_sha256": "375532f83be620283ab780c14ca6bcc5907dc379d2b621de0c5d0a112cf5458b",
+    "script_sha256": "e38975e1c68d98ac1664dfd530616eb35c72294382a4dd873d4746b23f27779f",
+    "source_commit": "d7fa69b7de2186b16c1024572273130d631038d7"
+  },
+  "oracle_model": {
+    "bytes": 17920696800,
+    "name": "Qwen3.5-9B-official-c2022362-BF16.gguf",
+    "sha256": "ced2454ea7b9caa94921cf95baa5ef0a61b4e2c1f0017bf393d1e81b68d0a7ec",
+    "storage_type": "BF16"
+  },
+  "policy": {
+    "path": "research/model_quality/frozen-policy.json",
+    "sha256": "b0d920f8d5a030c8bf64f7e5ec297fca42e0e6b34a6f30f2ce3a330747932f90"
+  },
+  "quantizer": {
+    "arguments": [
+      "external/llama.cpp/build-cpu/bin/llama-quantize",
+      "models/Qwen3.5-9B-official-c2022362-BF16.gguf",
+      "models/Qwen3.5-9B-official-c2022362-Q4_K_M.gguf.part",
+      "Q4_K_M",
+      "8"
+    ],
+    "engine": "llama.cpp",
+    "executable_sha256": "81ab49960757282a2519fb6131957f7f4fb6529b1c1f625f3e84e8ababd2029d",
+    "importance_matrix": false,
+    "linked_libraries": [
+      {
+        "name": "ld-linux-x86-64.so.2",
+        "sha256": "f5e11cc62f8f2c24dff532982559f4303dba3b17e7450551372a88c8e7ea8757"
+      },
+      {
+        "name": "libc.so.6",
+        "sha256": "02c8c3d06180beee9c7d0392aa85736c7d19f274a81e7f8f0b3d9e28e0641524"
+      },
+      {
+        "name": "libgcc_s.so.1",
+        "sha256": "e618cb9c90c2eb3a1dad1cfea5b6c1eebcf2e799ad805976f4ae47bdd61c716a"
+      },
+      {
+        "name": "libggml-base.so.0",
+        "sha256": "25757a3ee7b2d30a6407c2c338ceb88fa7da768bf8d9f5d390880629fb3cb9bc"
+      },
+      {
+        "name": "libggml-cpu.so.0",
+        "sha256": "7d2a1866dc7aa6e8d62c88e2df813105ba38b2a4ad4fbe380291b14c7954d9ec"
+      },
+      {
+        "name": "libggml.so.0",
+        "sha256": "d99e692a036ce0dc43ac86385e9532269dcc47a3821c64dd9c23d59f0516ab67"
+      },
+      {
+        "name": "libgomp.so.1",
+        "sha256": "d6c6309ee83dbe9b50bf38342489799a4822ee22451677730ff5542aa74bdefc"
+      },
+      {
+        "name": "libllama-common.so.0",
+        "sha256": "1d0f5490631ccd692d9842792f0d2a5ab48ad18da43600c859b6fb8bda2cfb3b"
+      },
+      {
+        "name": "libllama-quantize-impl.so",
+        "sha256": "6714e4955e89de9451ade617a14e03e7b956e77f87a63ebe3cf0a88d341b0965"
+      },
+      {
+        "name": "libllama.so.0",
+        "sha256": "ff53547ef97a7124bd50d452a528ed27c6c36136240219e3f2d83f4b76c12d09"
+      },
+      {
+        "name": "libm.so.6",
+        "sha256": "965106704753eefe8c31ae7da6daba3ead3d18c52b19b5fcc41178bcc4aa999d"
+      },
+      {
+        "name": "libstdc++.so.6",
+        "sha256": "f5fc7380f2ae46fa4053a64be04e7b98109f1066a4bbfff3c37042488aa0be0e"
+      }
+    ],
+    "source_commit": "d7fa69b7de2186b16c1024572273130d631038d7"
+  },
+  "schema_version": "leone.qwen35-quality-artifacts.v1",
+  "source": {
+    "metadata_files": [
+      {
+        "bytes": 3126,
+        "name": "config.json",
+        "sha256": "d0883072e01861ed0b2d47be3c16c36a8e81c224c7ffaa310c6558fb3f932b05"
+      },
+      {
+        "bytes": 12807982,
+        "name": "tokenizer.json",
+        "sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"
+      },
+      {
+        "bytes": 79657,
+        "name": "model.safetensors.index.json",
+        "sha256": "26d3539b516be613f39563617cb9d33b3f83d401298125be392c80cefb8f7fe5"
+      },
+      {
+        "bytes": 16710,
+        "name": "tokenizer_config.json",
+        "sha256": "316230d6a809701f4db5ea8f8fc862bc3a6f3229c937c174e674ff3ca0a64ac8"
+      },
+      {
+        "bytes": 3353259,
+        "name": "merges.txt",
+        "sha256": "a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d"
+      },
+      {
+        "bytes": 6722759,
+        "name": "vocab.json",
+        "sha256": "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003"
+      },
+      {
+        "bytes": 7756,
+        "name": "chat_template.jinja",
+        "sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715"
+      }
+    ],
+    "metadata_pin": {
+      "path": "research/model_quality/qwen35-source-metadata.json",
+      "sha256": "a8bf05b9c29c07b41a6af464f394ed471ed2da62cc5eaabdef5c9bd4df89615e"
+    },
+    "repository": "Qwen/Qwen3.5-9B",
+    "revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+    "weight_shards": [
+      {
+        "bytes": 5276436216,
+        "name": "model.safetensors-00001-of-00004.safetensors",
+        "sha256": "db6f444b43d318c92f360a13a25561a6a65b10c0631b8ed305a426dbaa6c380e"
+      },
+      {
+        "bytes": 5335161512,
+        "name": "model.safetensors-00002-of-00004.safetensors",
+        "sha256": "31c7d7e2dd5d207840b31cc59083c8f4c4718959149e0358c0364052bb9a0330"
+      },
+      {
+        "bytes": 5368717440,
+        "name": "model.safetensors-00003-of-00004.safetensors",
+        "sha256": "7ec36ba3a4176a44c3c0876ad80c56a2f70c84bf008d82e9501df642f17dadec"
+      },
+      {
+        "bytes": 3325995712,
+        "name": "model.safetensors-00004-of-00004.safetensors",
+        "sha256": "b62b0c4cd7e44edee103ee8f4fe225f246d5e768e07bfd5f25b63a8aa1fdd0c6"
+      }
+    ]
+  },
+  "subject_model": {
+    "bytes": 5629108704,
+    "name": "Qwen3.5-9B-official-c2022362-Q4_K_M.gguf",
+    "sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+    "storage_type": "Q4_K_M"
+  }
+}

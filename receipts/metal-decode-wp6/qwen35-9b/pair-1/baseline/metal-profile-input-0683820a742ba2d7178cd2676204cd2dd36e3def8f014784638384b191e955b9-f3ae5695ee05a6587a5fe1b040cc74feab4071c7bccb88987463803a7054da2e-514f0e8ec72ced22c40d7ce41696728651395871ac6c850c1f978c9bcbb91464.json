@@ -1,0 +1,20 @@
+{
+  "schema_version": "leone.metal-input.v1",
+  "model_sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+  "prompt_sha256": "f3ae5695ee05a6587a5fe1b040cc74feab4071c7bccb88987463803a7054da2e",
+  "token_sha256": "514f0e8ec72ced22c40d7ce41696728651395871ac6c850c1f978c9bcbb91464",
+  "token_count": 11,
+  "token_ids": [
+    814,
+    20139,
+    799,
+    59056,
+    4779,
+    24460,
+    364,
+    264,
+    11171,
+    21966,
+    13
+  ]
+}

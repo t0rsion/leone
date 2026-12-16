@@ -1,0 +1,45 @@
+{
+  "schema_version": 3,
+  "receipt_id": "8b9d3334-d67f-41cf-8f32-b29ea43ffeca",
+  "created_utc": "2026-10-24T02:16:25.016354068Z",
+  "corpus": {
+    "name": "leone-quality-corpus",
+    "sha256": "5ffe6a5add1432254f5a2a4da6596941177af7a94fa8c8b432b4a48ac2fcdad3",
+    "n_prompts": 1,
+    "n_tokens_scored": 2399
+  },
+  "oracle": {
+    "description": "llama.cpp bf16 execution of the oracle model (SHA-256 ced2454ea7b9caa94921cf95baa5ef0a61b4e2c1f0017bf393d1e81b68d0a7ec)",
+    "artifact_sha256": "9678f11afc0061605a707d728c8f21c3660393054560abde0245967e7f6769fb",
+    "engine": {
+      "name": "llama.cpp",
+      "git_commit": "d7fa69b7de2186b16c1024572273130d631038d7"
+    },
+    "dtype": "bf16"
+  },
+  "subject": {
+    "model_artifact": {
+      "sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+      "path": "models/Qwen3.5-9B-official-c2022362-Q4_K_M.gguf"
+    },
+    "logits_artifact": {
+      "sha256": "ae0fc5409ed16502bbcf462fe20c9837b71340c3bc1e3558852f3588309f52ca",
+      "path": "not-distributed"
+    },
+    "engine": {
+      "name": "leone",
+      "git_commit": "df70833e2e8f7e861272ac6cbd4a22052d19e3fb"
+    }
+  },
+  "metrics": {
+    "kld": {
+      "mean": 0.04856823904124525,
+      "p50": 0.03314578826460817,
+      "p99": 0.2399205078484584,
+      "max": 1.2756270692944103,
+      "definition": "mean over scored positions of KL(P_oracle || P_subject) in nats, full softmax over full vocab"
+    },
+    "top1_agreement": 0.8878699458107545
+  },
+  "sample_count": 2399
+}

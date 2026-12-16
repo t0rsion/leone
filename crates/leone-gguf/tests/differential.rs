@@ -102,7 +102,7 @@ fn random_blocks_match_llama_cpp() -> Result<(), Box<dyn Error>> {
         let n_elems = block_count * format.block_elems;
         let rust = (format.decoder)(&bytes, n_elems)?;
         let oracle = shim(format.name, &bytes, n_elems)?;
-        compare_rows(format.name, &rust, &oracle)?;
+        compare_rows(&format, format.name, &bytes, &rust, &oracle)?;
     }
     Ok(())
 }
@@ -116,7 +116,7 @@ fn isolated_q_k_byte_codes_match_llama_cpp() -> Result<(), Box<dyn Error>> {
         let blocks = bytes.len() / format.block_bytes;
         let rust = (format.decoder)(&bytes, blocks * format.block_elems)?;
         let oracle = shim(format.name, &bytes, blocks * format.block_elems)?;
-        compare_rows(format.name, &rust, &oracle)?;
+        compare_rows(&format, format.name, &bytes, &rust, &oracle)?;
     }
     Ok(())
 }
@@ -133,6 +133,35 @@ fn every_q_k_logical_field_code_matches_llama_cpp() -> Result<(), Box<dyn Error>
     let q6_bytes = q6_logical_field_cases(q6);
     assert_eq!(q6_bytes.len() / q6.block_bytes, 16_384 + 4_096);
     compare_case_bytes(q6, &q6_bytes)
+}
+
+#[test]
+#[ignore = "requires external/shim and the pinned llama.cpp build"]
+fn every_q8_zero_signed_code_and_scale_edge_matches_llama_cpp() -> Result<(), Box<dyn Error>> {
+    let format = format(GgmlType::Q8_0);
+    let mut bytes = Vec::with_capacity(32 * 256 * format.block_bytes);
+    for position in 0..32 {
+        for code in i8::MIN..=i8::MAX {
+            let mut block = vec![0_u8; format.block_bytes];
+            block[..2].copy_from_slice(&f16::from_f32(0.25).to_bits().to_le_bytes());
+            block[2 + position] = code as u8;
+            bytes.extend_from_slice(&block);
+        }
+    }
+    compare_case_bytes(format, &bytes)?;
+
+    let mut scale_edges = Vec::new();
+    for bits in [
+        0x0000_u16, 0x8000, 0x0001, 0x03ff, 0x0400, 0x3c00, 0xbc00, 0x7bff, 0xfbff,
+    ] {
+        let mut block = vec![0_u8; format.block_bytes];
+        block[..2].copy_from_slice(&bits.to_le_bytes());
+        for (position, code) in block[2..].iter_mut().enumerate() {
+            *code = (position as i8).wrapping_mul(17).wrapping_add(i8::MIN) as u8;
+        }
+        scale_edges.extend_from_slice(&block);
+    }
+    compare_case_bytes(format, &scale_edges)
 }
 
 #[test]
@@ -197,7 +226,13 @@ fn compare_named_tensor_row(
     let bytes = gguf.tensor_range(name, row * row_bytes as u64, row_bytes as u64)?;
     let rust = (format.decoder)(&bytes, row_elems)?;
     let oracle = shim(format.name, &bytes, row_elems)?;
-    compare_rows(&format!("{name} {edge} row"), &rust, &oracle)
+    compare_rows(
+        format,
+        &format!("{name} {edge} row"),
+        &bytes,
+        &rust,
+        &oracle,
+    )
 }
 
 fn format(dtype: GgmlType) -> Format {
@@ -226,7 +261,7 @@ fn compare_case_bytes(format: Format, bytes: &[u8]) -> Result<(), Box<dyn Error>
     let n_elems = blocks * format.block_elems;
     let rust = (format.decoder)(bytes, n_elems)?;
     let oracle = shim(format.name, bytes, n_elems)?;
-    compare_rows(format.name, &rust, &oracle)
+    compare_rows(&format, format.name, bytes, &rust, &oracle)
 }
 
 fn q4_logical_field_cases(format: Format) -> Vec<u8> {
@@ -375,18 +410,39 @@ fn shim(format: &str, bytes: &[u8], n_elems: usize) -> Result<Vec<f32>, Box<dyn 
         .collect())
 }
 
-fn compare_rows(name: &str, rust: &[f32], oracle: &[f32]) -> Result<(), Box<dyn Error>> {
+fn compare_rows(
+    format: &Format,
+    label: &str,
+    bytes: &[u8],
+    rust: &[f32],
+    oracle: &[f32],
+) -> Result<(), Box<dyn Error>> {
     if rust.len() != oracle.len() {
-        return Err(format!("{name} output lengths differ").into());
+        return Err(format!("{label} output lengths differ").into());
     }
     for (index, (left, right)) in rust.iter().zip(oracle).enumerate() {
         if !values_match(*left, *right) {
-            return Err(format!(
-                "{name} differs at {index}: Rust {left:e} ({:08x}), llama.cpp {right:e} ({:08x})",
+            let block = index / format.block_elems;
+            let lane = index % format.block_elems;
+            let start = block * format.block_bytes;
+            let block_hex: String = bytes[start..start + format.block_bytes]
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect();
+            panic!(
+                "{label} differs at element {index} (block {block}, lane {lane})\n\
+                 Leone: {left:e} (f32 bits 0x{:08x})\n\
+                 llama.cpp: {right:e} (f32 bits 0x{:08x})\n\
+                 {} block hex: {block_hex}\n\
+                 Replay from the source checkout root to print f32 words in lane order.\n\
+                 python3 -c 'import sys; sys.stdout.buffer.write(bytes.fromhex(sys.argv[1]))' \
+                 {block_hex} | external/shim/build/ggml-dequant {} {} | od -An -v -t x4",
                 left.to_bits(),
-                right.to_bits()
-            )
-            .into());
+                right.to_bits(),
+                format.name,
+                format.name,
+                format.block_elems,
+            );
         }
     }
     Ok(())

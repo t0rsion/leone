@@ -1,0 +1,71 @@
+{
+  "schema": "leone.qwen35.model-fixture.v1",
+  "status": "executed",
+  "scope": "synthetic untrained four-layer text model; hidden width 32; attention head width 256; CPU FP32 upstream execution; exact Q8_0 matrix roundtrip",
+  "device": "cpu",
+  "torch": "2.14.1",
+  "numpy": "2.5.3",
+  "python": "3.14.8",
+  "sources": {
+    "cache": {
+      "url": "https://raw.githubusercontent.com/huggingface/transformers/536ecc007387a50e77603bb5d92100e9b07514cc/src/transformers/cache_utils.py",
+      "sha256": "2bef552bc39e8a4dc7ddfcf25740e6a4a7c4b836d92f5e56629a8ebfcd9cb246",
+      "definitions": [
+        "CacheLayerMixin",
+        "DynamicLayer",
+        "LinearAttentionCacheLayerMixin",
+        "LinearAttentionLayer",
+        "LinearAttentionAndFullAttentionLayer",
+        "Cache"
+      ]
+    },
+    "model": {
+      "url": "https://raw.githubusercontent.com/huggingface/transformers/536ecc007387a50e77603bb5d92100e9b07514cc/src/transformers/models/qwen3_5/modeling_qwen3_5.py",
+      "sha256": "496958ed2dc0bbf3d2ca0c0368cee9129742f08a79104c0951f505ac29d5a4e0",
+      "definitions": [
+        "Qwen3_5TextRotaryEmbedding",
+        "Qwen3_5RMSNormGated",
+        "apply_mask_to_padding_states",
+        "causal_conv1d_update",
+        "causal_conv1d_fn",
+        "l2norm",
+        "torch_chunk_gated_delta_rule",
+        "torch_recurrent_gated_delta_rule",
+        "Qwen3_5GatedDeltaNet",
+        "rotate_half",
+        "apply_rotary_pos_emb",
+        "repeat_kv",
+        "eager_attention_forward",
+        "Qwen3_5Attention",
+        "Qwen3_5MLP",
+        "Qwen3_5RMSNorm",
+        "Qwen3_5DecoderLayer"
+      ]
+    }
+  },
+  "scripts": {
+    "generate_qwen35_model.py": "54a1c84e360a186fff9cfaa5c40b71c10affcd9ab8c3cbcc721ae4023d1692e2",
+    "qwen35_cases.py": "9b9eeb0dc354e0e7a783b3e3da38244ff43967400df56dd69b41dc76ce263f59",
+    "qwen35_source.py": "31b4810a182ea77dc88f946fc87ffbad945f571996eb097bd55939b435670b8f",
+    "generate_qwen35_head256.py": "b12343d9ae0f18fc0b765a93ff9e4bffa30d64eda0f39312aa0306a0f8ddb800"
+  },
+  "gguf_writer_sha256": "aaa883ba623ede1694327797adf5bebe23ea6b00bbd129d3b302ac7c54ee8117",
+  "gguf_quant_sha256": "2c927a1b3d9f0920dcf4007fb686e1b0999333e9f65ce43dcc689900c0beae8b",
+  "fixtures": [
+    {
+      "file": "qwen35-head256-four-layer.gguf",
+      "bytes": 123712,
+      "sha256": "a3e43b489aad8de1b5d296ce54e3f94d38c826b119f184ca19b7be397e8bb53b"
+    },
+    {
+      "file": "qwen35-head256-four-layer-gguf.hex",
+      "bytes": 247425,
+      "sha256": "d996ede2f3a84aaa99a55da423d1481ae0b0f0893f2baf3af3131724df03a772"
+    },
+    {
+      "file": "qwen35-head256-four-layer-oracle.json",
+      "bytes": 1601175,
+      "sha256": "f6b03728b7b28fed15540cc27ba03f933bcbf4afc0720918394112d791b2cb4c"
+    }
+  ]
+}

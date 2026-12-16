@@ -1,0 +1,163 @@
+{
+  "schema": "leone.hybrid-import-research.v1",
+  "status": "blocked_pending_independent_model_oracle_and_runtime",
+  "scope": "Text target import and runtime design. This record does not enable model support.",
+  "sources": {
+    "target_config": {
+      "url": "https://huggingface.co/Qwen/Qwen3.8-27B/raw/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0/config.json",
+      "local_path": "research/model_configs/qwen3.8-27b-config.json",
+      "sha256": "191e0af232104ed8b65258cf3fb2b842e288008baca7633c11b82a1ac7203aab"
+    },
+    "draft_config": {
+      "url": "https://huggingface.co/incoai/Qwen3.8-27B-DFlash2/raw/015e795645c74b1a0eeef3b570031fb62e769bc5/config.json",
+      "local_path": "research/model_configs/qwen3.8-27b-dflash2-config.json",
+      "sha256": "873e3556509b0da06e29654ba00d4944888d4b5e8a33afde25f7eb27d321e980"
+    },
+    "transformers_qwen35": {
+      "url": "https://raw.githubusercontent.com/huggingface/transformers/536ecc007387a50e77603bb5d92100e9b07514cc/src/transformers/models/qwen3_5/modeling_qwen3_5.py",
+      "sha256": "496958ed2dc0bbf3d2ca0c0368cee9129742f08a79104c0951f505ac29d5a4e0"
+    },
+    "gguf_converter": {
+      "url": "https://raw.githubusercontent.com/ggml-org/llama.cpp/d7fa69b7de2186b16c1024572273130d631038d7/conversion/qwen.py",
+      "sha256": "adf83aa7e39434eb33ba1a36ed4626d9d61269f8b26dd2dcb1c55d9a89f2ee6d"
+    },
+    "gguf_runtime": {
+      "url": "https://raw.githubusercontent.com/ggml-org/llama.cpp/d7fa69b7de2186b16c1024572273130d631038d7/src/models/qwen35.cpp",
+      "sha256": "b61c5813fc80c54269d45cbbdbbc34b090500e8017dc190483605b37249d007c"
+    },
+    "gguf_tensor_names": {
+      "url": "https://raw.githubusercontent.com/ggml-org/llama.cpp/d7fa69b7de2186b16c1024572273130d631038d7/src/llama-arch.cpp"
+    },
+    "artifact_header": {
+      "local_path": "research/model_configs/qwen3.8-27b-q4_k_m-gguf-header.json",
+      "sha256": "32b6d98e706398b3a0315c042abf3e67464346896fb1e441483cbd7b36925e66"
+    },
+    "import_semantics": {
+      "local_path": "research/model_configs/qwen3.8-27b-import-semantics.json",
+      "sha256": "8544b7e1e8178297a388ff37ad573044b0b864b2987433ce016c0ff409188d2e"
+    }
+  },
+  "target_dimensions": {
+    "provenance": "target_config",
+    "hidden": 5120,
+    "feed_forward": 17408,
+    "vocabulary": 248320,
+    "layers": 64,
+    "recurrent_layers": 48,
+    "full_attention_layers": 16,
+    "full_attention_indices": [3, 7, 11, 15, 19, 23, 27, 31, 35, 39, 43, 47, 51, 55, 59, 63],
+    "attention": {"heads": 24, "kv_heads": 4, "head_dim": 256, "query_width": 6144, "query_gate_width": 12288, "kv_width": 1024},
+    "recurrent": {"key_heads": 16, "value_heads": 48, "key_dim": 128, "value_dim": 128, "key_width": 2048, "value_width": 6144, "conv_channels": 10240, "conv_kernel": 4},
+    "rope": {"rotary_dim": 64, "unrotated_head_tail": 192, "theta": 10000000, "sections": [11, 11, 10], "interleaved": true},
+    "rms_epsilon": 0.000001,
+    "mtp_layers": 1,
+    "maximum_context": 262144
+  },
+  "gguf_schema": {
+    "status": "header_verified_for_pinned_q4_k_m_artifact",
+    "artifact_header": "artifact_header",
+    "tensor_dtypes": "F32, Q4_K, Q6_K, and Q8_0; see the generated header manifest",
+    "tokenizer": "The header declares gpt2 with qwen35 pre-tokenization. Token parity remains unverified.",
+    "trunk_scope": "The artifact contains the text trunk. MTP and vision tensors are separate publisher artifacts.",
+    "payload_status": "The full-file hash is publisher-reported. Small layer-0 scalar parameters pass the recorded import-transform checks.",
+    "architecture": "qwen35",
+    "dimension_order": "GGUF dimensions, innermost first",
+    "required_metadata": [
+      "qwen35.ssm.conv_kernel",
+      "qwen35.ssm.inner_size",
+      "qwen35.ssm.state_size",
+      "qwen35.ssm.time_step_rank",
+      "qwen35.ssm.group_count",
+      "qwen35.rope.dimension_count",
+      "qwen35.rope.dimension_sections"
+    ],
+    "layer_map_metadata": ["qwen35.attention.recurrent_layers", "qwen35.full_attention_interval", "qwen35.nextn_predict_layers"],
+    "common_layer_tensors": {
+      "blk.{i}.attn_norm.weight": [5120],
+      "blk.{i}.post_attention_norm.weight": [5120],
+      "blk.{i}.ffn_gate.weight": [5120, 17408],
+      "blk.{i}.ffn_up.weight": [5120, 17408],
+      "blk.{i}.ffn_down.weight": [17408, 5120]
+    },
+    "full_attention_tensors": {
+      "blk.{i}.attn_q.weight": [5120, 12288],
+      "blk.{i}.attn_k.weight": [5120, 1024],
+      "blk.{i}.attn_v.weight": [5120, 1024],
+      "blk.{i}.attn_q_norm.weight": [256],
+      "blk.{i}.attn_k_norm.weight": [256],
+      "blk.{i}.attn_output.weight": [6144, 5120]
+    },
+    "recurrent_tensors": {
+      "blk.{i}.attn_qkv.weight": [5120, 10240],
+      "blk.{i}.attn_gate.weight": [5120, 6144],
+      "blk.{i}.ssm_conv1d.weight": [4, 10240],
+      "blk.{i}.ssm_dt.bias": [48],
+      "blk.{i}.ssm_a": [48],
+      "blk.{i}.ssm_beta.weight": [5120, 48],
+      "blk.{i}.ssm_alpha.weight": [5120, 48],
+      "blk.{i}.ssm_norm.weight": [128],
+      "blk.{i}.ssm_out.weight": [6144, 5120]
+    },
+    "import_transforms": [
+      "The converter permutes HF grouped value heads into tiled heads. For 16 key heads and 48 value heads, tiled_index = (hf_index % 3) * 16 + hf_index / 3, with integer division.",
+      "The permutation covers V projection rows, Z rows, alpha and beta rows, A and dt, V convolution channels, and output projection columns.",
+      "The current CPU primitive uses HF grouped heads. Import must restore grouped order or add an explicit tested tiled-head mapping.",
+      "The converter stores ssm_a = -exp(A_log). Import must not exponentiate it again.",
+      "The converter adds one to zero-centered norm weights except linear_attn.norm. GGUF import uses those stored norm weights directly.",
+      "Full-attention Q and gate rows alternate per head. Each head stores 256 Q rows followed by 256 gate rows."
+    ]
+  },
+  "unresolved_semantics": [
+    {"id": "full_attention_gate_oracle", "evidence": "The target config declares output_gate_type=swish. Both pinned upstream implementations use sigmoid for the full-attention gate. The import-semantics record identifies the Transformers forward method and confirms it does not read output_gate_type.", "gate": "Execute a complete layer fixture against that pinned sigmoid path before enabling model support."},
+    {"id": "partial_text_mrope", "evidence": "Only 64 of 256 head elements rotate. Text positions may give equal temporal, height, and width coordinates.", "gate": "Verify partial interleaved MRoPE against the pinned oracle, including the unrotated tail."},
+    {"id": "artifact_payload_validation", "evidence": "The bounded header manifest pins the artifact, tensor dtypes, tokenizer label, and text trunk. Layer-0 scalar samples confirm head reordering and norm transforms.", "gate": "Verify the full artifact hash and tokenizer parity. Connect independent model quality evidence before a fit or correctness claim."},
+    {"id": "quantized_head_permutation", "gate": "Prove any output-column reordering preserves quantized block semantics. Do not treat columns as independent bytes."}
+  ],
+  "current_implementation": {
+    "supported": ["FP32 scalar recurrent delta step", "FP32 scalar causal convolution with SiLU", "one-layer checked snapshots, forks, and speculative prefix commits"],
+    "unsupported": ["Qwen3.8 model import", "complete gated delta layer", "hybrid runtime state", "CUDA recurrent kernels", "DFlash2 execution"],
+    "state_layout": {"matrix": "[value_head][key_dim][value_dim], FP32", "history": "[channel][kernel], FP32, oldest first including the latest token"},
+    "round_storage": "One committed frame plus one complete frame per evaluated candidate. Retained checkpoints and forks may keep earlier frames alive.",
+    "host_metadata": "Each frame reserves the Rust 1.92 RcInner allocation layout until its last shared owner drops. The bound includes the frame and guard, excludes allocator bookkeeping and RSS, and is separate from device tensor estimates.",
+    "model_dimensions": {"module": "leone::model", "interfaces": ["ModelDimensions::validate_head_dim", "DenseWeights", "DenseLayer", "load_attention_weights", "load_layer", "load_f32", "load_quant"], "blocker": "Hidden width and attention width are coupled. Scalar tensor loading is one-dimensional. Matrix loading accepts Q4_K and Q6_K, while the inspected artifact also requires Q8_0."},
+    "gguf_metadata": {"file": "crates/leone-gguf/src/model.rs", "interfaces": ["ModelConfig", "validate_architecture", "validate_model_fields"], "blocker": "The parser accepts dense Qwen3 and Llama and requires hidden width divisible by query heads."},
+    "rotary": {"module": "leone::backend", "interface": "RopeShape", "blocker": "Rotary width is not separate from head stride."},
+    "cuda_attention": {"file": "crates/leone-cuda/src/shape.rs", "interface": "ATTENTION_HEAD_DIM_MAX", "current_maximum": 128, "target_required": 256, "blocker": "Kernel indexing, scratch, and reductions need independent head-256 tests. Raising the constant alone is insufficient."}
+  },
+  "runtime_interfaces": {
+    "module": "leone::runtime",
+    "sequence_state": ["GenerationSession", "KvState", "fork_session", "fork_session_prefix", "prepare_compatible_state", "prepare_compatible_append"],
+    "execution": ["forward", "forward_at_hidden", "forward_at_layers", "forward_layer", "forward_prefill_chunk", "forward_prefill_layers", "forward_verify"],
+    "rollback": ["truncate_generation_round"],
+    "storage": ["HibernatedSession", "hibernate_session", "wake_session", "hibernation_bytes", "wake_metadata_bytes", "resident_metadata_bound"],
+    "required_contracts": [
+      "A layer slot maps each full-attention layer to its KV index and each recurrent layer to its recurrent index.",
+      "A model-level transaction validates every accepted prefix and backend execution boundary before publishing any layer state, tokens, logits, or sampler state.",
+      "Backward prefix truncation restores an exact recurrent checkpoint or replays the prefix. The final recurrent matrix cannot stand in for an earlier position.",
+      "Fork and hibernation failure preserve the source. Wake publishes only after all state restores and the execution boundary succeed.",
+      "Admission includes retained frames, host snapshots, frame metadata, round indices, wider activations, loading peaks, and device headroom.",
+      "Sequential hybrid prefill establishes correctness before chunked prefill or speculative verification. Existing dense prefill remains independently tested."
+    ]
+  },
+  "next_patches": [
+    {"step": 1, "change": "Use the pinned GGUF header to add a private checked import descriptor and synthetic fixtures without changing the production architecture allowlist.", "oracle": "Cross-check every dimension, layer kind, dtype, head order, and norm transform against the pinned converter and artifact."},
+    {"step": 2, "change": "Separate hidden, attention, and rotary widths. Add layer slots and aggregate sequence state while preserving dense execution.", "oracle": "Dense model regressions, checked width overflow, and layer-slot bijection tests."},
+    {"step": 3, "change": "Connect the CPU recurrent primitives to projections, packed convolution splits, beta sigmoid, decay softplus, gated RMSNorm, output projection, residuals, and FFN on a small layer fixture.", "oracle": "Pinned upstream layer outputs and states plus independent FP64 normalization, convolution, gate, and recurrent calculations."},
+    {"step": 4, "change": "Implement widened full attention, per-head Q/gate splitting, and partial MRoPE. Run a tiny alternating full/recurrent CPU model.", "oracle": "Independent full logits, intermediate states, and token-by-token versus prefill equality."},
+    {"step": 5, "change": "Connect eager hybrid decode, sequential prefill, exact prefix replay, forks, and hibernation. Enable import only after the complete path passes.", "oracle": "Model-bound quality evidence and fault injection across cancellation, rejection, prefix commits, failed wake, and multi-layer publication."},
+    {"step": 6, "change": "Add CUDA head-256 attention and recurrent kernels, then bounded chunked prefill and verification. Gate graph and batching capabilities separately.", "oracle": "CPU differential tests before device timing receipts."},
+    {"step": 7, "change": "Implement the pretrained DFlash2 path with target-layer capture and separate draft semantics.", "oracle": "Pinned drafter oracle, bounded capture state, greedy equality, and stochastic distribution preservation."}
+  ],
+  "draft_constraints": {
+    "provenance": "draft_config",
+    "architecture": "DFlash2DraftModel",
+    "config_model_type": "qwen3",
+    "block_size": 8,
+    "target_layer_ids": [5, 19, 33, 47, 61],
+    "hidden": 5120,
+    "attention_width": 4096,
+    "is_causal": false,
+    "sliding_window": 2048,
+    "gate": "The config model_type does not imply compatibility with the dense Qwen3 loader. Pin drafter code and tensor layout before implementation."
+  }
+}

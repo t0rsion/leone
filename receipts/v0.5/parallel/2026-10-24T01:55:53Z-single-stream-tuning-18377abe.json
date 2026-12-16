@@ -1,0 +1,109 @@
+{
+  "schema_version": "leone.single-stream-tuning.v1",
+  "receipt_id": "18377abe-cfea-4715-8e15-c606ae13c876",
+  "created_utc": "2026-10-24T01:55:53.716769146Z",
+  "engine": {
+    "name": "leone",
+    "git_commit": "df70833e2e8f7e861272ac6cbd4a22052d19e3fb",
+    "build_flags": [
+      "",
+      "features=cuda,default"
+    ]
+  },
+  "source_tree_dirty": false,
+  "backend": "cuda",
+  "decode_execution": "eager",
+  "machine": {
+    "hostname": "redacted",
+    "gpu_name": "NVIDIA GeForce RTX 4090",
+    "gpu_vram_mib": 24141,
+    "compute_cap": "8.9",
+    "driver": "13.4",
+    "cuda": "13.4",
+    "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900KS",
+    "ram_gib": 188,
+    "active_compute": {
+      "backend": "cuda",
+      "device": "NVIDIA GeForce RTX 4090",
+      "vram_mib": {
+        "status": "measured",
+        "value": 24141
+      },
+      "compute_cap": "8.9",
+      "driver": "13.4",
+      "cuda": "13.4",
+      "clocks_mhz": {
+        "status": "unavailable",
+        "reason": "CUDA runtime metadata does not expose current clocks"
+      },
+      "power_limit_w": {
+        "status": "unavailable",
+        "reason": "CUDA runtime metadata does not expose the power limit"
+      }
+    }
+  },
+  "model_artifact": {
+    "path": "models/Qwen3.5-9B-official-c2022362-Q4_K_M.gguf",
+    "sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+    "file_bytes": 5629108704,
+    "format": "gguf"
+  },
+  "workload": {
+    "decode_tokens": 1024,
+    "repetitions": 5,
+    "kv_dtype": "f16",
+    "sampler_definition": "leone-sampler-2",
+    "temperature": 0.8,
+    "top_p": 0.95,
+    "seed": 0,
+    "prefill_chunk": 4096
+  },
+  "contexts": [
+    {
+      "context_tokens": 8192,
+      "prefix_tokens_sha256": "81712e01dd85dcadd9bde101df29cdb4c0cb8886e3d253f577fa60144bf813dc",
+      "paths": [
+        {
+          "path": "step-calls",
+          "status": "valid",
+          "decode_ms": {
+            "median": 9449.557555,
+            "p10": 9439.7623256,
+            "p90": 9457.9833002,
+            "reps": [
+              9446.075342,
+              9449.557555,
+              9461.099841,
+              9435.553648000001,
+              9453.308489
+            ]
+          },
+          "tokens_sha256": "7e0b5e9bf6b618a0fa21a1c7bd0bc06e28a06d5ec4fdf57cc0df757f4669bc12"
+        },
+        {
+          "path": "run-call",
+          "status": "valid",
+          "decode_ms": {
+            "median": 8172.4924249999995,
+            "p10": 8159.102183,
+            "p90": 8185.704555,
+            "reps": [
+              8191.497137,
+              8172.4924249999995,
+              8155.933258999999,
+              8163.855569000001,
+              8177.015682
+            ]
+          },
+          "tokens_sha256": "7e0b5e9bf6b618a0fa21a1c7bd0bc06e28a06d5ec4fdf57cc0df757f4669bc12"
+        },
+        {
+          "path": "batch-width-one",
+          "status": "unavailable",
+          "reason": "batch-width-one unavailable: session is not batch-ready at decode step 0"
+        }
+      ],
+      "selected_path": "run-call"
+    }
+  ]
+}

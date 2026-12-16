@@ -1,0 +1,40 @@
+0.00.046.510 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.046.887 W srv  llama_server: -----------------
+0.00.046.888 W srv  llama_server: CORS is set to allow all origins ('*') and no API key is set
+0.00.046.889 W srv  llama_server: this can be a security risk (cross-origin attacks)
+0.00.046.889 W srv  llama_server: more info: https://github.com/ggml-org/llama.cpp/pull/25655
+0.00.046.889 W srv  llama_server: -----------------
+0.00.048.675 I srv    load_model: loading model '<local-path>'
+0.00.791.749 I cmn          init: llama threadpool init, n_threads = 4
+0.00.949.834 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 4096, kv_unified = 'false'
+0.00.956.215 I srv  llama_server: model loaded
+0.00.956.221 I srv  llama_server: listening on http://127.0.0.1:55587
+0.01.025.246 I slot get_availabl: id  0 | task -1 | selected slot by LRU, t_last = -1
+0.01.025.446 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.02.533.293 I slot print_timing: id  0 | task 0 | prompt eval time =    1507.82 ms /   285 tokens (    5.29 ms per token,   189.01 tokens per second)
+0.02.533.295 I slot print_timing: id  0 | task 0 |        eval time =       0.00 ms /     1 tokens (    0.00 ms per token,     0.00 tokens per second)
+0.02.533.295 I slot print_timing: id  0 | task 0 |       total time =    1507.82 ms /   286 tokens
+0.02.533.296 I slot print_timing: id  0 | task 0 |    graphs reused =          1
+0.02.533.509 I slot      release: id  0 | task 0 | stop processing: n_tokens = 285, truncated = 0
+0.02.535.179 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 1.000
+0.02.535.189 I slot launch_slot_: id  0 | task 3 | processing task, is_child = 0
+0.05.915.029 I slot print_timing: id  0 | task 3 | prompt eval time =    1497.37 ms /   285 tokens (    5.25 ms per token,   190.33 tokens per second)
+0.05.915.031 I slot print_timing: id  0 | task 3 |        eval time =    1882.47 ms /    32 tokens (   60.72 ms per token,    16.47 tokens per second)
+0.05.915.032 I slot print_timing: id  0 | task 3 |       total time =    3379.84 ms /   317 tokens
+0.05.915.032 I slot print_timing: id  0 | task 3 |    graphs reused =         31
+0.05.915.045 I slot      release: id  0 | task 3 | stop processing: n_tokens = 316, truncated = 0
+0.05.916.694 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.902
+0.05.916.707 I slot launch_slot_: id  0 | task 37 | processing task, is_child = 0
+0.09.299.492 I slot print_timing: id  0 | task 37 | prompt eval time =    1498.21 ms /   285 tokens (    5.26 ms per token,   190.23 tokens per second)
+0.09.299.494 I slot print_timing: id  0 | task 37 |        eval time =    1884.57 ms /    32 tokens (   60.79 ms per token,    16.45 tokens per second)
+0.09.299.495 I slot print_timing: id  0 | task 37 |       total time =    3382.78 ms /   317 tokens
+0.09.299.495 I slot print_timing: id  0 | task 37 |    graphs reused =         61
+0.09.299.509 I slot      release: id  0 | task 37 | stop processing: n_tokens = 316, truncated = 0
+0.09.301.068 I slot get_availabl: id  0 | task -1 | selected slot by LCP similarity, f_sim_best = 1.000 (> 0.100 thold), f_keep = 0.902
+0.09.301.077 I slot launch_slot_: id  0 | task 71 | processing task, is_child = 0
+0.12.681.412 I slot print_timing: id  0 | task 71 | prompt eval time =    1497.56 ms /   285 tokens (    5.25 ms per token,   190.31 tokens per second)
+0.12.681.414 I slot print_timing: id  0 | task 71 |        eval time =    1882.77 ms /    32 tokens (   60.73 ms per token,    16.47 tokens per second)
+0.12.681.414 I slot print_timing: id  0 | task 71 |       total time =    3380.33 ms /   317 tokens
+0.12.681.415 I slot print_timing: id  0 | task 71 |    graphs reused =         91
+0.12.681.428 I slot      release: id  0 | task 71 | stop processing: n_tokens = 316, truncated = 0
+0.12.682.053 I srv    operator(): operator(): cleaning up before exit...

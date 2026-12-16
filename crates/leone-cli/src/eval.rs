@@ -1,4 +1,7 @@
 use crate::backend_choice::{default_backend, BackendChoice as NativeBackendChoice};
+use crate::cli_args::{
+    invalid_data_error as invalid, parse_backend as parse_native_backend, parse_flags, FlagCursor,
+};
 use crate::token_io::read_tokens;
 use leone::{Backend, CpuBackend, KvCacheDtype, Runtime, RuntimeError, Tokenizer};
 #[cfg(feature = "cuda")]
@@ -270,23 +273,36 @@ fn metal_execution(
     }
 }
 
-fn parse(arguments: &[String]) -> Result<EvalArgs, io::Error> {
+fn parse(arguments: &[String]) -> io::Result<EvalArgs> {
     let mut parsed = EvalBuilder::default();
-    let mut index = 0;
-    while index < arguments.len() {
-        let flag = arguments[index].as_str();
-        let handled = parse_eval_paths(&mut parsed, arguments, &mut index)?
-            || parse_eval_backend(&mut parsed, arguments, &mut index)?
-            || parse_eval_limits(&mut parsed, arguments, &mut index)?;
-        if !handled {
-            return Err(invalid(format!("eval argument is invalid: {flag}")));
-        }
-        index += 1;
-    }
-    parsed.finish()
+    parse_flags("eval", arguments, |flags| parsed.parse(flags))?;
+    let source = eval_source(parsed.corpus, parsed.tokens, parsed.token_limit)?;
+    validate_eval_outputs(&parsed.tokens_out, &parsed.logits, &parsed.metadata)?;
+    validate_eval_position(
+        &source,
+        parsed.position_limit,
+        &parsed.metadata,
+        &parsed.tokens_out,
+    )?;
+    validate_eval_input_output_paths(&source, &parsed.tokens_out)?;
+    Ok(EvalArgs {
+        model: parsed
+            .model
+            .ok_or_else(|| invalid("eval requires -m <gguf>"))?,
+        source,
+        tokens_out: parsed.tokens_out,
+        logits: parsed.logits,
+        metadata: parsed.metadata,
+        backend: parsed.backend.unwrap_or_else(|| default_backend().into()),
+        window_tokens: parsed.window_tokens.unwrap_or(DEFAULT_WINDOW_TOKENS),
+        positions: parsed
+            .position_limit
+            .map_or(PositionScope::All, PositionScope::First),
+        prefill_chunk: parsed.prefill_chunk,
+    })
 }
 
-#[derive(Debug)]
+#[derive(Default)]
 struct EvalBuilder {
     model: Option<PathBuf>,
     corpus: Option<PathBuf>,
@@ -295,59 +311,50 @@ struct EvalBuilder {
     tokens_out: Option<PathBuf>,
     logits: Option<PathBuf>,
     metadata: Option<PathBuf>,
-    backend: BackendChoice,
-    window_tokens: usize,
+    backend: Option<BackendChoice>,
+    window_tokens: Option<usize>,
     position_limit: Option<usize>,
     prefill_chunk: Option<usize>,
 }
 
-impl Default for EvalBuilder {
-    fn default() -> Self {
-        Self {
-            model: None,
-            corpus: None,
-            tokens: None,
-            token_limit: None,
-            tokens_out: None,
-            logits: None,
-            metadata: None,
-            backend: default_backend().into(),
-            window_tokens: DEFAULT_WINDOW_TOKENS,
-            position_limit: None,
-            prefill_chunk: None,
-        }
+impl EvalBuilder {
+    fn parse(&mut self, flags: &mut FlagCursor<'_>) -> io::Result<bool> {
+        let target = match flags.name() {
+            "-m" | "--model" => &mut self.model,
+            "--corpus" => &mut self.corpus,
+            "--tokens" => &mut self.tokens,
+            "--tokens-out" => &mut self.tokens_out,
+            "--logits" => &mut self.logits,
+            "--metadata" => &mut self.metadata,
+            _ => return self.parse_settings(flags),
+        };
+        *target = Some(flags.value()?.into());
+        Ok(true)
+    }
+
+    fn parse_settings(&mut self, flags: &mut FlagCursor<'_>) -> io::Result<bool> {
+        let (target, name) = match flags.name() {
+            "--token-limit" => (&mut self.token_limit, "token limit"),
+            "--window" => (&mut self.window_tokens, "window"),
+            "--position-limit" => (&mut self.position_limit, "position limit"),
+            "--prefill-chunk" => (&mut self.prefill_chunk, "prefill chunk"),
+            "--backend" => {
+                self.backend = Some(eval_backend(flags)?);
+                return Ok(true);
+            }
+            _ => return Ok(false),
+        };
+        *target = Some(parse_positive(flags.value()?, name)?);
+        Ok(true)
     }
 }
 
-impl EvalBuilder {
-    fn finish(self) -> Result<EvalArgs, io::Error> {
-        let EvalBuilder {
-            model,
-            corpus,
-            tokens,
-            token_limit,
-            tokens_out,
-            logits,
-            metadata,
-            backend,
-            window_tokens,
-            position_limit,
-            prefill_chunk,
-        } = self;
-        let source = eval_source(corpus, tokens, token_limit)?;
-        validate_eval_outputs(&tokens_out, &logits, &metadata)?;
-        validate_eval_position(&source, position_limit)?;
-        Ok(EvalArgs {
-            model: model.ok_or_else(|| invalid("eval requires -m <gguf>"))?,
-            source,
-            tokens_out,
-            logits,
-            metadata,
-            backend,
-            window_tokens,
-            positions: position_limit.map_or(PositionScope::All, PositionScope::First),
-            prefill_chunk,
-        })
+fn eval_backend(flags: &mut FlagCursor<'_>) -> io::Result<BackendChoice> {
+    let value = flags.value()?;
+    if value == "cpu-q8_1" {
+        Ok(BackendChoice::CpuQ8_1)
+    } else {
+        parse_native_backend(value).map(BackendChoice::from)
     }
 }
 
@@ -381,14 +388,36 @@ fn validate_eval_outputs(
     if metadata.is_some() && logits.is_none() {
         return Err(invalid("eval --metadata requires --logits"));
     }
-    if let (Some(metadata), Some(logits)) = (metadata, logits) {
-        if metadata == logits {
-            return Err(invalid("eval --metadata must differ from --logits"));
-        }
-    }
-    if let (Some(metadata), Some(tokens_out)) = (metadata, tokens_out) {
-        if metadata == tokens_out {
-            return Err(invalid("eval --metadata must differ from --tokens-out"));
+    validate_eval_output_paths(tokens_out, logits, metadata)
+}
+
+fn validate_eval_output_paths(
+    tokens_out: &Option<PathBuf>,
+    logits: &Option<PathBuf>,
+    metadata: &Option<PathBuf>,
+) -> Result<(), io::Error> {
+    let pairs = [
+        (
+            tokens_out,
+            logits,
+            "eval --tokens-out must differ from --logits",
+        ),
+        (
+            metadata,
+            logits,
+            "eval --metadata must differ from --logits",
+        ),
+        (
+            metadata,
+            tokens_out,
+            "eval --metadata must differ from --tokens-out",
+        ),
+    ];
+    for (first, second, message) in pairs {
+        if let (Some(first), Some(second)) = (first, second) {
+            if first == second {
+                return Err(invalid(message));
+            }
         }
     }
     Ok(())
@@ -397,116 +426,32 @@ fn validate_eval_outputs(
 fn validate_eval_position(
     source: &TokenSource,
     position_limit: Option<usize>,
+    metadata: &Option<PathBuf>,
+    tokens_out: &Option<PathBuf>,
 ) -> Result<(), io::Error> {
     if matches!(source, TokenSource::Corpus { .. }) && position_limit.is_some() {
         return Err(invalid(
             "eval --position-limit is only valid with a binary token input",
         ));
     }
+    if metadata.is_some() && position_limit.is_some() && tokens_out.is_none() {
+        return Err(invalid(
+            "eval --metadata with --position-limit requires --tokens-out",
+        ));
+    }
     Ok(())
 }
 
-fn parse_eval_paths(
-    parsed: &mut EvalBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    if parse_eval_source_paths(parsed, arguments, index)? {
-        return Ok(true);
-    }
-    parse_eval_output_paths(parsed, arguments, index)
-}
-
-fn parse_eval_source_paths(
-    parsed: &mut EvalBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    match arguments[*index].as_str() {
-        "-m" | "--model" => parsed.model = Some(PathBuf::from(value(arguments, index)?)),
-        "--corpus" => parsed.corpus = Some(PathBuf::from(value(arguments, index)?)),
-        "--tokens" => parsed.tokens = Some(PathBuf::from(value(arguments, index)?)),
-        _ => return Ok(false),
-    }
-    Ok(true)
-}
-
-fn parse_eval_output_paths(
-    parsed: &mut EvalBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    match arguments[*index].as_str() {
-        "--tokens-out" => parsed.tokens_out = Some(PathBuf::from(value(arguments, index)?)),
-        "--logits" => parsed.logits = Some(PathBuf::from(value(arguments, index)?)),
-        "--metadata" => parsed.metadata = Some(PathBuf::from(value(arguments, index)?)),
-        _ => return Ok(false),
-    }
-    Ok(true)
-}
-
-fn parse_eval_backend(
-    parsed: &mut EvalBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    if arguments[*index] != "--backend" {
-        return Ok(false);
-    }
-    parsed.backend = match value(arguments, index)? {
-        "cuda" => BackendChoice::Cuda,
-        "cpu" => BackendChoice::Cpu,
-        "metal" => BackendChoice::Metal,
-        "cpu-q8_1" => BackendChoice::CpuQ8_1,
-        value => return Err(invalid(format!("backend is invalid: {value}"))),
-    };
-    Ok(true)
-}
-
-fn parse_eval_limits(
-    parsed: &mut EvalBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    if parse_eval_count_limits(parsed, arguments, index)? {
-        return Ok(true);
-    }
-    parse_eval_position_limits(parsed, arguments, index)
-}
-
-fn parse_eval_count_limits(
-    parsed: &mut EvalBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    match arguments[*index].as_str() {
-        "--token-limit" => {
-            parsed.token_limit = Some(parse_positive(value(arguments, index)?, "token limit")?);
+fn validate_eval_input_output_paths(
+    source: &TokenSource,
+    tokens_out: &Option<PathBuf>,
+) -> Result<(), io::Error> {
+    if let (TokenSource::Binary(source), Some(output)) = (source, tokens_out) {
+        if source == output {
+            return Err(invalid("eval --tokens-out must differ from --tokens"));
         }
-        "--window" => {
-            parsed.window_tokens = parse_positive(value(arguments, index)?, "window")?;
-        }
-        _ => return Ok(false),
     }
-    Ok(true)
-}
-
-fn parse_eval_position_limits(
-    parsed: &mut EvalBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    match arguments[*index].as_str() {
-        "--position-limit" => {
-            parsed.position_limit =
-                Some(parse_positive(value(arguments, index)?, "position limit")?);
-        }
-        "--prefill-chunk" => {
-            parsed.prefill_chunk = Some(parse_positive(value(arguments, index)?, "prefill chunk")?);
-        }
-        _ => return Ok(false),
-    }
-    Ok(true)
+    Ok(())
 }
 
 fn tokenize(model: &Path, corpus: &Path, limit: usize) -> Result<Vec<u32>, Box<dyn Error>> {
@@ -640,12 +585,12 @@ fn metadata_prefill(chunk: Option<usize>) -> serde_json::Value {
 }
 
 fn token_record(arguments: &EvalArgs, tokens: &[u32]) -> Result<serde_json::Value, io::Error> {
-    let (path, sha256) = match &arguments.source {
-        TokenSource::Binary(path) => (
+    let (path, sha256) = match (&arguments.tokens_out, &arguments.source) {
+        (Some(path), _) | (None, TokenSource::Binary(path)) => (
             stable_file_name(path, "tokens")?,
             sha256_file(path).map_err(io::Error::other)?,
         ),
-        TokenSource::Corpus { .. } => (
+        (None, TokenSource::Corpus { .. }) => (
             "generated.tokens.u32le".to_owned(),
             sha256_bytes(&token_bytes(tokens)),
         ),
@@ -733,14 +678,6 @@ fn write_tokens(path: &Path, tokens: &[u32]) -> Result<(), io::Error> {
     output.flush()
 }
 
-fn value<'a>(arguments: &'a [String], index: &mut usize) -> Result<&'a str, io::Error> {
-    *index += 1;
-    arguments
-        .get(*index)
-        .map(String::as_str)
-        .ok_or_else(|| invalid("command flag is missing its value"))
-}
-
 fn parse_positive(value: &str, field: &str) -> Result<usize, io::Error> {
     value
         .parse()
@@ -749,13 +686,30 @@ fn parse_positive(value: &str, field: &str) -> Result<usize, io::Error> {
         .ok_or_else(|| invalid(format!("{field} must be a positive integer")))
 }
 
-fn invalid(message: impl Into<String>) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, message.into())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn eval_flags_keep_cpu_q8_and_explicit_limits() {
+        let args = crate::cli_args::test_flags(
+            "--model model --tokens input --logits output --backend cpu-q8_1 \
+            --window 8 --window 4 --position-limit 2 --prefill-chunk 1",
+        );
+        let parsed = parse(&args).unwrap();
+        assert!(matches!(parsed.backend, BackendChoice::CpuQ8_1));
+        assert_eq!(parsed.window_tokens, 4);
+        assert!(matches!(parsed.positions, PositionScope::First(2)));
+        assert_eq!(parsed.prefill_chunk, Some(1));
+    }
+
+    #[test]
+    fn eval_flags_check_values_then_source_before_model() {
+        let error = parse(&["--window", "0", "--window", "1"].map(str::to_owned)).unwrap_err();
+        assert_eq!(error.to_string(), "window must be a positive integer");
+        let error = parse(&["--corpus", "input"].map(str::to_owned)).unwrap_err();
+        assert_eq!(error.to_string(), "eval --corpus requires --token-limit");
+    }
 
     #[test]
     fn corpus_source_requires_an_explicit_limit() {
@@ -827,6 +781,83 @@ mod tests {
             "eval.json".to_owned(),
         ];
         assert!(parse(&arguments).is_err());
+    }
+
+    #[test]
+    fn limited_metadata_requires_an_effective_token_artifact() {
+        let arguments = [
+            "-m",
+            "model.gguf",
+            "--tokens",
+            "source.u32le",
+            "--position-limit",
+            "1",
+            "--logits",
+            "logits.f32",
+            "--metadata",
+            "eval.json",
+        ]
+        .map(str::to_owned);
+        let error = parse(&arguments).expect_err("limited metadata needs emitted tokens");
+        assert!(error.to_string().contains("requires --tokens-out"));
+    }
+
+    #[test]
+    fn limited_metadata_binds_the_emitted_token_artifact() {
+        let directory = tempfile::tempdir().expect("temporary directory");
+        let source = directory.path().join("source.u32le");
+        let output = directory.path().join("effective.u32le");
+        write_tokens(&source, &[1, 2, 3]).expect("source tokens");
+        write_tokens(&output, &[1, 2]).expect("effective tokens");
+        let arguments = EvalArgs {
+            model: PathBuf::from("model.gguf"),
+            source: TokenSource::Binary(source.clone()),
+            tokens_out: Some(output.clone()),
+            logits: Some(PathBuf::from("logits.f32")),
+            metadata: Some(PathBuf::from("eval.json")),
+            backend: BackendChoice::Cpu,
+            window_tokens: 512,
+            positions: PositionScope::First(1),
+            prefill_chunk: None,
+        };
+        let record = token_record(&arguments, &[1, 2]).expect("effective token record");
+        assert_eq!(record["path"], "effective.u32le");
+        assert_eq!(record["sha256"], sha256_file(&output).unwrap());
+        assert_ne!(record["sha256"], sha256_file(&source).unwrap());
+        assert_eq!(record["bytes"], 8);
+        assert_eq!(record["count"], 2);
+    }
+
+    #[test]
+    fn token_output_rejects_the_input_path() {
+        let arguments = [
+            "-m",
+            "model.gguf",
+            "--tokens",
+            "tokens.u32le",
+            "--tokens-out",
+            "tokens.u32le",
+        ]
+        .map(str::to_owned);
+        let error = parse(&arguments).expect_err("output must preserve input tokens");
+        assert!(error.to_string().contains("must differ from --tokens"));
+    }
+
+    #[test]
+    fn token_output_rejects_the_logits_path() {
+        let arguments = [
+            "-m",
+            "model.gguf",
+            "--tokens",
+            "tokens.u32le",
+            "--tokens-out",
+            "output.bin",
+            "--logits",
+            "output.bin",
+        ]
+        .map(str::to_owned);
+        let error = parse(&arguments).expect_err("logits must preserve output tokens");
+        assert!(error.to_string().contains("must differ from --logits"));
     }
 
     #[cfg(not(feature = "cuda"))]

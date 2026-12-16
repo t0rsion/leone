@@ -1,0 +1,11 @@
+CMAKE_BUILD_TYPE=Release
+CMake Warning at ggml/src/CMakeLists.txt:345 (message):
+  OpenMP not found
+
+
+CMake Warning at ggml/src/ggml-cpu/CMakeLists.txt:138 (message):
+  ARM -march/-mcpu not found, -mcpu=native will be used
+Call Stack (most recent call first):
+  ggml/src/CMakeLists.txt:584 (ggml_add_cpu_backend_variant_impl)
+
+

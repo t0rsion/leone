@@ -1,0 +1,4715 @@
+{
+  "schema": "leone.bench-branches-serve.v1",
+  "engine": "vllm",
+  "engine_revision": {
+    "image": {
+      "returncode": 0,
+      "stdout": "sha256:9d3c7142a9329aa355699a8974cfb8efc74e47218c77d824b29fff6a5569bfa7 []",
+      "stderr": ""
+    },
+    "version": {
+      "returncode": 127,
+      "stdout": "",
+      "stderr": "docker: Error response from daemon: failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: \"vllm\": executable file not found in $PATH\n\nRun 'docker run --help' for more information"
+    }
+  },
+  "precision": "FP8",
+  "model_file": "Qwen3.5-9B-official-c2022362",
+  "model_sha256": "b2326da611d9be982a416b24ffd1575304dd418bcb9fe4da0055b2b0db2adced",
+  "workload": "benchmark",
+  "workload_constants": {
+    "temperature": 0.8,
+    "top_p": 0.95,
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "max_tokens": 1024,
+    "ignore_eos": true,
+    "enable_thinking": false,
+    "continuations": 5,
+    "stream": true,
+    "prompt_token_tolerance": 8,
+    "tolerance_reason": "BPE cut boundaries and fresh nonce token counts",
+    "corpus_sha256": "a4f81b97182b0fb2f48c1e58c14e9ffee8f8e4472aa2742ecf39dd84ac8d95b8",
+    "suffix_sha256": "a99f2d8348df9d5ba61929a4358ef4824297ba22b4f91f1e69d290f17d96982f",
+    "suffix": "\n\nWrite a detailed technical review of the document above. Cover its design, implementation, and verification. Continue until the output budget is exhausted."
+  },
+  "group": "concurrent",
+  "choice_seed_rule": "continuation i uses request seed i, for i=0..4",
+  "command": {
+    "server": [
+      "docker",
+      "run",
+      "--rm",
+      "--name",
+      "bench-branches-029ee6a3a697470e8415ad91117717c0",
+      "--gpus",
+      "all",
+      "--ipc=host",
+      "--cpuset-cpus",
+      "0-3,12-15",
+      "-p",
+      "127.0.0.1:18541:8000",
+      "-v",
+      "Qwen3.5-9B-official-c2022362:model:ro",
+      "-v",
+      "v05-vllm:cache",
+      "-e",
+      "PATH=bin:bin:bin:sbin:bin:sbin:bin:sbin:bin",
+      "--entrypoint",
+      "vllm",
+      "qwen38-27b-rtx4090:latest",
+      "serve",
+      "model",
+      "--served-model-name",
+      "bench-branches",
+      "--max-model-len",
+      "9224",
+      "--max-num-seqs",
+      "5",
+      "--enable-prefix-caching",
+      "--dtype",
+      "bfloat16",
+      "--quantization",
+      "fp8",
+      "--language-model-only",
+      "--gpu-memory-utilization",
+      "0.9"
+    ],
+    "client": [
+      "python3",
+      "scripts/bench-branches.py",
+      "run",
+      "--port",
+      "18541",
+      "--reps",
+      "3",
+      "--out",
+      "receipts/v0.5-experiments/gate2-alternatives",
+      "--engine",
+      "vllm",
+      "--ctx",
+      "8192",
+      "--vllm-image",
+      "qwen38-27b-rtx4090:latest",
+      "--vllm-entrypoint",
+      "vllm",
+      "--vllm-cache-dir",
+      "v05-vllm",
+      "--vllm-env",
+      "PATH=bin:bin:bin:sbin:bin:sbin:bin:sbin:bin",
+      "--vllm-model-dir",
+      "Qwen3.5-9B-official-c2022362",
+      "--start-timeout",
+      "1800",
+      "--server-arg=--language-model-only",
+      "--server-arg=--gpu-memory-utilization",
+      "--server-arg=0.9"
+    ]
+  },
+  "settings": {
+    "contexts": [
+      8192
+    ],
+    "reps": 3
+  },
+  "gpu_before": {
+    "returncode": 0,
+    "stdout": "name, driver_version, clocks.current.sm [MHz], clocks.current.memory [MHz], clocks.max.sm [MHz], power.limit [W], memory.total [MiB], persistence_mode\nNVIDIA GeForce RTX 4090, 615.78.08, 210 MHz, 405 MHz, 3150 MHz, 500.00 W, 24564 MiB, Disabled",
+    "stderr": ""
+  },
+  "gpu_after": {
+    "returncode": 0,
+    "stdout": "name, driver_version, clocks.current.sm [MHz], clocks.current.memory [MHz], clocks.max.sm [MHz], power.limit [W], memory.total [MiB], persistence_mode\nNVIDIA GeForce RTX 4090, 615.78.08, 2700 MHz, 10501 MHz, 3150 MHz, 500.00 W, 24564 MiB, Disabled",
+    "stderr": ""
+  },
+  "started_utc": "2026-10-16T07:44:39.973436Z",
+  "finished_utc": "2026-10-16T07:46:48.360868Z",
+  "error": null,
+  "contexts": [
+    {
+      "target_prompt_tokens": 8192,
+      "calibration": {
+        "nonce": "Document nonce 5decfe69884f47089ed4e7626aad88c4\n",
+        "requests": [
+          {
+            "sent_utc": "2026-10-16T07:45:12.792306Z",
+            "sent_monotonic": 53402.133202319,
+            "first_token_monotonic": 53402.187597802,
+            "status": 200,
+            "done": true,
+            "error": null,
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "e85033bf1bf0ba5be1d396607f2de379aba5078b440a3dc2a2d47c65bd962c71",
+            "usage": {
+              "prompt_tokens": 69,
+              "total_tokens": 70,
+              "completion_tokens": 1
+            },
+            "end_monotonic": 53402.187613193,
+            "finished_utc": "2026-10-16T07:45:12.846730Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": 1,
+                "finish_reason": "length",
+                "logprob_tokens": 0,
+                "leone_receipt": null,
+                "server_telemetry": null,
+                "text_sha256": "b344d80e24a3679999fa964450b34bc24d1578a35509f934c1418b0a20d21a67"
+              }
+            ],
+            "prompt_tokens": 69,
+            "wall_s": 0.05441087399958633,
+            "ttft_s": 0.05439548300637398
+          },
+          {
+            "sent_utc": "2026-10-16T07:45:12.846908Z",
+            "sent_monotonic": 53402.18779793,
+            "first_token_monotonic": 53402.341623072,
+            "status": 200,
+            "done": true,
+            "error": null,
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "b1537da8db1e599e401beaf92d468b82b5161bf1bc2d566231529dde6b937f4d",
+            "usage": {
+              "prompt_tokens": 1931,
+              "total_tokens": 1932,
+              "completion_tokens": 1
+            },
+            "end_monotonic": 53402.341637435,
+            "finished_utc": "2026-10-16T07:45:13.000754Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": 1,
+                "finish_reason": "length",
+                "logprob_tokens": 0,
+                "leone_receipt": null,
+                "server_telemetry": null,
+                "text_sha256": "56dc6d47737d155afddefda1af20c40c901353c222d01e70b7b4e021f2e4f548"
+              }
+            ],
+            "prompt_tokens": 1931,
+            "wall_s": 0.15383950500108767,
+            "ttft_s": 0.15382514200609876
+          },
+          {
+            "sent_utc": "2026-10-16T07:45:13.000944Z",
+            "sent_monotonic": 53402.341833354,
+            "first_token_monotonic": 53402.534772271,
+            "status": 200,
+            "done": true,
+            "error": null,
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "aab32506bfa00971e45d1c0830ae808ab512b70936b3365dc276553b9b739976",
+            "usage": {
+              "prompt_tokens": 3734,
+              "total_tokens": 3735,
+              "completion_tokens": 1
+            },
+            "end_monotonic": 53402.534786356,
+            "finished_utc": "2026-10-16T07:45:13.193903Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": 1,
+                "finish_reason": "length",
+                "logprob_tokens": 0,
+                "leone_receipt": null,
+                "server_telemetry": null,
+                "text_sha256": "56dc6d47737d155afddefda1af20c40c901353c222d01e70b7b4e021f2e4f548"
+              }
+            ],
+            "prompt_tokens": 3734,
+            "wall_s": 0.1929530019988306,
+            "ttft_s": 0.19293891699635424
+          },
+          {
+            "sent_utc": "2026-10-16T07:45:13.194145Z",
+            "sent_monotonic": 53402.535033733,
+            "first_token_monotonic": 53402.862559359,
+            "status": 200,
+            "done": true,
+            "error": null,
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "d02027059b4c9a3012004299f397a898f4a3c82dbff41d286f743493637054c5",
+            "usage": {
+              "prompt_tokens": 7490,
+              "total_tokens": 7491,
+              "completion_tokens": 1
+            },
+            "end_monotonic": 53402.86257537,
+            "finished_utc": "2026-10-16T07:45:13.521691Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": 1,
+                "finish_reason": "length",
+                "logprob_tokens": 0,
+                "leone_receipt": null,
+                "server_telemetry": null,
+                "text_sha256": "334359b90efed75da5f0ada1d5e6b256f4a6bd0aee7eb39c0f90182a021ffc8b"
+              }
+            ],
+            "prompt_tokens": 7490,
+            "wall_s": 0.32754163700155914,
+            "ttft_s": 0.32752562599489465
+          },
+          {
+            "sent_utc": "2026-10-16T07:45:13.521881Z",
+            "sent_monotonic": 53402.862770537,
+            "first_token_monotonic": 53402.959878778,
+            "status": 200,
+            "done": true,
+            "error": null,
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "b85d639291cfd036013799ec0881be8a433873aeac156888565c0f6dc0027f75",
+            "usage": {
+              "prompt_tokens": 8139,
+              "total_tokens": 8140,
+              "completion_tokens": 1
+            },
+            "end_monotonic": 53402.959891238,
+            "finished_utc": "2026-10-16T07:45:13.619008Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": 1,
+                "finish_reason": "length",
+                "logprob_tokens": 0,
+                "leone_receipt": null,
+                "server_telemetry": null,
+                "text_sha256": "56dc6d47737d155afddefda1af20c40c901353c222d01e70b7b4e021f2e4f548"
+              }
+            ],
+            "prompt_tokens": 8139,
+            "wall_s": 0.09712070100067649,
+            "ttft_s": 0.09710824099602178
+          },
+          {
+            "sent_utc": "2026-10-16T07:45:13.619231Z",
+            "sent_monotonic": 53402.960120497,
+            "first_token_monotonic": 53403.010939679,
+            "status": 200,
+            "done": true,
+            "error": null,
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "69565c89988bfdeb3866ea6688b0bbb8d5a84f50a70b094577238acbd67306bd",
+            "usage": {
+              "prompt_tokens": 8188,
+              "total_tokens": 8189,
+              "completion_tokens": 1
+            },
+            "end_monotonic": 53403.010952539,
+            "finished_utc": "2026-10-16T07:45:13.670069Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": 1,
+                "finish_reason": "length",
+                "logprob_tokens": 0,
+                "leone_receipt": null,
+                "server_telemetry": null,
+                "text_sha256": "56dc6d47737d155afddefda1af20c40c901353c222d01e70b7b4e021f2e4f548"
+              }
+            ],
+            "prompt_tokens": 8188,
+            "wall_s": 0.050832041997637134,
+            "ttft_s": 0.05081918199721258
+          },
+          {
+            "sent_utc": "2026-10-16T07:45:13.670287Z",
+            "sent_monotonic": 53403.011176241,
+            "first_token_monotonic": 53403.062058755,
+            "status": 200,
+            "done": true,
+            "error": null,
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "eff94c7a5952f300c6c86b31c7d8d2748b2cf1fb426c210d051bc3a447a092d4",
+            "usage": {
+              "prompt_tokens": 8193,
+              "total_tokens": 8194,
+              "completion_tokens": 1
+            },
+            "end_monotonic": 53403.062073228,
+            "finished_utc": "2026-10-16T07:45:13.721189Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": 1,
+                "finish_reason": "length",
+                "logprob_tokens": 0,
+                "leone_receipt": null,
+                "server_telemetry": null,
+                "text_sha256": "56dc6d47737d155afddefda1af20c40c901353c222d01e70b7b4e021f2e4f548"
+              }
+            ],
+            "prompt_tokens": 8193,
+            "wall_s": 0.05089698699885048,
+            "ttft_s": 0.050882513998658396
+          },
+          {
+            "sent_utc": "2026-10-16T07:45:13.721389Z",
+            "sent_monotonic": 53403.062277871,
+            "first_token_monotonic": 53403.113554564,
+            "status": 200,
+            "done": true,
+            "error": null,
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "d63f6efa2aadbed4a56e9217f93bc44ecf5d95bb79fd9d2bab7f2e459ca3b752",
+            "usage": {
+              "prompt_tokens": 8190,
+              "total_tokens": 8191,
+              "completion_tokens": 1
+            },
+            "end_monotonic": 53403.113576161,
+            "finished_utc": "2026-10-16T07:45:13.772693Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": 1,
+                "finish_reason": "length",
+                "logprob_tokens": 0,
+                "leone_receipt": null,
+                "server_telemetry": null,
+                "text_sha256": "56dc6d47737d155afddefda1af20c40c901353c222d01e70b7b4e021f2e4f548"
+              }
+            ],
+            "prompt_tokens": 8190,
+            "wall_s": 0.05129828999633901,
+            "ttft_s": 0.051276692996907514
+          },
+          {
+            "sent_utc": "2026-10-16T07:45:13.772903Z",
+            "sent_monotonic": 53403.113794091,
+            "first_token_monotonic": 53403.164549945,
+            "status": 200,
+            "done": true,
+            "error": null,
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "0587fed2d51bd30e2463e6c2f1ad0f94f2e54bbc96195ada7353fe5cfb893944",
+            "usage": {
+              "prompt_tokens": 8192,
+              "total_tokens": 8193,
+              "completion_tokens": 1
+            },
+            "end_monotonic": 53403.164569739,
+            "finished_utc": "2026-10-16T07:45:13.823686Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": 1,
+                "finish_reason": "length",
+                "logprob_tokens": 0,
+                "leone_receipt": null,
+                "server_telemetry": null,
+                "text_sha256": "76a71fbef8a8339fcbcaff8c9aadfb85c834bc3cc0c07069a5ebb2eea3d90d68"
+              }
+            ],
+            "prompt_tokens": 8192,
+            "wall_s": 0.05077564800012624,
+            "ttft_s": 0.05075585400481941
+          }
+        ],
+        "empty_prompt_tokens": 69
+      },
+      "rows": [
+        {
+          "id": "ctx-8192-rep-0-cold",
+          "target_prompt_tokens": 8192,
+          "mode": "cold",
+          "rep": 0,
+          "valid": true,
+          "error": null,
+          "wall_s": 15.606296042002214,
+          "requests": [
+            {
+              "sent_utc": "2026-10-16T07:45:13.832335Z",
+              "sent_monotonic": 53403.173225953,
+              "first_token_monotonic": 53403.882257196,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 0,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "3e890a90d98fc69bba4435c5b3722bafeb2890463f91bf002e4999f22a01e049",
+              "usage": {
+                "prompt_tokens": 8194,
+                "total_tokens": 9218,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53418.779178914,
+              "finished_utc": "2026-10-16T07:45:29.438293Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "745c3a9e5ba203036189498a1d6aa2834ef5afe04e8e8d26c5c233f34f9a75c3"
+                }
+              ],
+              "prompt_tokens": 8194,
+              "wall_s": 15.605952960999275,
+              "ttft_s": 0.7090312429936603
+            },
+            {
+              "sent_utc": "2026-10-16T07:45:13.832166Z",
+              "sent_monotonic": 53403.17305789,
+              "first_token_monotonic": 53403.882549288,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 1,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "3e890a90d98fc69bba4435c5b3722bafeb2890463f91bf002e4999f22a01e049",
+              "usage": {
+                "prompt_tokens": 8194,
+                "total_tokens": 9218,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53418.779052717,
+              "finished_utc": "2026-10-16T07:45:29.438167Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "f364918015887940e312aa4520c20a7b9cfed7d6a9b02ddf671256f72154259b"
+                }
+              ],
+              "prompt_tokens": 8194,
+              "wall_s": 15.60599482699763,
+              "ttft_s": 0.7094913979963167
+            },
+            {
+              "sent_utc": "2026-10-16T07:45:13.832510Z",
+              "sent_monotonic": 53403.17340148,
+              "first_token_monotonic": 53403.882498973,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 2,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "3e890a90d98fc69bba4435c5b3722bafeb2890463f91bf002e4999f22a01e049",
+              "usage": {
+                "prompt_tokens": 8194,
+                "total_tokens": 9218,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53418.778913674,
+              "finished_utc": "2026-10-16T07:45:29.438029Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "7a0194cf9b348837634843d4ce8c967d3154f10c32af483f3cfdc38c32efa800"
+                }
+              ],
+              "prompt_tokens": 8194,
+              "wall_s": 15.605512194000767,
+              "ttft_s": 0.7090974929960794
+            },
+            {
+              "sent_utc": "2026-10-16T07:45:13.832676Z",
+              "sent_monotonic": 53403.173565826,
+              "first_token_monotonic": 53403.882637962,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 3,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "3e890a90d98fc69bba4435c5b3722bafeb2890463f91bf002e4999f22a01e049",
+              "usage": {
+                "prompt_tokens": 8194,
+                "total_tokens": 9218,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53418.778860476,
+              "finished_utc": "2026-10-16T07:45:29.437978Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "cf7c176d75e4c85915285796e0be6bd2b4924a4f13f094a5fb65db8bd445fd19"
+                }
+              ],
+              "prompt_tokens": 8194,
+              "wall_s": 15.605294649998541,
+              "ttft_s": 0.7090721360000316
+            },
+            {
+              "sent_utc": "2026-10-16T07:45:13.831990Z",
+              "sent_monotonic": 53403.172882872,
+              "first_token_monotonic": 53403.882402013,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 4,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "3e890a90d98fc69bba4435c5b3722bafeb2890463f91bf002e4999f22a01e049",
+              "usage": {
+                "prompt_tokens": 8194,
+                "total_tokens": 9218,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53418.779004985,
+              "finished_utc": "2026-10-16T07:45:29.438120Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "eacdc49946859cf5233ab3c962a207fdb1daa1fdb07ed765901671a26d92193a"
+                }
+              ],
+              "prompt_tokens": 8194,
+              "wall_s": 15.60612211300031,
+              "ttft_s": 0.7095191409971449
+            }
+          ],
+          "measured_prompt_tokens": [
+            8194,
+            8194,
+            8194,
+            8194,
+            8194
+          ],
+          "completion_tokens": [
+            1024,
+            1024,
+            1024,
+            1024,
+            1024
+          ],
+          "gpu_samples": [
+            {
+              "utc": "2026-10-16T07:45:13.824078Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 260.52",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:14.251483Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 332.57",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:14.678681Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 338.78",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:15.110327Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 338.78",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:15.542344Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 318.22",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:15.976563Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 261.55",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:16.408723Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 261.50",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:16.841745Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 262.03",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:17.274312Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 262.43",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:17.705303Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 262.73",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:18.139065Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 262.82",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:18.572642Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 262.82",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:19.005536Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 262.51",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:19.437382Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 262.06",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:19.871207Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 261.50",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:20.302095Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 261.54",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:20.735250Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 261.95",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:21.167470Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 262.38",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:21.599090Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 262.38",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:22.030786Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 262.77",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:22.463675Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 263.11",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:22.896275Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 263.40",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:23.327313Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 263.57",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:23.759127Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 263.37",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:24.192470Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 263.17",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:24.625762Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 263.17",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:25.059686Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 262.96",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:25.492431Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 262.86",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:25.924919Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 263.01",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:26.356129Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 263.40",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:26.787335Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 263.56",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:27.221063Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 264.17",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:27.654777Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 264.70",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:28.086203Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 264.70",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:28.520148Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 264.85",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:28.952309Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 264.57",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:29.385237Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 264.03",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            }
+          ],
+          "messages_sha256": "682939ea9f2f77a764c70262f5658a6f6f4e6bafefbe0b2a2b5089c491c88159"
+        },
+        {
+          "id": "ctx-8192-rep-0-warm",
+          "target_prompt_tokens": 8192,
+          "mode": "warm",
+          "rep": 0,
+          "valid": true,
+          "error": null,
+          "wall_s": 15.073465060995659,
+          "requests": [
+            {
+              "sent_utc": "2026-10-16T07:45:30.065272Z",
+              "sent_monotonic": 53419.406162236,
+              "first_token_monotonic": 53419.575551351,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 0,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "b4bccaff458c6b521750e1d8187e0a88ace3468b28e3dadee7ee9abaf8eaeded",
+              "usage": {
+                "prompt_tokens": 8195,
+                "total_tokens": 9219,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53434.479453263,
+              "finished_utc": "2026-10-16T07:45:45.138571Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "5d4fc9834fa79c7f0e5919a38d10ea8e24b03c9d2ceced7d540fa86e4a30a701"
+                }
+              ],
+              "prompt_tokens": 8195,
+              "wall_s": 15.073291026994411,
+              "ttft_s": 0.1693891149989213
+            },
+            {
+              "sent_utc": "2026-10-16T07:45:30.065403Z",
+              "sent_monotonic": 53419.406291615,
+              "first_token_monotonic": 53419.473280207,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 1,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "b4bccaff458c6b521750e1d8187e0a88ace3468b28e3dadee7ee9abaf8eaeded",
+              "usage": {
+                "prompt_tokens": 8195,
+                "total_tokens": 9219,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53434.452629769,
+              "finished_utc": "2026-10-16T07:45:45.111751Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "744e01404afb87a87c69d98deb277d46f5f2191465a134c6c53f3354182625ef"
+                }
+              ],
+              "prompt_tokens": 8195,
+              "wall_s": 15.046338154003024,
+              "ttft_s": 0.06698859199968865
+            },
+            {
+              "sent_utc": "2026-10-16T07:45:30.065661Z",
+              "sent_monotonic": 53419.406552325,
+              "first_token_monotonic": 53419.518558416,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 2,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "b4bccaff458c6b521750e1d8187e0a88ace3468b28e3dadee7ee9abaf8eaeded",
+              "usage": {
+                "prompt_tokens": 8195,
+                "total_tokens": 9219,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53434.466591671,
+              "finished_utc": "2026-10-16T07:45:45.125713Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "20b767b12fd2fe7a906b60d0202b0fd5257e0460b18900b53541b7f47a6cf199"
+                }
+              ],
+              "prompt_tokens": 8195,
+              "wall_s": 15.060039345997211,
+              "ttft_s": 0.11200609099614667
+            },
+            {
+              "sent_utc": "2026-10-16T07:45:30.065528Z",
+              "sent_monotonic": 53419.406418039,
+              "first_token_monotonic": 53419.575670093,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 3,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "b4bccaff458c6b521750e1d8187e0a88ace3468b28e3dadee7ee9abaf8eaeded",
+              "usage": {
+                "prompt_tokens": 8195,
+                "total_tokens": 9219,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53434.479218246,
+              "finished_utc": "2026-10-16T07:45:45.138336Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "0d7bbb8cd79d00c1488e14eb943f7419d94defbbd4ea6606462edf9bcae1b448"
+                }
+              ],
+              "prompt_tokens": 8195,
+              "wall_s": 15.072800207002729,
+              "ttft_s": 0.16925205400184495
+            },
+            {
+              "sent_utc": "2026-10-16T07:45:30.065099Z",
+              "sent_monotonic": 53419.405988202,
+              "first_token_monotonic": 53419.518409799,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 4,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "b4bccaff458c6b521750e1d8187e0a88ace3468b28e3dadee7ee9abaf8eaeded",
+              "usage": {
+                "prompt_tokens": 8195,
+                "total_tokens": 9219,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53434.465983462,
+              "finished_utc": "2026-10-16T07:45:45.125102Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "d7cc68370ee9dac02e5372aa98e20c627c2d3e03cca1000e3c6cdbd92f0df289"
+                }
+              ],
+              "prompt_tokens": 8195,
+              "wall_s": 15.059995260002324,
+              "ttft_s": 0.11242159699759213
+            }
+          ],
+          "measured_prompt_tokens": [
+            8195,
+            8195,
+            8195,
+            8195,
+            8195
+          ],
+          "completion_tokens": [
+            1024,
+            1024,
+            1024,
+            1024,
+            1024
+          ],
+          "gpu_samples": [
+            {
+              "utc": "2026-10-16T07:45:30.064603Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 281.80",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:30.490952Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 329.43",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:30.922928Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 330.41",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:31.356950Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 273.23",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:31.788975Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 262.72",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:32.220438Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 263.27",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:32.653189Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 263.62",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:33.084920Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 263.62",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:33.517541Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 263.92",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:33.949510Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 264.30",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:34.383111Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 263.95",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:34.815833Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 263.52",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:35.249392Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 263.11",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:35.683987Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 262.57",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:36.116712Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 262.57",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:36.552047Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 262.54",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:36.984247Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 263.17",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:37.416349Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 263.77",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:37.847432Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 264.36",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:38.280934Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 264.78",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:38.713072Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 265.03",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:39.144259Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 264.90",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:39.577132Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 264.90",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:40.011530Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 264.60",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:40.444332Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 264.11",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:40.877453Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 263.86",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:41.310329Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 263.87",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:41.742487Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 263.87",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:42.178838Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 264.39",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:42.612773Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 264.39",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:43.046710Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 264.92",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:43.482531Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 265.51",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:43.918323Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 266.16",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:44.353938Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 266.51",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:44.788911Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 266.15",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            }
+          ],
+          "messages_sha256": "fedd05203ad24486d29291a400a2054a84bcdc8fab11241c5b5df71d53169b2a",
+          "warmup": {
+            "sent_utc": "2026-10-16T07:45:29.438882Z",
+            "sent_monotonic": 53418.779773804,
+            "first_token_monotonic": 53419.405281861,
+            "status": 200,
+            "done": true,
+            "error": null,
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "b4bccaff458c6b521750e1d8187e0a88ace3468b28e3dadee7ee9abaf8eaeded",
+            "usage": {
+              "prompt_tokens": 8195,
+              "total_tokens": 8196,
+              "completion_tokens": 1
+            },
+            "end_monotonic": 53419.40529727,
+            "finished_utc": "2026-10-16T07:45:30.064414Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": 1,
+                "finish_reason": "length",
+                "logprob_tokens": 0,
+                "leone_receipt": null,
+                "server_telemetry": null,
+                "text_sha256": "56dc6d47737d155afddefda1af20c40c901353c222d01e70b7b4e021f2e4f548"
+              }
+            ],
+            "prompt_tokens": 8195,
+            "wall_s": 0.6255234659984126,
+            "ttft_s": 0.6255080569972051
+          }
+        },
+        {
+          "id": "ctx-8192-rep-1-cold",
+          "target_prompt_tokens": 8192,
+          "mode": "cold",
+          "rep": 1,
+          "valid": true,
+          "error": null,
+          "wall_s": 15.63074141299876,
+          "requests": [
+            {
+              "sent_utc": "2026-10-16T07:45:45.142756Z",
+              "sent_monotonic": 53434.483660794,
+              "first_token_monotonic": 53435.214841927,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 0,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "df56849c749d8fa6171663e8563566dae036aa617ae249d760cd82e788f73627",
+              "usage": {
+                "prompt_tokens": 8194,
+                "total_tokens": 9218,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53450.113693739,
+              "finished_utc": "2026-10-16T07:46:00.772809Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "c96341260450531cfb78b7e263a5a4e4478257d9fb1597ecebc0cecdda6de18a"
+                }
+              ],
+              "prompt_tokens": 8194,
+              "wall_s": 15.630032944995037,
+              "ttft_s": 0.7311811330000637
+            },
+            {
+              "sent_utc": "2026-10-16T07:45:45.143310Z",
+              "sent_monotonic": 53434.484204451,
+              "first_token_monotonic": 53435.214969996,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 1,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "df56849c749d8fa6171663e8563566dae036aa617ae249d760cd82e788f73627",
+              "usage": {
+                "prompt_tokens": 8194,
+                "total_tokens": 9218,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53450.113553112,
+              "finished_utc": "2026-10-16T07:46:00.772667Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "283204fce4d67df880ccb1dd5a2d89ba50865a18964070fac279c2059e224121"
+                }
+              ],
+              "prompt_tokens": 8194,
+              "wall_s": 15.629348661001131,
+              "ttft_s": 0.7307655449985759
+            },
+            {
+              "sent_utc": "2026-10-16T07:45:45.144443Z",
+              "sent_monotonic": 53434.485345161,
+              "first_token_monotonic": 53435.21478488,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 2,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "df56849c749d8fa6171663e8563566dae036aa617ae249d760cd82e788f73627",
+              "usage": {
+                "prompt_tokens": 8194,
+                "total_tokens": 9218,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53450.113476633,
+              "finished_utc": "2026-10-16T07:46:00.772592Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "2f9ac76a3d090337a166880911553de40993c0c4f0c8df1ffd2b2c94a233c70d"
+                }
+              ],
+              "prompt_tokens": 8194,
+              "wall_s": 15.628131471996312,
+              "ttft_s": 0.7294397189980373
+            },
+            {
+              "sent_utc": "2026-10-16T07:45:45.143853Z",
+              "sent_monotonic": 53434.484761357,
+              "first_token_monotonic": 53435.214903455,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 3,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "df56849c749d8fa6171663e8563566dae036aa617ae249d760cd82e788f73627",
+              "usage": {
+                "prompt_tokens": 8194,
+                "total_tokens": 9218,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53450.113783934,
+              "finished_utc": "2026-10-16T07:46:00.772899Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "405ab956938d82679bde35894d96e205167c3d001aa6b2c5be7edfdb923494c2"
+                }
+              ],
+              "prompt_tokens": 8194,
+              "wall_s": 15.629022576998977,
+              "ttft_s": 0.7301420980002149
+            },
+            {
+              "sent_utc": "2026-10-16T07:45:45.142139Z",
+              "sent_monotonic": 53434.483042521,
+              "first_token_monotonic": 53435.214737126,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 4,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "df56849c749d8fa6171663e8563566dae036aa617ae249d760cd82e788f73627",
+              "usage": {
+                "prompt_tokens": 8194,
+                "total_tokens": 9218,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53450.113615208,
+              "finished_utc": "2026-10-16T07:46:00.772731Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "71e9c3f5b41cd19a2a7e1d56d419abe2a80892724eb80b745caf9847cb1ad4bb"
+                }
+              ],
+              "prompt_tokens": 8194,
+              "wall_s": 15.630572686997766,
+              "ttft_s": 0.731694604997756
+            }
+          ],
+          "measured_prompt_tokens": [
+            8194,
+            8194,
+            8194,
+            8194,
+            8194
+          ],
+          "completion_tokens": [
+            1024,
+            1024,
+            1024,
+            1024,
+            1024
+          ],
+          "gpu_samples": [
+            {
+              "utc": "2026-10-16T07:45:45.140095Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 265.71",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:45.576041Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2700, 265.71",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:46.002632Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 311.46",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:46.436098Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 337.97",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:46.869763Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 302.98",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:47.305142Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.01",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:47.740590Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 263.78",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:48.176664Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.28",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:48.611345Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.28",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:49.046057Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.31",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:49.481686Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 266.06",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:49.916532Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.90",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:50.348795Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.93",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:50.782931Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.07",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:51.216822Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 263.71",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:51.652596Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 263.49",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:52.088127Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 263.49",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:52.523897Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 263.48",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:52.957710Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 263.77",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:53.391670Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.35",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:53.823898Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.89",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:54.257413Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.16",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:54.691327Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.44",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:55.124781Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.44",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:55.560316Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.48",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:55.993746Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.32",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:56.427124Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.87",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:56.860059Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.53",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:57.295410Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.42",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:57.728987Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.54",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:58.165270Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.17",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:58.599238Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.17",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:59.032033Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.83",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:59.464512Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 266.23",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:45:59.900270Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 266.51",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:00.332420Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 266.36",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:00.766006Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.76",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            }
+          ],
+          "messages_sha256": "a761aa6dcf15d9c0bc3cc6717d5a55c24958b30d61633c8cda53249755230f77"
+        },
+        {
+          "id": "ctx-8192-rep-1-warm",
+          "target_prompt_tokens": 8192,
+          "mode": "warm",
+          "rep": 1,
+          "valid": true,
+          "error": null,
+          "wall_s": 15.087780529000156,
+          "requests": [
+            {
+              "sent_utc": "2026-10-16T07:46:01.420180Z",
+              "sent_monotonic": 53450.76107133,
+              "first_token_monotonic": 53450.820279182,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 0,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "c221ccf100df0a3f1826fd3c52e8d44386742deaf0b33567e5526f0512670c26",
+              "usage": {
+                "prompt_tokens": 8198,
+                "total_tokens": 9222,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53465.82073487,
+              "finished_utc": "2026-10-16T07:46:16.479852Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "e5a725ef20c766038a6f414e6461d7bcd617b4cbf15cff42332f426460df09e0"
+                }
+              ],
+              "prompt_tokens": 8198,
+              "wall_s": 15.059663539999747,
+              "ttft_s": 0.05920785199850798
+            },
+            {
+              "sent_utc": "2026-10-16T07:46:01.420313Z",
+              "sent_monotonic": 53450.761205177,
+              "first_token_monotonic": 53450.875541939,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 1,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "c221ccf100df0a3f1826fd3c52e8d44386742deaf0b33567e5526f0512670c26",
+              "usage": {
+                "prompt_tokens": 8198,
+                "total_tokens": 9222,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53465.835137573,
+              "finished_utc": "2026-10-16T07:46:16.494253Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "6e2b1aaae42c4a75ab03bd6d97fd680988e08066eebc33b2059f753d33e49b6e"
+                }
+              ],
+              "prompt_tokens": 8198,
+              "wall_s": 15.0739323960006,
+              "ttft_s": 0.11433676200249465
+            },
+            {
+              "sent_utc": "2026-10-16T07:46:01.420718Z",
+              "sent_monotonic": 53450.761609849,
+              "first_token_monotonic": 53450.933677111,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 2,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "c221ccf100df0a3f1826fd3c52e8d44386742deaf0b33567e5526f0512670c26",
+              "usage": {
+                "prompt_tokens": 8198,
+                "total_tokens": 9222,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53465.848653816,
+              "finished_utc": "2026-10-16T07:46:16.507773Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "9b5f80d33161fd44c7fa382b4d330c48ede6ebbf28b3df937b191c99efb55a62"
+                }
+              ],
+              "prompt_tokens": 8198,
+              "wall_s": 15.087043966996134,
+              "ttft_s": 0.17206726199947298
+            },
+            {
+              "sent_utc": "2026-10-16T07:46:01.420446Z",
+              "sent_monotonic": 53450.76133414,
+              "first_token_monotonic": 53450.93340691,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 3,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "c221ccf100df0a3f1826fd3c52e8d44386742deaf0b33567e5526f0512670c26",
+              "usage": {
+                "prompt_tokens": 8198,
+                "total_tokens": 9222,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53465.848697857,
+              "finished_utc": "2026-10-16T07:46:16.507812Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "6425efa8c1ab32d61cb3d572bb0bf8693c119e9abf1e41f3c53e43e22e7f07da"
+                }
+              ],
+              "prompt_tokens": 8198,
+              "wall_s": 15.087363717000699,
+              "ttft_s": 0.17207277000125032
+            },
+            {
+              "sent_utc": "2026-10-16T07:46:01.420026Z",
+              "sent_monotonic": 53450.760917328,
+              "first_token_monotonic": 53450.875664543,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 4,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "c221ccf100df0a3f1826fd3c52e8d44386742deaf0b33567e5526f0512670c26",
+              "usage": {
+                "prompt_tokens": 8198,
+                "total_tokens": 9222,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53465.835212028,
+              "finished_utc": "2026-10-16T07:46:16.494327Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "8f64d5bed170cbfac2948368a2f49a2eec7c10537a92f60f4cb5ea115422a2d3"
+                }
+              ],
+              "prompt_tokens": 8198,
+              "wall_s": 15.07429470000352,
+              "ttft_s": 0.11474721499689622
+            }
+          ],
+          "measured_prompt_tokens": [
+            8198,
+            8198,
+            8198,
+            8198,
+            8198
+          ],
+          "completion_tokens": [
+            1024,
+            1024,
+            1024,
+            1024,
+            1024
+          ],
+          "gpu_samples": [
+            {
+              "utc": "2026-10-16T07:46:01.419378Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 296.45",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:01.847144Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 336.63",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:02.282941Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 316.92",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:02.718478Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 269.81",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:03.153875Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.39",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:03.588881Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.39",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:04.023369Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.56",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:04.457267Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.62",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:04.891133Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.79",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:05.323778Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.20",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:05.757131Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.98",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:06.190523Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.73",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:06.624551Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.73",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:07.059867Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.52",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:07.492002Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.13",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:07.924321Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 263.96",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:08.357304Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.25",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:08.790198Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.45",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:09.223900Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.84",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:09.660359Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.21",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:10.093982Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.21",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:10.528788Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.50",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:10.963599Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.72",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:11.397960Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.82",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:11.832544Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.55",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:12.266896Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.55",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:12.701004Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.46",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:13.136217Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.46",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:13.569759Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.94",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:14.002498Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.89",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:14.436794Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.41",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:14.869117Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.80",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:15.301067Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 266.17",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:15.732306Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 266.71",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:16.165774Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 266.57",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            }
+          ],
+          "messages_sha256": "6ebb2434e2cc803b464db2db896c3873ccf56c6c502461d5f856ea52d93f4efc",
+          "warmup": {
+            "sent_utc": "2026-10-16T07:46:00.791760Z",
+            "sent_monotonic": 53450.132657854,
+            "first_token_monotonic": 53450.760021094,
+            "status": 200,
+            "done": true,
+            "error": null,
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "c221ccf100df0a3f1826fd3c52e8d44386742deaf0b33567e5526f0512670c26",
+            "usage": {
+              "prompt_tokens": 8198,
+              "total_tokens": 8199,
+              "completion_tokens": 1
+            },
+            "end_monotonic": 53450.760034449,
+            "finished_utc": "2026-10-16T07:46:01.419151Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": 1,
+                "finish_reason": "length",
+                "logprob_tokens": 0,
+                "leone_receipt": null,
+                "server_telemetry": null,
+                "text_sha256": "56dc6d47737d155afddefda1af20c40c901353c222d01e70b7b4e021f2e4f548"
+              }
+            ],
+            "prompt_tokens": 8198,
+            "wall_s": 0.6273765949954395,
+            "ttft_s": 0.6273632399970666
+          }
+        },
+        {
+          "id": "ctx-8192-rep-2-cold",
+          "target_prompt_tokens": 8192,
+          "mode": "cold",
+          "rep": 2,
+          "valid": true,
+          "error": null,
+          "wall_s": 15.615278858000238,
+          "requests": [
+            {
+              "sent_utc": "2026-10-16T07:46:16.509133Z",
+              "sent_monotonic": 53465.850023949,
+              "first_token_monotonic": 53466.557685117,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 0,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "568bf0f8bd160d16eda32358572ad74e0a581cfc83e8b08200bc6342b320e12f",
+              "usage": {
+                "prompt_tokens": 8196,
+                "total_tokens": 9220,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53481.464628928,
+              "finished_utc": "2026-10-16T07:46:32.123744Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "210135d93785cffef94b1165503ebd8aeaa222dcc275a29fbecd70684a4e2461"
+                }
+              ],
+              "prompt_tokens": 8196,
+              "wall_s": 15.614604978996795,
+              "ttft_s": 0.7076611679949565
+            },
+            {
+              "sent_utc": "2026-10-16T07:46:16.509308Z",
+              "sent_monotonic": 53465.850200439,
+              "first_token_monotonic": 53466.557836162,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 1,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "568bf0f8bd160d16eda32358572ad74e0a581cfc83e8b08200bc6342b320e12f",
+              "usage": {
+                "prompt_tokens": 8196,
+                "total_tokens": 9220,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53481.464829311,
+              "finished_utc": "2026-10-16T07:46:32.123944Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "524ad77cbb000baa16b00c2d4330868134f159117113ef7202e170546c90e6bc"
+                }
+              ],
+              "prompt_tokens": 8196,
+              "wall_s": 15.614628871997411,
+              "ttft_s": 0.7076357229962014
+            },
+            {
+              "sent_utc": "2026-10-16T07:46:16.508863Z",
+              "sent_monotonic": 53465.849753777,
+              "first_token_monotonic": 53466.557882144,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 2,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "568bf0f8bd160d16eda32358572ad74e0a581cfc83e8b08200bc6342b320e12f",
+              "usage": {
+                "prompt_tokens": 8196,
+                "total_tokens": 9220,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53481.464558219,
+              "finished_utc": "2026-10-16T07:46:32.123675Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "bad6b0357b90c5edcdae12e54928859251535d61faba8b32261c2c2ab9cac07e"
+                }
+              ],
+              "prompt_tokens": 8196,
+              "wall_s": 15.614804441996966,
+              "ttft_s": 0.7081283669976983
+            },
+            {
+              "sent_utc": "2026-10-16T07:46:16.508991Z",
+              "sent_monotonic": 53465.849881533,
+              "first_token_monotonic": 53466.557785136,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 3,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "568bf0f8bd160d16eda32358572ad74e0a581cfc83e8b08200bc6342b320e12f",
+              "usage": {
+                "prompt_tokens": 8196,
+                "total_tokens": 9220,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53481.464767873,
+              "finished_utc": "2026-10-16T07:46:32.123882Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "d888c82bb034991a9950252f22705d9b011473ad0e46dc3f0b0c621a3b649912"
+                }
+              ],
+              "prompt_tokens": 8196,
+              "wall_s": 15.614886340001249,
+              "ttft_s": 0.7079036029972485
+            },
+            {
+              "sent_utc": "2026-10-16T07:46:16.508659Z",
+              "sent_monotonic": 53465.849550453,
+              "first_token_monotonic": 53466.557727829,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 4,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "568bf0f8bd160d16eda32358572ad74e0a581cfc83e8b08200bc6342b320e12f",
+              "usage": {
+                "prompt_tokens": 8196,
+                "total_tokens": 9220,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53481.464702439,
+              "finished_utc": "2026-10-16T07:46:32.123817Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "5011f8d957cbe08cff49a493fe2509237f82e6ae4c3fed06805d742e9b22ff70"
+                }
+              ],
+              "prompt_tokens": 8196,
+              "wall_s": 15.615151985999546,
+              "ttft_s": 0.7081773760000942
+            }
+          ],
+          "measured_prompt_tokens": [
+            8196,
+            8196,
+            8196,
+            8196,
+            8196
+          ],
+          "completion_tokens": [
+            1024,
+            1024,
+            1024,
+            1024,
+            1024
+          ],
+          "gpu_samples": [
+            {
+              "utc": "2026-10-16T07:46:16.508194Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 266.57",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:16.935032Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 273.80",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:17.362493Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 331.16",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:17.796659Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 343.97",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:18.229147Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 287.39",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:18.661405Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.23",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:19.095602Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.23",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:19.527932Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.19",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:19.960498Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.69",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:20.396192Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.01",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:20.832532Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.81",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:21.267100Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.97",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:21.703341Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.47",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:22.136558Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.47",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:22.570679Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.04",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:23.002994Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.68",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:23.437887Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.46",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:23.870317Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.48",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:24.304704Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.54",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:24.739959Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.96",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:25.176598Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.33",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:25.611131Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.33",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:26.044412Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.54",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:26.478812Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.94",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:26.913620Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 266.40",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:27.351912Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 266.42",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:27.785458Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.95",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:28.219369Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.65",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:28.654032Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.65",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:29.089709Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.65",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:29.523320Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.44",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:29.957226Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.66",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:30.392060Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 266.18",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:30.827500Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 266.93",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:31.261851Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 267.57",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:31.695804Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 267.72",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            }
+          ],
+          "messages_sha256": "bfb19507d16166c6246e320b7b55af1531a0f4077cb239def785d659cf109dac"
+        },
+        {
+          "id": "ctx-8192-rep-2-warm",
+          "target_prompt_tokens": 8192,
+          "mode": "warm",
+          "rep": 2,
+          "valid": true,
+          "error": null,
+          "wall_s": 15.089396555005806,
+          "requests": [
+            {
+              "sent_utc": "2026-10-16T07:46:32.751976Z",
+              "sent_monotonic": 53482.09286748,
+              "first_token_monotonic": 53482.265639773,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 0,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "694128ab0fae60401cc5cc173b00450e088bc9d5c6bafb5fa604ccd0e066e3a8",
+              "usage": {
+                "prompt_tokens": 8193,
+                "total_tokens": 9217,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53497.181829608,
+              "finished_utc": "2026-10-16T07:46:47.840947Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "998cfa39e1c870e36ccc94f92c041d7e192e9e63cbd394e1af4b941721eeeb39"
+                }
+              ],
+              "prompt_tokens": 8193,
+              "wall_s": 15.088962128000276,
+              "ttft_s": 0.17277229300088948
+            },
+            {
+              "sent_utc": "2026-10-16T07:46:32.752109Z",
+              "sent_monotonic": 53482.092999718,
+              "first_token_monotonic": 53482.207939176,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 1,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "694128ab0fae60401cc5cc173b00450e088bc9d5c6bafb5fa604ccd0e066e3a8",
+              "usage": {
+                "prompt_tokens": 8193,
+                "total_tokens": 9217,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53497.16852769,
+              "finished_utc": "2026-10-16T07:46:47.827646Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "8e529f1402daac7fc6a2499f46d4fba3cd61e5a86c02ac4e34f982af1f199425"
+                }
+              ],
+              "prompt_tokens": 8193,
+              "wall_s": 15.075527972003329,
+              "ttft_s": 0.11493945799884386
+            },
+            {
+              "sent_utc": "2026-10-16T07:46:32.752364Z",
+              "sent_monotonic": 53482.09325523,
+              "first_token_monotonic": 53482.207901646,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 2,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "694128ab0fae60401cc5cc173b00450e088bc9d5c6bafb5fa604ccd0e066e3a8",
+              "usage": {
+                "prompt_tokens": 8193,
+                "total_tokens": 9217,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53497.168718118,
+              "finished_utc": "2026-10-16T07:46:47.827836Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "b0635609752c25959a82c0c11aa2b002b9adf443f9ad2903e834af1d948e07bc"
+                }
+              ],
+              "prompt_tokens": 8193,
+              "wall_s": 15.075462888002221,
+              "ttft_s": 0.11464641599741299
+            },
+            {
+              "sent_utc": "2026-10-16T07:46:32.752498Z",
+              "sent_monotonic": 53482.09338798,
+              "first_token_monotonic": 53482.265579002,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 3,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "694128ab0fae60401cc5cc173b00450e088bc9d5c6bafb5fa604ccd0e066e3a8",
+              "usage": {
+                "prompt_tokens": 8193,
+                "total_tokens": 9217,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53497.182108626,
+              "finished_utc": "2026-10-16T07:46:47.841227Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "9b6eb69e794bc7d9d26f71cf54216280661b2a0c44167d4ebb79d92952a98d52"
+                }
+              ],
+              "prompt_tokens": 8193,
+              "wall_s": 15.088720646002912,
+              "ttft_s": 0.17219102200033376
+            },
+            {
+              "sent_utc": "2026-10-16T07:46:32.751820Z",
+              "sent_monotonic": 53482.092712071,
+              "first_token_monotonic": 53482.153481339,
+              "status": 200,
+              "done": true,
+              "error": null,
+              "seed": 4,
+              "n": 1,
+              "max_tokens": 1024,
+              "messages_sha256": "694128ab0fae60401cc5cc173b00450e088bc9d5c6bafb5fa604ccd0e066e3a8",
+              "usage": {
+                "prompt_tokens": 8193,
+                "total_tokens": 9217,
+                "completion_tokens": 1024
+              },
+              "end_monotonic": 53497.153556093,
+              "finished_utc": "2026-10-16T07:46:47.812677Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": 1024,
+                  "finish_reason": "length",
+                  "logprob_tokens": 0,
+                  "leone_receipt": null,
+                  "server_telemetry": null,
+                  "text_sha256": "3777cdc4d40f1626c69bee7d98e2799e32e45493defff6f6b2e41b2b81fbb62d"
+                }
+              ],
+              "prompt_tokens": 8193,
+              "wall_s": 15.06084402200213,
+              "ttft_s": 0.060769268005969934
+            }
+          ],
+          "measured_prompt_tokens": [
+            8193,
+            8193,
+            8193,
+            8193,
+            8193
+          ],
+          "completion_tokens": [
+            1024,
+            1024,
+            1024,
+            1024,
+            1024
+          ],
+          "gpu_samples": [
+            {
+              "utc": "2026-10-16T07:46:32.751000Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 319.94",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:33.179434Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 348.40",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:33.612536Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 348.40",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:34.047979Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 300.12",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:34.482647Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 266.08",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:34.918752Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.36",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:35.353691Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.39",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:35.789322Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.61",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:36.225127Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.97",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:36.660646Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 266.43",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:37.094144Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 266.43",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:37.527202Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 266.34",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:37.962681Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.80",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:38.398271Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.87",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:38.834377Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.62",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:39.270514Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.93",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:39.705958Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.56",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:40.141730Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.71",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:40.575347Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 264.71",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:41.009874Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.31",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:41.446241Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.79",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:41.878025Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 266.38",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:42.315546Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 266.72",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:42.748533Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 266.99",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:43.184494Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 266.91",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:43.620122Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 266.91",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:44.054109Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 266.40",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:44.488828Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.87",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:44.924773Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.48",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:45.360101Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.56",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:45.793002Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 265.95",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:46.228179Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 266.88",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:46.663882Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 267.64",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:47.099180Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 267.64",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-16T07:46:47.532877Z",
+              "server_pid": 2886422,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 22333, 2685, 267.76",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2887555, 22042",
+                "stderr": ""
+              }
+            }
+          ],
+          "messages_sha256": "576db0765a8af6147dc100337bcc9447db58a5b92a5b21d741096d9fea21b183",
+          "warmup": {
+            "sent_utc": "2026-10-16T07:46:32.124465Z",
+            "sent_monotonic": 53481.465356336,
+            "first_token_monotonic": 53482.091641166,
+            "status": 200,
+            "done": true,
+            "error": null,
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "694128ab0fae60401cc5cc173b00450e088bc9d5c6bafb5fa604ccd0e066e3a8",
+            "usage": {
+              "prompt_tokens": 8193,
+              "total_tokens": 8194,
+              "completion_tokens": 1
+            },
+            "end_monotonic": 53482.091655363,
+            "finished_utc": "2026-10-16T07:46:32.750772Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": 1,
+                "finish_reason": "length",
+                "logprob_tokens": 0,
+                "leone_receipt": null,
+                "server_telemetry": null,
+                "text_sha256": "56dc6d47737d155afddefda1af20c40c901353c222d01e70b7b4e021f2e4f548"
+              }
+            ],
+            "prompt_tokens": 8193,
+            "wall_s": 0.6262990270042792,
+            "ttft_s": 0.6262848300029873
+          }
+        }
+      ],
+      "body_sha256": "1c106f91f5459ddced9022d4a80b4391f0d508ffc5d7ff04af69f06c3779dfde",
+      "body_characters": 35813,
+      "valid": true
+    }
+  ],
+  "gpu_idle_wait_s": 0.012310860001889523,
+  "server_log_tail": " tokens per request: 26.25x\n(EngineCore pid=111) INFO 10-16 07:45:09 [qwen_triton_warmup.py:270] Warming up Qwen Triton kernels for model_type=qwen3_5_text.\n(EngineCore pid=111) INFO 10-16 07:45:10 [gpu_model_runner.py:6867] Rank 0: Torch profiler disabled for CUDA graph capture\n(EngineCore pid=111) \nCapturing CUDA graphs (mixed prefill-decode, PIECEWISE):   0%|          | 0/4 [00:00<?, ?it/s]\nCapturing CUDA graphs (mixed prefill-decode, PIECEWISE): 100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 4/4 [00:00<00:00, 49.83it/s]\n(EngineCore pid=111) \nCapturing CUDA graphs (decode, FULL):   0%|          | 0/3 [00:00<?, ?it/s]\nCapturing CUDA graphs (decode, FULL): 100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 3/3 [00:00<00:00, 24.02it/s]\nCapturing CUDA graphs (decode, FULL): 100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 3/3 [00:00<00:00, 24.00it/s]\n(EngineCore pid=111) INFO 10-16 07:45:11 [gpu_model_runner.py:6913] Graph capturing finished in 1 secs, took 0.02 GiB\n(EngineCore pid=111) INFO 10-16 07:45:11 [gpu_worker.py:726] CUDA graph pool memory: 0.02 GiB (actual), 0.04 GiB (estimated), difference: 0.02 GiB (80.0%).\n(EngineCore pid=111) INFO 10-16 07:45:11 [gpu_worker.py:789] Free memory on device (22.91/23.57 GiB) on startup. Desired GPU memory utilization is (0.9, 21.22 GiB). Actual usage is 10.76 GiB for consumed memory (weights + non-torch), 0.31 GiB for peak activation, and 0.02 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=10724499456` (9.99 GiB) to fit into requested memory, or `--kv-cache-memory=12546334720` (11.68 GiB) to fully utilize gpu memory. Current kv cache memory in use is 10.15 GiB.\n(EngineCore pid=111) INFO 10-16 07:45:11 [jit_monitor.py:79] Kernel JIT monitor activated; monitored JIT compilations during inference will use mode=warn.\n(EngineCore pid=111) INFO 10-16 07:45:11 [core.py:348] init engine (profile, create kv cache, warmup model) took 5.54 s (compilation: 0.35 s)\n(EngineCore pid=111) INFO 10-16 07:45:11 [kernel.py:306] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'])\n(APIServer pid=1) INFO 10-16 07:45:11 [api_server.py:678] Supported tasks: ['generate']\n(APIServer pid=1) INFO 10-16 07:45:12 [hf.py:540] Detected the chat template content format to be 'openai'. You can set `--chat-template-content-format` to override this.\n(APIServer pid=1) INFO 10-16 07:45:12 [api_server.py:682] Starting vLLM server on http:0.0.0.0:8000\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:37] Available routes are:\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: openapi.json, Methods: GET, HEAD\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: docs, Methods: GET, HEAD\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: oauth2-redirect, Methods: GET, HEAD\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: redoc, Methods: GET, HEAD\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: load, Methods: GET\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: version, Methods: GET\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: health, Methods: GET\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: metrics, Methods: GET\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: tokenize, Methods: POST\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: detokenize, Methods: POST\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: models, Methods: GET\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: ping, Methods: GET\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: ping, Methods: POST\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: invocations, Methods: POST\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: completions, Methods: POST\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: batch, Methods: POST\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: responses, Methods: POST\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: {response_id}, Methods: GET\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: cancel, Methods: POST\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: completions, Methods: POST\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: messages, Methods: POST\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: count_tokens, Methods: POST\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: generative_scoring, Methods: POST\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: scale_elastic_ep, Methods: POST\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: is_scaling_elastic_ep, Methods: POST\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: render, Methods: POST\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: render, Methods: POST\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: derender, Methods: POST\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: derender, Methods: POST\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:46] Route: generate, Methods: POST\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:99] API server: waiting for HTTP server to start\n(APIServer pid=1) INFO:     Started server process [1]\n(APIServer pid=1) INFO:     Waiting for application startup.\n(APIServer pid=1) INFO:     Application startup complete.\n(APIServer pid=1) INFO 10-16 07:45:12 [launcher.py:105] API server: HTTP server started\n(APIServer pid=1) INFO:     172.17.0.1:36076 - \"GET health HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:36082 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:36086 - \"POST completions HTTP/1.1\" 200 OK\n(EngineCore pid=111) WARNING 10-16 07:45:12 [jit_monitor.py:135] Triton kernel JIT compilation during inference: batch_memcpy_kernel. This causes a latency spike; consider extending warmup to cover this shape/config.\n(APIServer pid=1) INFO:     172.17.0.1:36098 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:36104 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:36108 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:36110 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:36114 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:36116 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:36130 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:36142 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:36166 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:36176 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:36150 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:36172 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO 10-16 07:45:22 [loggers.py:310] Engine 000: Avg prompt throughput: 1809.4 tokens/s, Avg generation throughput: 256.2 tokens/s, Running: 5 reqs, Waiting: 0 reqs, GPU KV cache usage: 8.3%, Prefix cache hit rate: 80.0%\n(APIServer pid=1) INFO:     172.17.0.1:41918 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:41934 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:41948 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:41954 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:41958 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:41964 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO 10-16 07:45:32 [loggers.py:310] Engine 000: Avg prompt throughput: 957.0 tokens/s, Avg generation throughput: 317.0 tokens/s, Running: 5 reqs, Waiting: 0 reqs, GPU KV cache usage: 5.6%, Prefix cache hit rate: 80.2%\n(APIServer pid=1) INFO 10-16 07:45:42 [loggers.py:310] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 343.0 tokens/s, Running: 5 reqs, Waiting: 0 reqs, GPU KV cache usage: 7.2%, Prefix cache hit rate: 80.2%\n(APIServer pid=1) INFO:     172.17.0.1:49726 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:49710 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:49728 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:49740 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:49752 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO 10-16 07:45:52 [loggers.py:310] Engine 000: Avg prompt throughput: 928.9 tokens/s, Avg generation throughput: 318.6 tokens/s, Running: 5 reqs, Waiting: 0 reqs, GPU KV cache usage: 8.3%, Prefix cache hit rate: 79.5%\n(APIServer pid=1) INFO:     172.17.0.1:51472 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:51486 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:51502 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:51516 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:51524 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:51520 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO 10-16 07:46:02 [loggers.py:310] Engine 000: Avg prompt throughput: 958.7 tokens/s, Avg generation throughput: 316.0 tokens/s, Running: 5 reqs, Waiting: 0 reqs, GPU KV cache usage: 5.6%, Prefix cache hit rate: 79.7%\n(APIServer pid=1) INFO 10-16 07:46:12 [loggers.py:310] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 343.0 tokens/s, Running: 5 reqs, Waiting: 0 reqs, GPU KV cache usage: 6.4%, Prefix cache hit rate: 79.7%\n(APIServer pid=1) INFO:     172.17.0.1:43382 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:43398 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:43402 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:43412 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:43420 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO 10-16 07:46:22 [loggers.py:310] Engine 000: Avg prompt throughput: 929.9 tokens/s, Avg generation throughput: 319.1 tokens/s, Running: 5 reqs, Waiting: 0 reqs, GPU KV cache usage: 8.3%, Prefix cache hit rate: 79.4%\n(APIServer pid=1) INFO:     172.17.0.1:59100 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO 10-16 07:46:32 [loggers.py:310] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 334.5 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 2.9%, Prefix cache hit rate: 77.1%\n(APIServer pid=1) INFO:     172.17.0.1:59108 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:59110 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:59132 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:59144 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO:     172.17.0.1:59126 - \"POST completions HTTP/1.1\" 200 OK\n(APIServer pid=1) INFO 10-16 07:46:42 [loggers.py:310] Engine 000: Avg prompt throughput: 955.8 tokens/s, Avg generation throughput: 325.0 tokens/s, Running: 5 reqs, Waiting: 0 reqs, GPU KV cache usage: 6.4%, Prefix cache hit rate: 79.6%\n"
+}

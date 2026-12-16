@@ -297,7 +297,7 @@ class RuntimeIdentityTests(unittest.TestCase):
         runtime = {
             *driver.joinpath("src").glob("*.rs"),
             *RUNNER.ROOT.joinpath("crates/leone/src").rglob("*.rs"),
-            driver / "Cargo.toml", driver / "build.rs", driver / "Cargo.lock",
+            driver / "Cargo.toml", driver / "Cargo.lock",
         }
         self.assertLessEqual(runtime, mapped)
         for path in mapped:

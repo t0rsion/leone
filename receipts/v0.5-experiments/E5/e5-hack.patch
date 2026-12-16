@@ -1,0 +1,1657 @@
+diff --git a/crates/leone-cuda/cuda/ie_cuda.cu b/crates/leone-cuda/cuda/ie_cuda.cu
+index 845376f7..d5937b1e 100644
+--- a/crates/leone-cuda/cuda/ie_cuda.cu
++++ b/crates/leone-cuda/cuda/ie_cuda.cu
+@@ -1,5 +1,6 @@
+ #include <cuda_fp16.h>
+ #include <cuda_runtime.h>
++#include <nvtx3/nvToolsExt.h>
+ #include <cublasLt.h>
+ #include <cuda/atomic>
+ #include <math_constants.h>
+@@ -8983,3 +8984,9 @@ extern "C" int ie_launch_argmax(const float *input,
+         partial_values, partial_indices, partial_count, output);
+     return static_cast<int>(launch_status());
+ }
++
++extern "C" int ie_host_register(void *ptr, size_t bytes) {
++    return static_cast<int>(cudaHostRegister(ptr, bytes, cudaHostRegisterDefault));
++}
++extern "C" void ie_nvtx_push(const char *name) { nvtxRangePushA(name); }
++extern "C" void ie_nvtx_pop() { nvtxRangePop(); }
+diff --git a/crates/leone-cuda/examples/e5_hybrid_overhead.rs b/crates/leone-cuda/examples/e5_hybrid_overhead.rs
+new file mode 100644
+index 00000000..5f32b732
+--- /dev/null
++++ b/crates/leone-cuda/examples/e5_hybrid_overhead.rs
+@@ -0,0 +1,186 @@
++use leone::{
++    distribution, select, E5Config, KvCacheDtype, Runtime, Sampler, SamplerRng, Truncation,
++};
++use leone_cuda::{nvtx_pop, nvtx_push, CudaBackend};
++use serde_json::json;
++use sha2::{Digest, Sha256};
++use std::{
++    collections::BTreeMap, error::Error, ffi::CStr, fs::OpenOptions, io::Write, time::Instant,
++};
++
++type Result<T> = std::result::Result<T, Box<dyn Error>>;
++
++struct Range;
++impl Range {
++    fn new(name: &CStr) -> Self {
++        nvtx_push(name);
++        Self
++    }
++}
++impl Drop for Range {
++    fn drop(&mut self) {
++        nvtx_pop();
++    }
++}
++
++fn timed(name: &CStr, work: impl FnOnce() -> Result<()>) -> Result<u64> {
++    let start = Instant::now();
++    {
++        let _range = Range::new(name);
++        work()?;
++    }
++    Ok(start.elapsed().as_nanos().try_into()?)
++}
++
++fn main() -> Result<()> {
++    let mut args = BTreeMap::new();
++    let mut input = std::env::args().skip(1);
++    while let Some(key) = input.next() {
++        if !matches!(
++            key.as_str(),
++            "--model"
++                | "--context"
++                | "--width"
++                | "--sampling"
++                | "--warmup"
++                | "--repetitions"
++                | "--steps-per-repetition"
++                | "--record"
++                | "--out"
++        ) {
++            return Err(format!("unknown argument: {key}").into());
++        }
++        let value = input
++            .next()
++            .ok_or_else(|| format!("missing value for {key}"))?;
++        if args.insert(key.clone(), value).is_some() {
++            return Err(format!("duplicate argument: {key}").into());
++        }
++    }
++    let get = |key: &str| -> Result<&str> {
++        args.get(key)
++            .map(String::as_str)
++            .ok_or_else(|| format!("missing {key}").into())
++    };
++    let context: usize = get("--context")?.parse()?;
++    let width: usize = get("--width")?.parse()?;
++    let warmup: usize = get("--warmup")?.parse()?;
++    let repetitions: usize = get("--repetitions")?.parse()?;
++    let steps_per_repetition: usize = get("--steps-per-repetition")?.parse()?;
++    let sampling = get("--sampling")?;
++    if !matches!(width, 1 | 5)
++        || !matches!(sampling, "greedy" | "top-p")
++        || repetitions == 0
++        || steps_per_repetition == 0
++    {
++        return Err("width must be 1 or 5; sampling greedy or top-p; repetitions and steps-per-repetition positive".into());
++    }
++    let count = repetitions
++        .checked_mul(steps_per_repetition)
++        .and_then(|n| n.checked_add(warmup))
++        .ok_or("step count overflow")?;
++    let model = get("--model")?;
++    let record_path = get("--record")?;
++    let out_path = get("--out")?;
++    if record_path == out_path || record_path == model || out_path == model {
++        return Err("model, record and out paths must differ".into());
++    }
++    let mut runtime = Runtime::load(CudaBackend::new(0)?, model)?;
++    let vocabulary = runtime.e5_vocabulary();
++    if vocabulary < 1000 + width {
++        return Err("vocabulary does not contain initial token IDs".into());
++    }
++    let mut session = runtime.e5_prepare(E5Config {
++        context,
++        width,
++        steps: count,
++        kv_dtype: KvCacheDtype::F16,
++    })?;
++    let logits: &'static mut [f32] = Vec::leak(vec![
++        0.0;
++        width
++            .checked_mul(vocabulary)
++            .ok_or("logit size overflow")?
++    ]);
++    let tokens: &'static mut [u32] = Vec::leak((0..width).map(|r| 1000 + r as u32).collect());
++    runtime.backend().pin_host_slice(logits)?;
++    runtime.backend().pin_host_slice(tokens)?;
++    let mut record = OpenOptions::new()
++        .create(true)
++        .truncate(true)
++        .write(true)
++        .open(record_path)?;
++    let sampler = Sampler::temperature(0.8).then(Truncation::TopP(0.95));
++    let mut digests = vec![[0u8; 32]; width];
++    let mut bytes = vec![0u8; width * 48];
++    let mut steps = Vec::with_capacity(count);
++    for index in 0..count {
++        let start = Instant::now();
++        let step_range = Range::new(c"e5.step");
++        let enqueue_ns = timed(c"e5.enqueue", || {
++            runtime.e5_step(
++                &mut session,
++                if index == 0 || sampling == "top-p" {
++                    Some(tokens)
++                } else {
++                    None
++                },
++            )?;
++            if sampling == "greedy" {
++                runtime.e5_argmax(&mut session)?;
++            }
++            Ok(())
++        })?;
++        let read_ns = timed(c"e5.read", || {
++            runtime.e5_read(&session, logits, tokens)?;
++            Ok(())
++        })?;
++        let sample_ns = if sampling == "top-p" {
++            timed(c"e5.sample", || {
++                for (r, row) in logits.chunks_exact(vocabulary).enumerate() {
++                    let dist = distribution(row, &sampler)?;
++                    tokens[r] = select(&dist, SamplerRng::new(r as u64), index as u64)?;
++                }
++                Ok(())
++            })?
++        } else {
++            0
++        };
++        let digest_ns = timed(c"e5.digest", || {
++            for (r, row) in logits.chunks_exact(vocabulary).enumerate() {
++                let mut digest = Sha256::new();
++                digest.update((vocabulary as u64).to_le_bytes());
++                digest.update(leone_cuda::host_bytes(row));
++                digests[r] = digest.finalize().into();
++            }
++            Ok(())
++        })?;
++        let persist_ns = timed(c"e5.persist", || {
++            for (r, row) in bytes.chunks_exact_mut(48).enumerate() {
++                row[..8].copy_from_slice(&(index as u64).to_le_bytes());
++                row[8..12].copy_from_slice(&(r as u32).to_le_bytes());
++                row[12..16].copy_from_slice(&tokens[r].to_le_bytes());
++                row[16..].copy_from_slice(&digests[r]);
++            }
++            record.write_all(&bytes)?;
++            Ok(())
++        })?;
++        drop(step_range);
++        let total_ns: u64 = start.elapsed().as_nanos().try_into()?;
++        let repetition = if index < warmup {
++            None
++        } else {
++            Some((index - warmup) / steps_per_repetition)
++        };
++        steps.push(
++            json!({ "index": index, "repetition": repetition, "total_ns": total_ns,
++            "enqueue_ns": enqueue_ns, "read_ns": read_ns, "sample_ns": sample_ns,
++            "digest_ns": digest_ns, "persist_ns": persist_ns, "tokens": tokens }),
++        );
++    }
++    let output = json!({ "context": context, "width": width, "sampling": sampling,
++        "vocabulary": vocabulary, "warmup": warmup, "repetitions": repetitions,
++        "steps_per_repetition": steps_per_repetition, "steps": steps });
++    serde_json::to_writer_pretty(std::fs::File::create(out_path)?, &output)?;
++    Ok(())
++}
+diff --git a/crates/leone-cuda/src/backend.rs b/crates/leone-cuda/src/backend.rs
+index e49c8277..10feb751 100644
+--- a/crates/leone-cuda/src/backend.rs
++++ b/crates/leone-cuda/src/backend.rs
+@@ -1200,6 +1200,8 @@ pub struct CudaBackend {
+     attention_scratch: BTreeMap<AttentionShape, AttentionScratch>,
+     verify_attention_scratch: BTreeMap<(AttentionShape, usize), AttentionScratch>,
+     argmax_scratch: BTreeMap<usize, ArgmaxScratch>,
++    e5_token_ids: Vec<u64>,
++    e5_prepared_inputs: BTreeMap<usize, Option<u64>>,
+     rope_scratch: Option<RopeScratch>,
+     cublaslt: Option<CublasLt>,
+     prefill_scratch: Option<PrefillScratch>,
+@@ -1307,6 +1309,8 @@ impl CudaBackend {
+             attention_scratch: BTreeMap::new(),
+             verify_attention_scratch: BTreeMap::new(),
+             argmax_scratch: BTreeMap::new(),
++            e5_token_ids: Vec::new(),
++            e5_prepared_inputs: BTreeMap::new(),
+             rope_scratch: None,
+             cublaslt: None,
+             prefill_scratch: None,
+@@ -1392,6 +1396,13 @@ impl CudaBackend {
+         input: &CudaBuffer,
+     ) -> Result<bool, BackendError> {
+         let identity = input.f32()?.identity();
++        if !self.e5_token_ids.is_empty() {
++            return Ok(self
++                .e5_prepared_inputs
++                .get_mut(&columns)
++                .and_then(Option::take)
++                == Some(identity));
++        }
+         Ok(self.prepared_gemv_inputs.remove(&columns) == Some(identity))
+     }
+ 
+@@ -1400,6 +1411,11 @@ impl CudaBackend {
+         columns: usize,
+         input: &CudaBuffer,
+     ) -> Result<(), BackendError> {
++        if !self.e5_token_ids.is_empty() {
++            self.e5_prepared_inputs
++                .insert(columns, Some(input.f32()?.identity()));
++            return Ok(());
++        }
+         self.prepared_gemv_inputs
+             .insert(columns, input.f32()?.identity());
+         Ok(())
+@@ -2082,7 +2098,6 @@ impl CudaBackend {
+     }
+ 
+     fn retire_eager_decode_workspaces(&mut self) {
+-        self.eager_span_tables.clear();
+         self.batch_decode_workspaces.clear();
+     }
+ 
+@@ -2323,6 +2338,10 @@ impl Backend for CudaBackend {
+     }
+ 
+     fn write_u32(&mut self, buffer: &mut Self::Buffer, values: &[u32]) -> Result<(), BackendError> {
++        if self.e5_token_ids.contains(&buffer.u32()?.identity()) {
++            return crate::cuda::write_u32_elements(&self.stream, buffer.u32_mut()?, values)
++                .map_err(|error| cuda_error("write E5 tokens", error));
++        }
+         if values.len() == 1 && buffer.layout.elements() == 1 {
+             self.profile_launches(1);
+             return write_u32_scalar(&self.stream, buffer.u32_mut()?, values[0])
+@@ -2341,6 +2360,63 @@ impl Backend for CudaBackend {
+             .map_err(|error| cuda_error("write u32 buffer", error))
+     }
+ 
++    fn prepare_e5_tokens(&mut self, buffer: &mut Self::Buffer) -> Result<(), BackendError> {
++        self.e5_token_ids.push(buffer.u32()?.identity());
++        Ok(())
++    }
++
++    fn enqueue_read_f32(
++        &mut self,
++        buffer: &Self::Buffer,
++        values: &mut [f32],
++    ) -> Result<(), BackendError> {
++        buffer
++            .f32()?
++            .copy_to_async(&self.stream, values)
++            .map_err(|error| cuda_error("enqueue E5 logits", error))
++    }
++
++    fn enqueue_read_u32(
++        &mut self,
++        buffer: &Self::Buffer,
++        values: &mut [u32],
++    ) -> Result<(), BackendError> {
++        buffer
++            .u32()?
++            .copy_to_async(&self.stream, values)
++            .map_err(|error| cuda_error("enqueue E5 tokens", error))
++    }
++
++    fn pin_host(&mut self, bytes: &mut [u8]) -> Result<(), BackendError> {
++        crate::cuda::pin_host(bytes).map_err(|error| cuda_error("pin E5 host buffer", error))
++    }
++
++    fn argmax_row(
++        &mut self,
++        input: &Self::Buffer,
++        row: usize,
++        columns: usize,
++        output: &mut Self::Buffer,
++        out_index: usize,
++    ) -> Result<(), BackendError> {
++        if !self.argmax_scratch.contains_key(&columns) {
++            let scratch = ArgmaxScratch::new(&self.context, columns)
++                .map_err(|error| cuda_error("allocate E5 argmax scratch", error))?;
++            self.argmax_scratch.insert(columns, scratch);
++        }
++        let scratch = self.argmax_scratch.get_mut(&columns).unwrap();
++        crate::cuda::argmax_row(
++            &self.stream,
++            input.f32()?,
++            row,
++            columns,
++            output.u32_mut()?,
++            out_index,
++            scratch,
++        )
++        .map_err(|error| cuda_error("launch E5 argmax", error))
++    }
++
+     fn read_u32(&mut self, buffer: &Self::Buffer, values: &mut [u32]) -> Result<(), BackendError> {
+         if let Some(profiler) = &mut self.decode_profiler {
+             profiler.d2h_copies += 1;
+@@ -7122,6 +7198,16 @@ fn prepare_attention_decode_span(
+     let cuda_shape = attention_shape(shape)?;
+     validate_span_read_position(cache, shape, position)?;
+     let cache_kind = span_cache_kind(cache, shape)?;
++    if !backend.e5_token_ids.is_empty()
++        && !backend.graph_capture_active
++        && !backend.graph_preflight_active
++    {
++        for (index, table) in backend.eager_span_tables.iter().enumerate() {
++            if span_table_matches_view(table, cache, shape)? {
++                return Ok((cuda_shape, cache_kind, index, cache.mapped_tokens()));
++            }
++        }
++    }
+     let table_input = read_span_descriptors(cache, shape)?;
+     let table_index = backend.retain_span_table_input(&table_input)?;
+     Ok((
+@@ -8052,3 +8138,14 @@ mod tests {
+         assert!(owners.capacity() >= 220);
+     }
+ }
++
++impl CudaBackend {
++    /// Registers process-lifetime host storage for asynchronous reads.
++    pub fn pin_host_slice<T: crate::DeviceCopy>(
++        &self,
++        values: &mut [T],
++    ) -> Result<(), BackendError> {
++        crate::cuda::pin_host(crate::cuda::host_bytes_mut(values))
++            .map_err(|error| cuda_error("pin E5 host buffer", error))
++    }
++}
+diff --git a/crates/leone-cuda/src/cuda.rs b/crates/leone-cuda/src/cuda.rs
+index ac29bd69..3bea902a 100644
+--- a/crates/leone-cuda/src/cuda.rs
++++ b/crates/leone-cuda/src/cuda.rs
+@@ -8682,3 +8682,103 @@ mod tests {
+         assert_eq!(pending_code, 2);
+     }
+ }
++
++pub fn nvtx_push(name: &CStr) {
++    // SAFETY: name is a live NUL-terminated string; NVTX copies it during this call.
++    unsafe { ffi::ie_nvtx_push(name.as_ptr()) }
++}
++
++pub fn nvtx_pop() {
++    // SAFETY: NVTX accepts a pop on the calling thread without pointer arguments.
++    unsafe { ffi::ie_nvtx_pop() }
++}
++
++pub(crate) fn pin_host(bytes: &mut [u8]) -> Result<()> {
++    // SAFETY: The slice describes a live writable allocation of exactly this length.
++    check(
++        unsafe { ffi::ie_host_register(bytes.as_mut_ptr().cast(), bytes.len()) },
++        "register host memory",
++    )
++}
++
++pub fn host_bytes<T: DeviceCopy>(values: &[T]) -> &[u8] {
++    // SAFETY: DeviceCopy is sealed to padding-free scalars; the byte view shares the borrow
++    // and covers exactly the input allocation.
++    unsafe { std::slice::from_raw_parts(values.as_ptr().cast(), std::mem::size_of_val(values)) }
++}
++
++pub(crate) fn host_bytes_mut<T: DeviceCopy>(values: &mut [T]) -> &mut [u8] {
++    // SAFETY: DeviceCopy is sealed to padding-free scalars accepting every bit pattern.
++    // The byte slice has the same exclusive borrow and covers exactly the input allocation.
++    unsafe {
++        std::slice::from_raw_parts_mut(values.as_mut_ptr().cast(), std::mem::size_of_val(values))
++    }
++}
++
++pub(crate) fn write_u32_elements(
++    stream: &Stream,
++    output: &mut DeviceBuffer<u32>,
++    values: &[u32],
++) -> Result<()> {
++    exact_len("E5 token IDs", output.len(), values.len())?;
++    same_device(stream.device, output.device)?;
++    activate_device(stream.device)?;
++    for (index, &value) in values.iter().enumerate() {
++        // SAFETY: index is within output, on the stream's device; value is passed by value.
++        check(
++            unsafe { ffi::ie_launch_write_u32(output.mut_ptr().add(index), value, stream.raw()) },
++            "write E5 token",
++        )?;
++    }
++    Ok(())
++}
++
++pub(crate) fn argmax_row(
++    stream: &Stream,
++    input: &DeviceBuffer<f32>,
++    row: usize,
++    columns: usize,
++    output: &mut DeviceBuffer<u32>,
++    out_index: usize,
++    scratch: &mut ArgmaxScratch,
++) -> Result<()> {
++    let start = row.checked_mul(columns).ok_or(Error::SizeOverflow {
++        field: "argmax row offset",
++    })?;
++    let end = start.checked_add(columns).ok_or(Error::SizeOverflow {
++        field: "argmax row end",
++    })?;
++    if columns == 0 || end > input.len() || out_index >= output.len() {
++        return Err(Error::SizeMismatch {
++            name: "argmax row bounds",
++            expected: end,
++            actual: input.len(),
++        });
++    }
++    exact_len("argmax row scratch", columns, scratch.elements)?;
++    same_devices(
++        stream.device,
++        &[
++            input.device,
++            output.device,
++            scratch.partial_values.device,
++            scratch.partial_indices.device,
++        ],
++    )?;
++    activate_device(stream.device)?;
++    // SAFETY: The checked input row and output index are in bounds on the stream device;
++    // scratch is sized for exactly columns elements and remains live through execution.
++    check(
++        unsafe {
++            ffi::ie_launch_argmax(
++                input.const_ptr().add(start),
++                columns,
++                output.mut_ptr().add(out_index),
++                scratch.partial_values.mut_ptr(),
++                scratch.partial_indices.mut_ptr(),
++                stream.raw(),
++            )
++        },
++        "launch row argmax",
++    )
++}
+diff --git a/crates/leone-cuda/src/ffi.rs b/crates/leone-cuda/src/ffi.rs
+index 86a526c6..e776c8fc 100644
+--- a/crates/leone-cuda/src/ffi.rs
++++ b/crates/leone-cuda/src/ffi.rs
+@@ -27,6 +27,9 @@ pub(crate) struct DraftAttention {
+ // SAFETY: Each declaration matches the `extern "C"` definition in
+ // `cuda/ie_cuda.cu` and its includes. The `cuda` module checks pointers and sizes.
+ unsafe extern "C" {
++    pub(crate) fn ie_host_register(ptr: *mut c_void, bytes: usize) -> c_int;
++    pub(crate) fn ie_nvtx_push(name: *const c_char);
++    pub(crate) fn ie_nvtx_pop();
+     pub(crate) fn ie_launch_draft_dense_project(
+         weights: *const u8,
+         input: *const f32,
+diff --git a/crates/leone-cuda/src/lib.rs b/crates/leone-cuda/src/lib.rs
+index 3f053ab3..3b799e56 100644
+--- a/crates/leone-cuda/src/lib.rs
++++ b/crates/leone-cuda/src/lib.rs
+@@ -31,8 +31,8 @@ pub use cuda::{
+     embedding_gather_q8_0, embedding_gather_q8_0_device_row, gemv_pair_q4_k, gemv_pair_swiglu_q4_k,
+     gemv_q4_k, gemv_q4_k_residual, gemv_q6_k, gemv_q6_k_residual, gemv_q8_0, gemv_q8_0_residual,
+     increment_u32_scalar, kv_append, kv_append_chunk, kv_append_chunk_f16, kv_append_chunk_q8,
+-    launch_q4_k_apron_pair_probe, launch_q4_k_probe, launch_q4_k_ring_probe, prefill_gemm,
+-    prepare_q4_k_probe, qk_norm_rope, qk_norm_rope_kv_append,
++    launch_q4_k_apron_pair_probe, launch_q4_k_probe, launch_q4_k_ring_probe, host_bytes, nvtx_pop, nvtx_push,
++    prefill_gemm, prepare_q4_k_probe, qk_norm_rope, qk_norm_rope_kv_append,
+     qk_norm_rope_kv_append_device_position, qk_norm_rope_kv_append_f16,
+     qk_norm_rope_kv_append_f16_device_position, qkv_gemv, residual_add, rms_norm,
+     rms_norm_q8_parallel, rms_norm_residual, rms_norm_residual_store, rms_norm_rope,
+diff --git a/crates/leone/src/backend.rs b/crates/leone/src/backend.rs
+index 11ff2be7..913f49fd 100644
+--- a/crates/leone/src/backend.rs
++++ b/crates/leone/src/backend.rs
+@@ -2077,6 +2077,44 @@ pub trait Backend {
+         Ok(())
+     }
+     fn write_u32(&mut self, buffer: &mut Self::Buffer, values: &[u32]) -> Result<(), BackendError>;
++    /// Marks a dedicated E5 token buffer for stream-ordered host token writes.
++    fn prepare_e5_tokens(&mut self, _buffer: &mut Self::Buffer) -> Result<(), BackendError> {
++        Ok(())
++    }
++
++    fn argmax_row(
++        &mut self,
++        _input: &Self::Buffer,
++        _row: usize,
++        _columns: usize,
++        _output: &mut Self::Buffer,
++        _out_index: usize,
++    ) -> Result<(), BackendError> {
++        Err(BackendError::operation("argmax row", "unsupported backend"))
++    }
++
++    /// The destination must remain alive and untouched until synchronize completes.
++    fn enqueue_read_f32(
++        &mut self,
++        buffer: &Self::Buffer,
++        values: &mut [f32],
++    ) -> Result<(), BackendError> {
++        self.read_f32(buffer, values)
++    }
++
++    /// The destination must remain alive and untouched until synchronize completes.
++    fn enqueue_read_u32(
++        &mut self,
++        buffer: &Self::Buffer,
++        values: &mut [u32],
++    ) -> Result<(), BackendError> {
++        self.read_u32(buffer, values)
++    }
++
++    fn pin_host(&mut self, _bytes: &mut [u8]) -> Result<(), BackendError> {
++        Ok(())
++    }
++
+     fn read_u32(&mut self, buffer: &Self::Buffer, values: &mut [u32]) -> Result<(), BackendError>;
+     fn read_f16(&mut self, buffer: &Self::Buffer, values: &mut [u16]) -> Result<(), BackendError>;
+     fn read_f32(&mut self, buffer: &Self::Buffer, values: &mut [f32]) -> Result<(), BackendError>;
+diff --git a/crates/leone/src/kv.rs b/crates/leone/src/kv.rs
+index 5d0690cc..0f37c671 100644
+--- a/crates/leone/src/kv.rs
++++ b/crates/leone/src/kv.rs
+@@ -60,6 +60,7 @@ pub(crate) struct KvAppendRange {
+ 
+ #[derive(Debug)]
+ pub(crate) struct KvState<B: Backend> {
++    pub(crate) e5: bool,
+     segments: Vec<KvSegment<B>>,
+     pub(crate) position: usize,
+     pub(crate) device_position: B::Buffer,
+@@ -129,6 +130,7 @@ impl<B: Backend> KvState<B> {
+         dtype: KvCacheDtype,
+     ) -> Result<Self, BackendError> {
+         Ok(Self {
++            e5: false,
+             segments: Vec::new(),
+             position: 0,
+             device_position: backend
+@@ -311,6 +313,7 @@ impl<B: Backend> KvState<B> {
+             .cloned()
+             .collect();
+         Ok(Self {
++            e5: false,
+             segments,
+             position: source.position,
+             device_position: backend.clone_buffer(&source.device_position)?,
+@@ -333,6 +336,28 @@ impl<B: Backend> KvState<B> {
+             field: "KV append tokens",
+         })?;
+         self.check_append_end(tokens.get())?;
++        if self.e5 {
++            if let Some(range) = self.pending {
++                if range.start == self.position
++                    && range.tokens == tokens
++                    && self.pending_target_writable(range)
++                {
++                    return Ok(range);
++                }
++            } else if let Some((segment_index, _)) = self.reusable_tail(tokens.get()) {
++                let range = KvAppendRange {
++                    start: self.position,
++                    tokens,
++                    segment_index,
++                };
++                self.pending = Some(range);
++                return Ok(range);
++            }
++            return Err(BackendError::operation(
++                "E5 append",
++                "private tail is not reusable",
++            ));
++        }
+         let mut rollback = self.capture_append_rollback()?;
+         let result =
+             self.prepare_append_staged(backend, layers, tokens, growth_tokens, &mut rollback);
+@@ -801,18 +826,14 @@ impl<B: Backend> KvState<B> {
+         let segment = self
+             .segments
+             .get_mut(range.segment_index)
+-            .ok_or(BackendError::operation(
+-                "write KV span",
+-                "segment is missing",
+-            ))?;
+-        let storage = Rc::get_mut(&mut segment.storage).ok_or(BackendError::operation(
+-            "write KV span",
+-            "the append segment is shared",
+-        ))?;
++            .ok_or_else(|| BackendError::operation("write KV span", "segment is missing"))?;
++        let storage = Rc::get_mut(&mut segment.storage).ok_or_else(|| {
++            BackendError::operation("write KV span", "the append segment is shared")
++        })?;
+         let layer = storage
+             .layers
+             .get_mut(layer)
+-            .ok_or(BackendError::operation("write KV span", "layer is missing"))?;
++            .ok_or_else(|| BackendError::operation("write KV span", "layer is missing"))?;
+         KvWriteSpan::new(
+             &mut layer.key,
+             &mut layer.value,
+@@ -821,6 +842,49 @@ impl<B: Backend> KvState<B> {
+         )
+     }
+ 
++    pub(crate) fn with_read_spans<R>(
++        &self,
++        layer: usize,
++        run: impl FnOnce(&[KvReadSpan<'_, B::Buffer>]) -> Result<R, BackendError>,
++    ) -> Result<R, BackendError> {
++        if !self.e5 {
++            return run(&self.read_spans(layer)?);
++        }
++        if self.segments.is_empty() || self.segments.len() > 2 || self.pending.is_none() {
++            return Err(BackendError::operation(
++                "E5 spans",
++                "expected a pending private tail and optional prefix",
++            ));
++        }
++        let span = |index: usize| {
++            let segment = &self.segments[index];
++            let buffers = segment
++                .storage
++                .layers
++                .get(layer)
++                .ok_or_else(|| BackendError::operation("E5 spans", "layer is missing"))?;
++            let capacity = segment.storage.capacity_tokens.get();
++            let tokens = if self.pending.unwrap().segment_index == index {
++                capacity
++            } else {
++                segment.committed_tokens
++            };
++            KvReadSpan::new(
++                &buffers.key,
++                &buffers.value,
++                segment.logical_start,
++                tokens,
++                capacity,
++            )
++        };
++        let first = span(0)?;
++        let mut spans = [first; 2];
++        if self.segments.len() == 2 {
++            spans[1] = span(1)?;
++        }
++        run(&spans[..self.segments.len()])
++    }
++
+     pub(crate) fn read_spans(
+         &self,
+         layer: usize,
+@@ -832,7 +896,7 @@ impl<B: Backend> KvState<B> {
+                 .storage
+                 .layers
+                 .get(layer)
+-                .ok_or(BackendError::operation("read KV spans", "layer is missing"))?;
++                .ok_or_else(|| BackendError::operation("read KV spans", "layer is missing"))?;
+             let tokens = if self.pending.map(|range| range.segment_index) == Some(index) {
+                 segment.storage.capacity_tokens.get()
+             } else {
+@@ -876,10 +940,7 @@ impl<B: Backend> KvState<B> {
+         let segment = self
+             .segments
+             .get_mut(range.segment_index)
+-            .ok_or(BackendError::operation(
+-                "commit KV append",
+-                "segment is missing",
+-            ))?;
++            .ok_or_else(|| BackendError::operation("commit KV append", "segment is missing"))?;
+         let local_start =
+             range
+                 .start
+@@ -1042,6 +1103,7 @@ impl<B: Backend> KvState<B> {
+             segments.push(Self::restore_segment(backend, source)?);
+         }
+         Ok(Self {
++            e5: false,
+             segments,
+             position: snapshot.position,
+             device_position: backend
+diff --git a/crates/leone/src/lib.rs b/crates/leone/src/lib.rs
+index bbb757a1..71444301 100644
+--- a/crates/leone/src/lib.rs
++++ b/crates/leone/src/lib.rs
+@@ -71,7 +71,7 @@ pub use recurrent_state::{
+ };
+ pub use runtime::{
+     token_stream_sha256, BatchSession, CancelledPrefill, DecodeBenchmarkRun, DecodeExecution,
+-    DecodeProfileMode, GenerateOptions, GeneratedToken, GenerationCheckpoint,
++    DecodeProfileMode, E5Config, E5Session, GenerateOptions, GeneratedToken, GenerationCheckpoint,
+     GenerationOutputContext, GenerationResult, GenerationSession, GenerationStats,
+     GenerationTermination, HibernatedSession, KvCacheDtype, KvCapacityProbe, Logit, LogitCapture,
+     LogitSnapshot, MeasuredRate, PendingPrefill, PrefillBenchmarkRun, PrefillBitwiseComparison,
+diff --git a/crates/leone/src/model_hybrid_forward.rs b/crates/leone/src/model_hybrid_forward.rs
+index f640f9f7..9fd11490 100644
+--- a/crates/leone/src/model_hybrid_forward.rs
++++ b/crates/leone/src/model_hybrid_forward.rs
+@@ -5,6 +5,8 @@
+ 
+ #[path = "model_hybrid_forward/block.rs"]
+ pub(crate) mod block;
++#[path = "model_hybrid_forward/e5.rs"]
++pub(crate) mod e5;
+ 
+ use super::hybrid::{HybridLayer, HybridMixer};
+ use super::{HybridLayerSlot, ModelWeights, OutputWeight};
+@@ -863,15 +865,15 @@ fn attend_from_cache<B: Backend>(
+         plan.attention,
+         Position::Host(position),
+     )?;
+-    let spans = state.read_spans(kv_index)?;
+-    let cache = KvReadView::new(&spans)?;
+-    backend.attention_decode_spans(
+-        &work.query_rotary,
+-        cache,
+-        &mut work.attended,
+-        plan.attention,
+-        Position::Host(position),
+-    )
++    state.with_read_spans(kv_index, |spans| {
++        backend.attention_decode_spans(
++            &work.query_rotary,
++            KvReadView::new(spans)?,
++            &mut work.attended,
++            plan.attention,
++            Position::Host(position),
++        )
++    })
+ }
+ 
+ fn run_ffn<B: Backend>(
+diff --git a/crates/leone/src/model_hybrid_forward/block.rs b/crates/leone/src/model_hybrid_forward/block.rs
+index 1d63ee79..b04129a9 100644
+--- a/crates/leone/src/model_hybrid_forward/block.rs
++++ b/crates/leone/src/model_hybrid_forward/block.rs
+@@ -14,12 +14,12 @@ use std::num::NonZeroUsize;
+ 
+ const MAX_BLOCK_ROWS: usize = 8;
+ 
+-struct RecurrentRows<B: Backend> {
+-    qkv: B::Buffer,
+-    gate: B::Buffer,
+-    alpha: B::Buffer,
+-    beta: B::Buffer,
+-    gated: B::Buffer,
++pub(super) struct RecurrentRows<B: Backend> {
++    pub(super) qkv: B::Buffer,
++    pub(super) gate: B::Buffer,
++    pub(super) alpha: B::Buffer,
++    pub(super) beta: B::Buffer,
++    pub(super) gated: B::Buffer,
+ }
+ 
+ struct RecurrentTransition<'a, B: Backend> {
+@@ -40,15 +40,15 @@ impl<B: Backend> RecurrentRows<B> {
+     }
+ }
+ 
+-struct AttentionRows<B: Backend> {
++pub(super) struct AttentionRows<B: Backend> {
+     packed_query_gate: B::Buffer,
+     key: B::Buffer,
+     value: B::Buffer,
+     query_rotary: B::Buffer,
+     key_rotary: B::Buffer,
+-    gate: B::Buffer,
+-    attended: B::Buffer,
+-    gated: B::Buffer,
++    pub(super) gate: B::Buffer,
++    pub(super) attended: B::Buffer,
++    pub(super) gated: B::Buffer,
+ }
+ 
+ impl<B: Backend> AttentionRows<B> {
+@@ -110,23 +110,23 @@ fn attention_result_rows<B: Backend>(
+ 
+ /// Holds all target activation rows for one admitted verifier block.
+ pub(crate) struct HybridBlockScratch<B: Backend> {
+-    plan: HybridPlan,
++    pub(super) plan: HybridPlan,
+     vocabulary: usize,
+     rows: NonZeroUsize,
+     dtype: KvCacheDtype,
+-    token_ids: B::Buffer,
+-    hidden: B::Buffer,
++    pub(super) token_ids: B::Buffer,
++    pub(super) hidden: B::Buffer,
+     next_hidden: B::Buffer,
+-    norm: B::Buffer,
+-    post_attention: B::Buffer,
+-    mixer_output: B::Buffer,
++    pub(super) norm: B::Buffer,
++    pub(super) post_attention: B::Buffer,
++    pub(super) mixer_output: B::Buffer,
+     ffn_gate: B::Buffer,
+     ffn_up: B::Buffer,
+     ffn: B::Buffer,
+-    recurrent: RecurrentRows<B>,
+-    attention: AttentionRows<B>,
+-    row: HybridScratch<B>,
+-    logits: B::Buffer,
++    pub(super) recurrent: RecurrentRows<B>,
++    pub(super) attention: AttentionRows<B>,
++    pub(super) row: HybridScratch<B>,
++    pub(super) logits: B::Buffer,
+ }
+ 
+ impl<B: Backend> HybridBlockScratch<B> {
+@@ -149,7 +149,7 @@ impl<B: Backend> HybridBlockScratch<B> {
+         )
+     }
+ 
+-    fn allocate(
++    pub(super) fn allocate(
+         backend: &mut B,
+         config: &leone_gguf::qwen35::Qwen35Config,
+         plan: HybridPlan,
+@@ -617,7 +617,7 @@ fn recurrent_step<B: Backend>(
+     )
+ }
+ 
+-fn copy_recurrent_gates<B: Backend>(
++pub(super) fn copy_recurrent_gates<B: Backend>(
+     backend: &mut B,
+     rows: &RecurrentRows<B>,
+     work: &mut super::RecurrentScratch<B>,
+@@ -699,7 +699,7 @@ fn run_attention<B: Backend>(
+     Ok(())
+ }
+ 
+-fn project_attention<B: Backend>(
++pub(super) fn project_attention<B: Backend>(
+     backend: &mut B,
+     query_gate: &crate::model::QuantWeight<B>,
+     key: &crate::model::QuantWeight<B>,
+@@ -719,7 +719,7 @@ fn project_attention<B: Backend>(
+     backend.verify_gemv(&value.buffer, norm, &mut rows.value, value.shape, width)
+ }
+ 
+-fn attention_row<B: Backend>(
++pub(super) fn attention_row<B: Backend>(
+     backend: &mut B,
+     mixer: &HybridMixer<B>,
+     rows: &mut AttentionRows<B>,
+@@ -833,7 +833,7 @@ fn attend<B: Backend>(
+     )
+ }
+ 
+-fn run_ffn<B: Backend>(
++pub(super) fn run_ffn<B: Backend>(
+     backend: &mut B,
+     layer: &HybridLayer<B>,
+     scratch: &mut HybridBlockScratch<B>,
+@@ -875,7 +875,7 @@ fn run_ffn<B: Backend>(
+     Ok(())
+ }
+ 
+-fn run_output<B: Backend>(
++pub(super) fn run_output<B: Backend>(
+     backend: &mut B,
+     weights: &ModelWeights<B>,
+     scratch: &mut HybridBlockScratch<B>,
+@@ -960,7 +960,7 @@ fn feed_forward_rows<B: Backend>(
+     ))
+ }
+ 
+-fn prepare_projections<B: Backend>(
++pub(super) fn prepare_projections<B: Backend>(
+     backend: &mut B,
+     weights: &ModelWeights<B>,
+     layers: &[HybridLayer<B>],
+diff --git a/crates/leone/src/model_hybrid_forward/e5.rs b/crates/leone/src/model_hybrid_forward/e5.rs
+new file mode 100644
+index 00000000..fa51a457
+--- /dev/null
++++ b/crates/leone/src/model_hybrid_forward/e5.rs
+@@ -0,0 +1,676 @@
++use super::block::HybridBlockScratch;
++use super::*;
++use crate::KvCacheDtype;
++
++pub struct E5Config {
++    pub context: usize,
++    pub width: usize,
++    pub steps: usize,
++    pub kv_dtype: KvCacheDtype,
++}
++
++struct Sequence<B: Backend> {
++    kv: KvState<B>,
++    recurrent: Vec<(B::Buffer, B::Buffer)>,
++    range: KvAppendRange,
++}
++
++enum Scratch<B: Backend> {
++    One(HybridScratch<B>),
++    Many(HybridBlockScratch<B>),
++}
++
++pub struct E5Session<B: Backend> {
++    sequences: Vec<Sequence<B>>,
++    scratch: Scratch<B>,
++    steps: usize,
++    completed: usize,
++    attention_layers: usize,
++    vocabulary: usize,
++    zero_staging: Vec<BufferSnapshot>,
++}
++
++fn zeroed<B: Backend>(
++    backend: &mut B,
++    elements: usize,
++    class: MemoryClass,
++    staging: &mut Vec<BufferSnapshot>,
++) -> Result<B::Buffer, BackendError> {
++    let layout = BufferLayout::f32(elements)?;
++    let index = if let Some(index) = staging
++        .iter()
++        .position(|snapshot| snapshot.layout() == layout)
++    {
++        index
++    } else {
++        staging.push(BufferSnapshot::new(layout, vec![0; layout.bytes()])?);
++        staging.len() - 1
++    };
++    backend.restore_buffer_classified(&staging[index], class)
++}
++
++fn recurrent_states<B: Backend>(
++    backend: &mut B,
++    plan: HybridPlan,
++    count: usize,
++    staging: &mut Vec<BufferSnapshot>,
++) -> Result<Vec<(B::Buffer, B::Buffer)>, BackendError> {
++    (0..count)
++        .map(|_| {
++            Ok((
++                zeroed(
++                    backend,
++                    plan.recurrent.delta().state_elements(),
++                    MemoryClass::RecurrentState,
++                    staging,
++                )?,
++                zeroed(
++                    backend,
++                    plan.recurrent.convolution().state_elements(),
++                    MemoryClass::RecurrentState,
++                    staging,
++                )?,
++            ))
++        })
++        .collect()
++}
++
++impl<B: Backend> E5Session<B> {
++    pub(crate) fn prepare(
++        backend: &mut B,
++        weights: &ModelWeights<B>,
++        config: E5Config,
++    ) -> Result<Self, BackendError> {
++        let mut session = Self::allocate(backend, weights, config)?;
++        let plan = match &session.scratch {
++            Scratch::One(s) => s.plan,
++            Scratch::Many(s) => s.plan,
++        };
++        let recurrent_layers = session.sequences[0].recurrent.len();
++        let prepared = (|| {
++            session.enqueue(backend, weights, Some(&vec![0; session.sequences.len()]))?;
++            session.argmax(backend)?;
++            for sequence in &mut session.sequences {
++                sequence.recurrent =
++                    recurrent_states(backend, plan, recurrent_layers, &mut session.zero_staging)?;
++            }
++            Ok(())
++        })();
++        let synchronized = backend.synchronize();
++        prepared.and(synchronized)?;
++        session.zero_staging.clear();
++        Ok(session)
++    }
++
++    fn allocate(
++        backend: &mut B,
++        weights: &ModelWeights<B>,
++        config: E5Config,
++    ) -> Result<Self, BackendError> {
++        let mut zero_staging = Vec::new();
++        let allocated = (|| {
++            let (model, layers) = weights
++                .hybrid_layers()
++                .ok_or_else(|| BackendError::operation("prepare E5", "model is not hybrid"))?;
++            let plan = HybridPlan::new(model.descriptor())?;
++            let end = config
++                .context
++                .checked_add(config.steps)
++                .and_then(|n| n.checked_add(1))
++                .ok_or(BackendError::SizeOverflow {
++                    field: "E5 context",
++                })?;
++            if !matches!(config.width, 1 | 5)
++                || config.steps == 0
++                || end > plan.attention.max_context()
++            {
++                return Err(BackendError::operation("prepare E5", "width must be 1 or 5, steps positive, and context + steps + 1 within model capacity"));
++            }
++            let attention_layers = layers
++                .iter()
++                .filter(|l| matches!(l.mixer, HybridMixer::FullAttention { .. }))
++                .count();
++            let recurrent_layers = layers.len() - attention_layers;
++            let vocabulary = weights.token_embedding.shape.rows();
++            let mut prefix =
++                KvState::new(backend, attention_layers, plan.attention, config.kv_dtype)?;
++            backend.write_u32(&mut prefix.device_position, &[0])?;
++            if config.context > 0 {
++                let range = prefix.prepare_append(
++                    backend,
++                    attention_layers,
++                    config.context,
++                    config.context,
++                )?;
++                let chunk = config.context.min(1024);
++                let zeros = zeroed(
++                    backend,
++                    chunk * plan.attention.projected_kv_elements()?,
++                    MemoryClass::Activation,
++                    &mut zero_staging,
++                )?;
++                let remainder = config.context % chunk;
++                let last = if remainder > 0 {
++                    Some(zeroed(
++                        backend,
++                        remainder * plan.attention.projected_kv_elements()?,
++                        MemoryClass::Activation,
++                        &mut zero_staging,
++                    )?)
++                } else {
++                    None
++                };
++                for layer in 0..attention_layers {
++                    for start in (0..config.context).step_by(chunk) {
++                        let count = chunk.min(config.context - start);
++                        let source = if count == chunk {
++                            &zeros
++                        } else {
++                            last.as_ref().unwrap()
++                        };
++                        backend.kv_append_chunk_span(
++                            source,
++                            source,
++                            prefix.write_span(layer, range)?,
++                            plan.attention,
++                            start,
++                            count,
++                        )?;
++                    }
++                }
++                prefix.commit_append(range)?;
++            }
++            let mut sequences = Vec::with_capacity(config.width);
++            for _ in 0..config.width {
++                let mut kv = KvState::fork(backend, &prefix)?;
++                let range = kv.prepare_append(backend, attention_layers, 1, config.steps + 1)?;
++                kv.e5 = true;
++                sequences.push(Sequence {
++                    kv,
++                    range,
++                    recurrent: recurrent_states(
++                        backend,
++                        plan,
++                        recurrent_layers,
++                        &mut zero_staging,
++                    )?,
++                });
++            }
++            let mut scratch = if config.width == 1 {
++                Scratch::One(HybridScratch::new(backend, model.descriptor(), vocabulary)?)
++            } else {
++                block::prepare_projections(backend, weights, layers, config.width)?;
++                Scratch::Many(HybridBlockScratch::allocate(
++                    backend,
++                    model.descriptor(),
++                    plan,
++                    vocabulary,
++                    NonZeroUsize::new(config.width).unwrap(),
++                    config.kv_dtype,
++                )?)
++            };
++            let token_buffer = match &mut scratch {
++                Scratch::One(s) => &mut s.token,
++                Scratch::Many(s) => &mut s.token_ids,
++            };
++            backend.prepare_e5_tokens(token_buffer)?;
++            Ok(Self {
++                sequences,
++                scratch,
++                steps: config.steps,
++                completed: 0,
++                attention_layers,
++                vocabulary,
++                zero_staging: Vec::new(),
++            })
++        })();
++        match allocated {
++            Ok(mut session) => {
++                session.zero_staging = zero_staging;
++                Ok(session)
++            }
++            Err(error) => {
++                let _ = backend.synchronize();
++                Err(error)
++            }
++        }
++    }
++
++    pub(crate) fn step(
++        &mut self,
++        backend: &mut B,
++        weights: &ModelWeights<B>,
++        tokens: Option<&[u32]>,
++    ) -> Result<(), BackendError> {
++        if self.completed >= self.steps {
++            return Err(BackendError::operation(
++                "E5 step",
++                "prepared step capacity exhausted",
++            ));
++        }
++        self.enqueue(backend, weights, tokens)?;
++        for sequence in &mut self.sequences {
++            sequence.kv.commit_append(sequence.range)?;
++        }
++        self.completed += 1;
++        Ok(())
++    }
++
++    fn enqueue(
++        &mut self,
++        backend: &mut B,
++        weights: &ModelWeights<B>,
++        tokens: Option<&[u32]>,
++    ) -> Result<(), BackendError> {
++        if let Some(tokens) = tokens {
++            if tokens.len() != self.sequences.len()
++                || tokens.iter().any(|&t| t as usize >= self.vocabulary)
++            {
++                return Err(BackendError::operation(
++                    "E5 tokens",
++                    "token count or vocabulary differs",
++                ));
++            }
++            let buffer = match &mut self.scratch {
++                Scratch::One(s) => &mut s.token,
++                Scratch::Many(s) => &mut s.token_ids,
++            };
++            backend.write_u32(buffer, tokens)?;
++        }
++        for sequence in &mut self.sequences {
++            sequence.range =
++                sequence
++                    .kv
++                    .prepare_append(backend, self.attention_layers, 1, self.steps + 1)?;
++        }
++        match &mut self.scratch {
++            Scratch::One(scratch) => scalar(backend, weights, &mut self.sequences[0], scratch),
++            Scratch::Many(scratch) => batched(backend, weights, &mut self.sequences, scratch),
++        }
++    }
++
++    pub(crate) fn argmax(&mut self, backend: &mut B) -> Result<(), BackendError> {
++        let (logits, tokens) = match &mut self.scratch {
++            Scratch::One(s) => (&s.logits, &mut s.token),
++            Scratch::Many(s) => (&s.logits, &mut s.token_ids),
++        };
++        for row in 0..self.sequences.len() {
++            backend.argmax_row(logits, row, self.vocabulary, tokens, row)?;
++        }
++        Ok(())
++    }
++
++    pub(crate) fn read(
++        &self,
++        backend: &mut B,
++        logits: &mut [f32],
++        tokens: &mut [u32],
++    ) -> Result<(), BackendError> {
++        if logits.len() != self.sequences.len() * self.vocabulary
++            || tokens.len() != self.sequences.len()
++        {
++            return Err(BackendError::operation(
++                "E5 read",
++                "host buffer lengths differ",
++            ));
++        }
++        let (source, ids) = match &self.scratch {
++            Scratch::One(s) => (&s.logits, &s.token),
++            Scratch::Many(s) => (&s.logits, &s.token_ids),
++        };
++        let copy = backend
++            .enqueue_read_f32(source, logits)
++            .and_then(|()| backend.enqueue_read_u32(ids, tokens));
++        let sync = backend.synchronize();
++        copy.and(sync)
++    }
++}
++
++fn scalar<B: Backend>(
++    backend: &mut B,
++    weights: &ModelWeights<B>,
++    sequence: &mut Sequence<B>,
++    scratch: &mut HybridScratch<B>,
++) -> Result<(), BackendError> {
++    backend.embed_gather(
++        &weights.token_embedding.buffer,
++        &scratch.token,
++        &mut scratch.hidden,
++        weights.token_embedding.shape,
++    )?;
++    let (_, layers) = weights.hybrid_layers().unwrap();
++    for layer in layers {
++        backend.rms_norm(
++            &scratch.hidden,
++            &layer.input_norm,
++            &mut scratch.norm,
++            scratch.plan.hidden,
++            scratch.plan.epsilon,
++        )?;
++        match &layer.mixer {
++            HybridMixer::Recurrent { state_index, .. } => {
++                let (matrix, history) = &mut sequence.recurrent[*state_index];
++                run_recurrent(
++                    backend,
++                    &layer.mixer,
++                    RecurrentWrite { matrix, history },
++                    scratch,
++                )?;
++            }
++            HybridMixer::FullAttention { .. } => {
++                let position = sequence.kv.position;
++                run_attention(
++                    backend,
++                    &layer.mixer,
++                    &mut sequence.kv,
++                    sequence.range,
++                    position,
++                    scratch,
++                )?;
++            }
++        }
++        backend.residual_add(
++            &scratch.hidden,
++            &scratch.mixer_output,
++            &mut scratch.post_attention,
++        )?;
++        run_ffn(backend, layer, scratch)?;
++    }
++    run_output(backend, weights, scratch)
++}
++
++fn batched<B: Backend>(
++    backend: &mut B,
++    weights: &ModelWeights<B>,
++    sequences: &mut [Sequence<B>],
++    scratch: &mut HybridBlockScratch<B>,
++) -> Result<(), BackendError> {
++    let width = sequences.len();
++    backend.embed_gather_batch(
++        &weights.token_embedding.buffer,
++        &scratch.token_ids,
++        &mut scratch.hidden,
++        weights.token_embedding.shape,
++        width,
++    )?;
++    let (_, layers) = weights.hybrid_layers().unwrap();
++    for layer in layers {
++        backend.prefill_rms_norm(
++            &scratch.hidden,
++            &layer.input_norm,
++            &mut scratch.norm,
++            VectorShape::new(width, scratch.plan.hidden.columns())?,
++            scratch.plan.epsilon,
++        )?;
++        match &layer.mixer {
++            HybridMixer::Recurrent { .. } => {
++                recurrent_batch(backend, &layer.mixer, sequences, scratch)?
++            }
++            HybridMixer::FullAttention {
++                query_gate,
++                key,
++                value,
++                kv_index,
++                output,
++                ..
++            } => {
++                let plan = scratch.plan;
++                let rows = &mut scratch.attention;
++                block::project_attention(
++                    backend,
++                    query_gate,
++                    key,
++                    value,
++                    &scratch.norm,
++                    rows,
++                    width,
++                )?;
++                for (r, sequence) in sequences.iter_mut().enumerate() {
++                    block::attention_row(
++                        backend,
++                        &layer.mixer,
++                        rows,
++                        &mut scratch.row,
++                        plan,
++                        sequence.kv.position,
++                        r,
++                    )?;
++                    attend_from_cache(
++                        backend,
++                        &mut sequence.kv,
++                        *kv_index,
++                        sequence.range,
++                        sequence.range.start,
++                        &mut scratch.row.attention,
++                        plan,
++                    )?;
++                    backend.write_f32_row(
++                        &scratch.row.attention.attended,
++                        &mut rows.attended,
++                        r,
++                        plan.attention.query_elements()?,
++                    )?;
++                }
++                backend.sigmoid_gate(
++                    &rows.attended,
++                    &rows.gate,
++                    &mut rows.gated,
++                    VectorShape::new(width, plan.attention.query_elements()?)?,
++                )?;
++                backend.verify_gemv(
++                    &output.buffer,
++                    &rows.gated,
++                    &mut scratch.mixer_output,
++                    output.shape,
++                    width,
++                )?;
++            }
++        }
++        backend.residual_add(
++            &scratch.hidden,
++            &scratch.mixer_output,
++            &mut scratch.post_attention,
++        )?;
++        block::run_ffn(backend, layer, scratch)?;
++    }
++    block::run_output(backend, weights, scratch)
++}
++
++fn recurrent_batch<B: Backend>(
++    backend: &mut B,
++    mixer: &HybridMixer<B>,
++    sequences: &mut [Sequence<B>],
++    scratch: &mut HybridBlockScratch<B>,
++) -> Result<(), BackendError> {
++    let HybridMixer::Recurrent {
++        state_index,
++        qkv,
++        gate,
++        alpha,
++        beta,
++        convolution,
++        negative_exp_a,
++        dt_bias,
++        norm,
++        output,
++    } = mixer
++    else {
++        unreachable!()
++    };
++    let width = sequences.len();
++    let plan = scratch.plan;
++    let rows = &mut scratch.recurrent;
++    backend.verify_gemv(&qkv.buffer, &scratch.norm, &mut rows.qkv, qkv.shape, width)?;
++    backend.verify_gemv(
++        &gate.buffer,
++        &scratch.norm,
++        &mut rows.gate,
++        gate.shape,
++        width,
++    )?;
++    backend.verify_gemv(
++        &alpha.buffer,
++        &scratch.norm,
++        &mut rows.alpha,
++        alpha.shape,
++        width,
++    )?;
++    backend.verify_gemv(
++        &beta.buffer,
++        &scratch.norm,
++        &mut rows.beta,
++        beta.shape,
++        width,
++    )?;
++    for (r, sequence) in sequences.iter_mut().enumerate() {
++        let (matrix, history) = &mut sequence.recurrent[*state_index];
++        let work = &mut scratch.row.recurrent;
++        backend.copy_f32_row(
++            &rows.qkv,
++            r,
++            plan.heads.packed_qkv_elements(),
++            &mut work.qkv,
++        )?;
++        backend.causal_conv_silu(
++            &work.qkv,
++            convolution,
++            history,
++            &mut work.convolved,
++            plan.recurrent.convolution(),
++        )?;
++        backend.unpack_recurrent_qkv(
++            &work.convolved,
++            &mut work.query,
++            &mut work.key,
++            &mut work.value,
++            plan.heads,
++        )?;
++        block::copy_recurrent_gates(backend, rows, work, plan, r)?;
++        update_recurrent_matrix(backend, work, matrix, negative_exp_a, dt_bias, plan)?;
++        backend.gated_rms_norm(
++            &work.tiled,
++            &work.gate,
++            norm,
++            &mut work.gated,
++            plan.inner,
++            plan.epsilon,
++        )?;
++        backend.write_f32_row(&work.gated, &mut rows.gated, r, plan.inner.elements()?)?;
++    }
++    backend.verify_gemv(
++        &output.buffer,
++        &rows.gated,
++        &mut scratch.mixer_output,
++        output.shape,
++        width,
++    )
++}
++
++#[cfg(test)]
++mod tests {
++    use super::super::tests::{fixture_model, with_fixture};
++    use super::*;
++    use crate::{CpuBackend, HostStaging};
++
++    fn logits(backend: &mut CpuBackend, session: &E5Session<CpuBackend>) -> Vec<f32> {
++        let mut logits = vec![0.0; session.vocabulary * session.sequences.len()];
++        let mut tokens = vec![0; session.sequences.len()];
++        session.read(backend, &mut logits, &mut tokens).unwrap();
++        logits
++    }
++
++    #[test]
++    fn hybrid_e5_scalar_matches_forward_token() {
++        with_fixture(|gguf| {
++            let mut backend = CpuBackend::new();
++            let staging = HostStaging::unlimited();
++            let weights = fixture_model(&mut backend, gguf, &staging);
++            let (config, _) = weights.hybrid_layers().unwrap();
++            let mut reference = HybridSequence::new(
++                &mut backend,
++                config.slots(),
++                config.attention_shape().unwrap(),
++                config.recurrent_shape().unwrap(),
++                KvCacheDtype::F32,
++                staging,
++            )
++            .unwrap();
++            let vocab = weights.token_embedding.shape.rows();
++            let mut scratch = HybridScratch::new(&mut backend, config.descriptor(), vocab).unwrap();
++            let mut session = E5Session::allocate(
++                &mut backend,
++                &weights,
++                E5Config {
++                    context: 0,
++                    width: 1,
++                    steps: 3,
++                    kv_dtype: KvCacheDtype::F32,
++                },
++            )
++            .unwrap();
++            for token in [1, 2, 3] {
++                session
++                    .step(&mut backend, &weights, Some(&[token]))
++                    .unwrap();
++                let expected =
++                    forward_token(&mut backend, &weights, &mut reference, &mut scratch, token)
++                        .unwrap();
++                let mut values = vec![0.0; vocab];
++                backend.read_f32(expected, &mut values).unwrap();
++                assert_eq!(logits(&mut backend, &session), values);
++            }
++            assert!(session.step(&mut backend, &weights, Some(&[1])).is_err());
++        });
++    }
++
++    #[test]
++    fn hybrid_e5_five_independent_rows_match_scalar_and_reuse_storage() {
++        with_fixture(|gguf| {
++            let mut backend = CpuBackend::new();
++            let weights = fixture_model(&mut backend, gguf, &HostStaging::unlimited());
++            let mut batch = E5Session::allocate(
++                &mut backend,
++                &weights,
++                E5Config {
++                    context: 3,
++                    width: 5,
++                    steps: 3,
++                    kv_dtype: KvCacheDtype::F16,
++                },
++            )
++            .unwrap();
++            let mut scalar: Vec<_> = (0..5)
++                .map(|_| {
++                    E5Session::allocate(
++                        &mut backend,
++                        &weights,
++                        E5Config {
++                            context: 3,
++                            width: 1,
++                            steps: 3,
++                            kv_dtype: KvCacheDtype::F16,
++                        },
++                    )
++                    .unwrap()
++                })
++                .collect();
++            let allocation_count = backend.memory_accounting().allocations;
++            backend.fail_allocations_after(0);
++            for step in 0..3 {
++                let tokens = std::array::from_fn::<_, 5, _>(|r| (r + step + 1) as u32);
++                batch.step(&mut backend, &weights, Some(&tokens)).unwrap();
++                let actual = logits(&mut backend, &batch);
++                for (r, one) in scalar.iter_mut().enumerate() {
++                    one.step(&mut backend, &weights, Some(&tokens[r..r + 1]))
++                        .unwrap();
++                    let expected = logits(&mut backend, one);
++                    let row = &actual[r * batch.vocabulary..(r + 1) * batch.vocabulary];
++                    for (a, b) in row.iter().zip(expected) {
++                        assert!((a - b).abs() < 1e-5, "row {r}, step {step}: {a} != {b}");
++                    }
++                }
++            }
++            assert_eq!(backend.memory_accounting().allocations, allocation_count);
++        });
++    }
++}
+diff --git a/crates/leone/src/runtime.rs b/crates/leone/src/runtime.rs
+index b228f5ac..d04970c7 100644
+--- a/crates/leone/src/runtime.rs
++++ b/crates/leone/src/runtime.rs
+@@ -33,8 +33,11 @@ use session_state::{HibernatedBuffers, HibernatedSequenceState, ModelIdentity, S
+ mod output_context;
+ pub use output_context::GenerationOutputContext;
+ 
++#[path = "runtime_e5.rs"]
++mod e5;
+ #[path = "runtime_hybrid.rs"]
+ mod hybrid;
++pub use e5::{E5Config, E5Session};
+ 
+ #[cfg(test)]
+ #[path = "runtime_batch_attention_tests.rs"]
+diff --git a/crates/leone/src/runtime_e5.rs b/crates/leone/src/runtime_e5.rs
+new file mode 100644
+index 00000000..51d1775c
+--- /dev/null
++++ b/crates/leone/src/runtime_e5.rs
+@@ -0,0 +1,40 @@
++use super::*;
++pub use crate::model::hybrid_forward::e5::{E5Config, E5Session};
++
++impl<B: Backend> Runtime<B> {
++    /// Allocates shared zero KV, private suffixes and recurrent state, and warms eager scratch.
++    pub fn e5_prepare(&mut self, config: E5Config) -> Result<E5Session<B>, RuntimeError> {
++        Ok(E5Session::prepare(
++            &mut self.backend,
++            &self.model.weights,
++            config,
++        )?)
++    }
++
++    /// Enqueues one step; None consumes the token IDs already on device.
++    pub fn e5_step(
++        &mut self,
++        session: &mut E5Session<B>,
++        tokens: Option<&[u32]>,
++    ) -> Result<(), RuntimeError> {
++        Ok(session.step(&mut self.backend, &self.model.weights, tokens)?)
++    }
++
++    pub fn e5_argmax(&mut self, session: &mut E5Session<B>) -> Result<(), RuntimeError> {
++        Ok(session.argmax(&mut self.backend)?)
++    }
++
++    /// Reads all logits and token IDs with one final synchronization.
++    pub fn e5_read(
++        &mut self,
++        session: &E5Session<B>,
++        logits: &mut [f32],
++        tokens: &mut [u32],
++    ) -> Result<(), RuntimeError> {
++        Ok(session.read(&mut self.backend, logits, tokens)?)
++    }
++
++    pub fn e5_vocabulary(&self) -> usize {
++        self.model.weights.token_embedding.shape.rows()
++    }
++}

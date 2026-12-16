@@ -1,0 +1,44 @@
+{
+  "baseline": {
+    "categories": {
+      "generated_fixtures": 3583,
+      "kernels": 14689,
+      "mixed_rust": 1,
+      "non_rust_tests": 21685,
+      "production_native": 1774,
+      "production_rust": 116713,
+      "research_oracles": 19775,
+      "rust_tests": 66236,
+      "static_fixtures": 4842,
+      "tooling": 43039
+    },
+    "physical_lines": 292337
+  },
+  "current": {
+    "categories": {
+      "generated_fixtures": 3583,
+      "kernels": 18116,
+      "non_rust_tests": 23788,
+      "production_native": 7433,
+      "production_rust": 143843,
+      "research_oracles": 20886,
+      "rust_tests": 103761,
+      "static_fixtures": 5655,
+      "tooling": 48388
+    },
+    "physical_lines": 375453
+  },
+  "delta": {
+    "generated_fixtures": 0,
+    "kernels": 3427,
+    "mixed_rust": -1,
+    "non_rust_tests": 2103,
+    "production_native": 5659,
+    "production_rust": 27130,
+    "research_oracles": 1111,
+    "rust_tests": 37525,
+    "static_fixtures": 813,
+    "tooling": 5349
+  },
+  "kind": "source_loc_classification"
+}

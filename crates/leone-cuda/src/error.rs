@@ -47,6 +47,8 @@ pub enum Error {
         context_length: usize,
         max_context: usize,
     },
+    #[error("upload ring is poisoned because copy completion is unknown")]
+    UploadRingPoisoned,
     #[error("CUDA objects belong to different devices")]
     DeviceMismatch,
 }

@@ -1,0 +1,805 @@
+{
+  "schema": "leone-v05-experiment-1",
+  "experiment": "E2",
+  "commands": {
+    "build": [
+      "taskset",
+      "-c",
+      "16-31",
+      "nvcc",
+      "-O3",
+      "-arch=sm_89",
+      "-std=c++17",
+      "-lineinfo",
+      "-Xptxas",
+      "-v",
+      "-Xcompiler",
+      "-fopenmp,-pthread",
+      "-I",
+      "crates/leone-cuda/cuda",
+      "-o",
+      "target/v05_attention/e2_decode_rows",
+      "research/v05_attention/e2_decode_rows.cu"
+    ],
+    "run": [
+      "taskset",
+      "-c",
+      "0-3,12-15",
+      "target/v05_attention/e2_decode_rows"
+    ]
+  },
+  "command_lines": {
+    "build": "taskset -c 16-31 nvcc -O3 -arch=sm_89 -std=c++17 -lineinfo -Xptxas -v -Xcompiler -fopenmp,-pthread -I crates/leone-cuda/cuda -o target/v05_attention/e2_decode_rows research/v05_attention/e2_decode_rows.cu",
+    "run": "taskset -c 0-3,12-15 target/v05_attention/e2_decode_rows"
+  },
+  "git": {
+    "commit": "05cde8bc55fc71275002e92616b852d746c84937",
+    "dirty": false,
+    "status_porcelain": "",
+    "metadata_ok": true
+  },
+  "source_sha256": {
+    "research/v05_attention/e2_decode_rows.cu": "7b342003e0f22af85c799e5f20bb77b4ab671f87c72b6f81cd3ad344194c079e",
+    "research/v05_attention/common.h": "af35a76ac06abf3396b68f71f74076a60f2e639646ddc5bd537b413fce04e54c",
+    "crates/leone-cuda/cuda/attention_rows.cuh": "84b2e2b10c03173fa3bee49bc517e0849bd0b6879ce594aae6ed14f72e7c7c5d",
+    "research/v05_attention/run.py": "24c447824aa4dad6c1f5443170ffe5a7f18b7e67bbf8227005e0c5d64c5b611b"
+  },
+  "nvcc_version": {
+    "command": [
+      "nvcc",
+      "--version"
+    ],
+    "returncode": 0,
+    "stdout": "nvcc: NVIDIA (R) Cuda compiler driver\nCopyright (c) 2005-2026 NVIDIA Corporation\nBuilt on Tue_Sep_01_08:45:21_PDT_2026\nCuda compilation tools, release 13.4, V13.4.92\nBuild cuda_13.4.r13.4/compiler.38855100_0\n",
+    "stderr": ""
+  },
+  "host_cpu_model": "13th Gen Intel(R) Core(TM) i9-13900KS",
+  "nvidia_smi": {
+    "before": {
+      "gpu": {
+        "command": [
+          "nvidia-smi",
+          "--query-gpu=name,driver_version,clocks.sm,clocks.mem,clocks.max.sm,clocks.max.mem,temperature.gpu,power.draw,utilization.gpu,memory.used",
+          "--format=csv,noheader,nounits"
+        ],
+        "returncode": 0,
+        "stdout": "NVIDIA GeForce RTX 4090, 615.78.08, 210, 405, 3150, 10501, 47, 13.00, 0, 283\n",
+        "stderr": ""
+      },
+      "compute_processes": {
+        "command": [
+          "nvidia-smi",
+          "--query-compute-apps=pid,process_name,used_memory",
+          "--format=csv,noheader"
+        ],
+        "returncode": 0,
+        "stdout": "",
+        "stderr": ""
+      }
+    },
+    "after": {
+      "gpu": {
+        "command": [
+          "nvidia-smi",
+          "--query-gpu=name,driver_version,clocks.sm,clocks.mem,clocks.max.sm,clocks.max.mem,temperature.gpu,power.draw,utilization.gpu,memory.used",
+          "--format=csv,noheader,nounits"
+        ],
+        "returncode": 0,
+        "stdout": "NVIDIA GeForce RTX 4090, 615.78.08, 2700, 10251, 3150, 10501, 49, 66.11, 0, 283\n",
+        "stderr": ""
+      },
+      "compute_processes": {
+        "command": [
+          "nvidia-smi",
+          "--query-compute-apps=pid,process_name,used_memory",
+          "--format=csv,noheader"
+        ],
+        "returncode": 0,
+        "stdout": "",
+        "stderr": ""
+      }
+    },
+    "gpu_idle": true
+  },
+  "gpu_idle": true,
+  "build": {
+    "command": [
+      "taskset",
+      "-c",
+      "16-31",
+      "nvcc",
+      "-O3",
+      "-arch=sm_89",
+      "-std=c++17",
+      "-lineinfo",
+      "-Xptxas",
+      "-v",
+      "-Xcompiler",
+      "-fopenmp,-pthread",
+      "-I",
+      "crates/leone-cuda/cuda",
+      "-o",
+      "target/v05_attention/e2_decode_rows",
+      "research/v05_attention/e2_decode_rows.cu"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": "ptxas info    : 0 bytes gmem\nptxas info    : Compiling entry function '_ZN10experiment12plant_spikesEP6__halfjjPKf' for 'sm_89'\nptxas info    : Function properties for _ZN10experiment12plant_spikesEP6__halfjjPKf\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 10 registers, used 0 barriers, 376 bytes cmem[0]\nptxas info    : Compile time = 1.796 ms\nptxas info    : Compiling entry function '_ZN10experiment9fill_halfEP6__halfmmm' for 'sm_89'\nptxas info    : Function properties for _ZN10experiment9fill_halfEP6__halfmmm\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 10 registers, used 0 barriers, 384 bytes cmem[0]\nptxas info    : Compile time = 2.759 ms\nptxas info    : Compiling entry function '_ZN10experiment10fill_queryEPfmmm' for 'sm_89'\nptxas info    : Function properties for _ZN10experiment10fill_queryEPfmmm\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 12 registers, used 0 barriers, 384 bytes cmem[0]\nptxas info    : Compile time = 2.526 ms\nptxas info    : Compiling entry function '_ZN21attention_rows_detail14partial_kernelILi256ELi1EEEv17AttentionRowsArgsf' for 'sm_89'\nptxas info    : Function properties for _ZN21attention_rows_detail14partial_kernelILi256ELi1EEEv17AttentionRowsArgsf\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 106 registers, used 1 barriers, 452 bytes cmem[0]\nptxas info    : Compile time = 57.680 ms\nptxas info    : Compiling entry function '_ZN21attention_rows_detail14partial_kernelILi256ELi2EEEv17AttentionRowsArgsf' for 'sm_89'\nptxas info    : Function properties for _ZN21attention_rows_detail14partial_kernelILi256ELi2EEEv17AttentionRowsArgsf\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 122 registers, used 1 barriers, 452 bytes cmem[0]\nptxas info    : Compile time = 105.816 ms\nptxas info    : Compiling entry function '_ZN21attention_rows_detail14partial_kernelILi256ELi3EEEv17AttentionRowsArgsf' for 'sm_89'\nptxas info    : Function properties for _ZN21attention_rows_detail14partial_kernelILi256ELi3EEEv17AttentionRowsArgsf\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 162 registers, used 1 barriers, 452 bytes cmem[0]\nptxas info    : Compile time = 182.537 ms\nptxas info    : Compiling entry function '_ZN21attention_rows_detail14partial_kernelILi256ELi4EEEv17AttentionRowsArgsf' for 'sm_89'\nptxas info    : Function properties for _ZN21attention_rows_detail14partial_kernelILi256ELi4EEEv17AttentionRowsArgsf\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 179 registers, used 1 barriers, 452 bytes cmem[0], 16 bytes cmem[2]\nptxas info    : Compile time = 290.849 ms\nptxas info    : Compiling entry function '_ZN21attention_rows_detail14combine_kernelILi256EEEv17AttentionRowsArgs' for 'sm_89'\nptxas info    : Function properties for _ZN21attention_rows_detail14combine_kernelILi256EEEv17AttentionRowsArgs\n    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 36 registers, used 0 barriers, 448 bytes cmem[0]\nptxas info    : Compile time = 18.524 ms\n"
+  },
+  "compiler_resources": [
+    {
+      "mangled_name": "_ZN10experiment12plant_spikesEP6__halfjjPKf",
+      "name": "experiment::plant_spikes(__half*, unsigned int, unsigned int, float const*)",
+      "registers": 10,
+      "spill_store_bytes": 0,
+      "spill_load_bytes": 0,
+      "shared_memory_bytes": 0,
+      "stack_frame_bytes": 0,
+      "cmem_bytes": {
+        "0": 376
+      }
+    },
+    {
+      "mangled_name": "_ZN10experiment9fill_halfEP6__halfmmm",
+      "name": "experiment::fill_half(__half*, unsigned long, unsigned long, unsigned long)",
+      "registers": 10,
+      "spill_store_bytes": 0,
+      "spill_load_bytes": 0,
+      "shared_memory_bytes": 0,
+      "stack_frame_bytes": 0,
+      "cmem_bytes": {
+        "0": 384
+      }
+    },
+    {
+      "mangled_name": "_ZN10experiment10fill_queryEPfmmm",
+      "name": "experiment::fill_query(float*, unsigned long, unsigned long, unsigned long)",
+      "registers": 12,
+      "spill_store_bytes": 0,
+      "spill_load_bytes": 0,
+      "shared_memory_bytes": 0,
+      "stack_frame_bytes": 0,
+      "cmem_bytes": {
+        "0": 384
+      }
+    },
+    {
+      "mangled_name": "_ZN21attention_rows_detail14partial_kernelILi256ELi1EEEv17AttentionRowsArgsf",
+      "name": "void attention_rows_detail::partial_kernel<256, 1>(AttentionRowsArgs, float)",
+      "registers": 106,
+      "spill_store_bytes": 0,
+      "spill_load_bytes": 0,
+      "shared_memory_bytes": 0,
+      "stack_frame_bytes": 0,
+      "cmem_bytes": {
+        "0": 452
+      }
+    },
+    {
+      "mangled_name": "_ZN21attention_rows_detail14partial_kernelILi256ELi2EEEv17AttentionRowsArgsf",
+      "name": "void attention_rows_detail::partial_kernel<256, 2>(AttentionRowsArgs, float)",
+      "registers": 122,
+      "spill_store_bytes": 0,
+      "spill_load_bytes": 0,
+      "shared_memory_bytes": 0,
+      "stack_frame_bytes": 0,
+      "cmem_bytes": {
+        "0": 452
+      }
+    },
+    {
+      "mangled_name": "_ZN21attention_rows_detail14partial_kernelILi256ELi3EEEv17AttentionRowsArgsf",
+      "name": "void attention_rows_detail::partial_kernel<256, 3>(AttentionRowsArgs, float)",
+      "registers": 162,
+      "spill_store_bytes": 0,
+      "spill_load_bytes": 0,
+      "shared_memory_bytes": 0,
+      "stack_frame_bytes": 0,
+      "cmem_bytes": {
+        "0": 452
+      }
+    },
+    {
+      "mangled_name": "_ZN21attention_rows_detail14partial_kernelILi256ELi4EEEv17AttentionRowsArgsf",
+      "name": "void attention_rows_detail::partial_kernel<256, 4>(AttentionRowsArgs, float)",
+      "registers": 179,
+      "spill_store_bytes": 0,
+      "spill_load_bytes": 0,
+      "shared_memory_bytes": 0,
+      "stack_frame_bytes": 0,
+      "cmem_bytes": {
+        "0": 452,
+        "2": 16
+      }
+    },
+    {
+      "mangled_name": "_ZN21attention_rows_detail14combine_kernelILi256EEEv17AttentionRowsArgs",
+      "name": "void attention_rows_detail::combine_kernel<256>(AttentionRowsArgs)",
+      "registers": 36,
+      "spill_store_bytes": 0,
+      "spill_load_bytes": 0,
+      "shared_memory_bytes": 0,
+      "stack_frame_bytes": 0,
+      "cmem_bytes": {
+        "0": 448
+      }
+    }
+  ],
+  "run": {
+    "command": [
+      "taskset",
+      "-c",
+      "0-3,12-15",
+      "target/v05_attention/e2_decode_rows"
+    ],
+    "returncode": 0,
+    "stdout": "{\"experiment\":\"E2\",\"mode\":\"both\",\"quality\":\"verified\",\"checks\":[{\"name\":\"oracle_self_test\",\"pass\":true,\"max_abs_error\":3.3306690738754696e-16,\"tolerance\":9.9999999999999998e-13,\"checked_elements\":16384},{\"name\":\"planner_self_test\",\"pass\":true},{\"name\":\"mixed_spans\",\"kind\":\"oracle\",\"pass\":true,\"finite\":true,\"max_abs_error\":5.7151282020773131e-07,\"mean_abs_error\":3.9486362931104074e-08,\"checked_rows\":[0,1,2,3,4],\"checked_heads\":16,\"checked_elements\":20480},{\"name\":\"mixed_spans/shared_zero/row_0\",\"kind\":\"bitwise\",\"pass\":true},{\"name\":\"mixed_spans/shared_zero/row_1\",\"kind\":\"bitwise\",\"pass\":true},{\"name\":\"mixed_spans/shared_zero/row_2\",\"kind\":\"bitwise\",\"pass\":true},{\"name\":\"mixed_spans/shared_zero/row_3\",\"kind\":\"bitwise\",\"pass\":true},{\"name\":\"mixed_spans/shared_zero/row_4\",\"kind\":\"bitwise\",\"pass\":true},{\"name\":\"mixed_spans/reversed/row_4\",\"kind\":\"bitwise\",\"pass\":true},{\"name\":\"mixed_spans/reversed/row_3\",\"kind\":\"bitwise\",\"pass\":true},{\"name\":\"mixed_spans/reversed/row_2\",\"kind\":\"bitwise\",\"pass\":true},{\"name\":\"mixed_spans/reversed/row_1\",\"kind\":\"bitwise\",\"pass\":true},{\"name\":\"mixed_spans/reversed/row_0\",\"kind\":\"bitwise\",\"pass\":true},{\"name\":\"mixed_spans/removed/row_0\",\"kind\":\"bitwise\",\"pass\":true},{\"name\":\"mixed_spans/removed/row_2\",\"kind\":\"bitwise\",\"pass\":true},{\"name\":\"mixed_spans/removed/row_4\",\"kind\":\"bitwise\",\"pass\":true},{\"name\":\"mixed_spans/alone/row_0\",\"kind\":\"bitwise\",\"pass\":true},{\"name\":\"mixed_spans/alone/row_1\",\"kind\":\"bitwise\",\"pass\":true},{\"name\":\"mixed_spans/alone/row_2\",\"kind\":\"bitwise\",\"pass\":true},{\"name\":\"mixed_spans/alone/row_3\",\"kind\":\"bitwise\",\"pass\":true},{\"name\":\"mixed_spans/alone/row_4\",\"kind\":\"bitwise\",\"pass\":true},{\"name\":\"prefix_131072_rows_1_suffix_0\",\"kind\":\"oracle\",\"pass\":true,\"finite\":true,\"max_abs_error\":7.6180573409852931e-09,\"mean_abs_error\":7.6044538764004186e-10,\"checked_rows\":[0],\"checked_heads\":16,\"checked_elements\":4096},{\"name\":\"prefix_131072_rows_5_suffix_0\",\"kind\":\"oracle\",\"pass\":true,\"finite\":true,\"max_abs_error\":1.2176689698911725e-07,\"mean_abs_error\":7.8859272582204591e-09,\"checked_rows\":[0,1,2,3,4],\"checked_heads\":16,\"checked_elements\":20480},{\"name\":\"prefix_131072_rows_1_suffix_512\",\"kind\":\"oracle\",\"pass\":true,\"finite\":true,\"max_abs_error\":7.6089832672446289e-09,\"mean_abs_error\":7.590702732391149e-10,\"checked_rows\":[0],\"checked_heads\":16,\"checked_elements\":4096},{\"name\":\"prefix_131072_rows_5_suffix_512\",\"kind\":\"oracle\",\"pass\":true,\"finite\":true,\"max_abs_error\":1.2261817102302008e-07,\"mean_abs_error\":7.8522461234150252e-09,\"checked_rows\":[0,1,2,3,4],\"checked_heads\":16,\"checked_elements\":20480},{\"name\":\"prefix_131072_rows_5_suffix_512/shared_zero/row_0\",\"kind\":\"bitwise\",\"pass\":true},{\"name\":\"prefix_131072_rows_5_suffix_512/shared_zero/row_1\",\"kind\":\"bitwise\",\"pass\":true},{\"name\":\"prefix_131072_rows_5_suffix_512/shared_zero/row_2\",\"kind\":\"bitwise\",\"pass\":true},{\"name\":\"prefix_131072_rows_5_suffix_512/shared_zero/row_3\",\"kind\":\"bitwise\",\"pass\":true},{\"name\":\"prefix_131072_rows_5_suffix_512/shared_zero/row_4\",\"kind\":\"bitwise\",\"pass\":true},{\"name\":\"prefix_131072_rows_1_suffix_1024\",\"kind\":\"oracle\",\"pass\":true,\"finite\":true,\"max_abs_error\":7.5386874471899609e-09,\"mean_abs_error\":7.5536777629645327e-10,\"checked_rows\":[0],\"checked_heads\":16,\"checked_elements\":4096},{\"name\":\"prefix_131072_rows_5_suffix_1024\",\"kind\":\"oracle\",\"pass\":true,\"finite\":true,\"max_abs_error\":1.2409676459351759e-07,\"mean_abs_error\":7.8742303264980118e-09,\"checked_rows\":[0,1,2,3,4],\"checked_heads\":16,\"checked_elements\":20480}],\"timings\":[{\"rows\":1,\"prefix_tokens\":131072,\"suffix_tokens\":0,\"shared_tokens\":131072,\"layers\":8,\"warmup_passes\":2,\"repetitions\":5,\"samples_us\":[580.09600639343262,579.20002937316895,579.2120099067688,579.73200082778931,579.24801111221313],\"median_us\":579.24801111221313,\"min_us\":579.20002937316895,\"max_us\":580.09600639343262,\"bytes_per_call\":537927680,\"effective_tb_s\":0.92866556238514475,\"shared_work_items\":128,\"private_work_items\":0,\"grid_size\":128,\"split_counts\":[32],\"split_capacity\":32,\"tile_tokens\":32,\"target_splits\":32,\"min_split_tiles\":8},{\"rows\":5,\"prefix_tokens\":131072,\"suffix_tokens\":0,\"shared_tokens\":131072,\"layers\":8,\"warmup_passes\":2,\"repetitions\":5,\"samples_us\":[599.68000650405884,599.16001558303833,598.28799962997437,598.91200065612793,598.14399480819702],\"median_us\":598.91200065612793,\"min_us\":598.14399480819702,\"max_us\":599.68000650405884,\"bytes_per_call\":542154752,\"effective_tb_s\":0.90523274104718476,\"shared_work_items\":128,\"private_work_items\":0,\"grid_size\":128,\"split_counts\":[32,32,32,32,32],\"split_capacity\":32,\"tile_tokens\":32,\"target_splits\":32,\"min_split_tiles\":8},{\"rows\":1,\"prefix_tokens\":131072,\"suffix_tokens\":512,\"shared_tokens\":131584,\"layers\":8,\"warmup_passes\":2,\"repetitions\":5,\"samples_us\":[581.37601613998413,580.81597089767456,580.951988697052,581.37601613998413,581.10398054122925],\"median_us\":581.10398054122925,\"min_us\":580.81597089767456,\"max_us\":581.37601613998413,\"bytes_per_call\":540090880,\"effective_tb_s\":0.92942209670801013,\"shared_work_items\":136,\"private_work_items\":0,\"grid_size\":136,\"split_counts\":[34],\"split_capacity\":34,\"tile_tokens\":32,\"target_splits\":32,\"min_split_tiles\":8},{\"rows\":5,\"prefix_tokens\":131072,\"suffix_tokens\":512,\"shared_tokens\":131072,\"layers\":8,\"warmup_passes\":2,\"repetitions\":5,\"samples_us\":[606.59199953079224,607.36000537872314,605.93998432159424,605.95202445983887,607.00798034667969],\"median_us\":606.59199953079224,\"min_us\":605.93998432159424,\"max_us\":607.36000537872314,\"bytes_per_call\":552970752,\"effective_tb_s\":0.91160244847892968,\"shared_work_items\":128,\"private_work_items\":40,\"grid_size\":168,\"split_counts\":[34,34,34,34,34],\"split_capacity\":34,\"tile_tokens\":32,\"target_splits\":32,\"min_split_tiles\":8},{\"rows\":1,\"prefix_tokens\":131072,\"suffix_tokens\":1024,\"shared_tokens\":132096,\"layers\":8,\"warmup_passes\":2,\"repetitions\":5,\"samples_us\":[583.67997407913208,582.89599418640137,583.44799280166626,582.78399705886841,583.01198482513428],\"median_us\":583.01198482513428,\"min_us\":582.78399705886841,\"max_us\":583.67997407913208,\"bytes_per_call\":542254080,\"effective_tb_s\":0.93009079421007268,\"shared_work_items\":144,\"private_work_items\":0,\"grid_size\":144,\"split_counts\":[36],\"split_capacity\":36,\"tile_tokens\":32,\"target_splits\":32,\"min_split_tiles\":8},{\"rows\":5,\"prefix_tokens\":131072,\"suffix_tokens\":1024,\"shared_tokens\":131072,\"layers\":8,\"warmup_passes\":2,\"repetitions\":5,\"samples_us\":[612.72799968719482,614.40002918243408,614.65597152709961,614.91197347640991,614.35997486114502],\"median_us\":614.40002918243408,\"min_us\":612.72799968719482,\"max_us\":614.91197347640991,\"bytes_per_call\":563786752,\"effective_tb_s\":0.91762162308197825,\"shared_work_items\":128,\"private_work_items\":80,\"grid_size\":208,\"split_counts\":[36,36,36,36,36],\"split_capacity\":36,\"tile_tokens\":32,\"target_splits\":32,\"min_split_tiles\":8}],\"errors\":[],\"correctness_complete\":true,\"timing_complete\":true,\"timing_skipped\":false,\"tolerances\":{\"max_abs_error\":1.0000000000000001e-05,\"bitwise\":0},\"criteria\":{\"minimum_tb_s\":0.80000000000000004,\"maximum_time_ratio\":1.1000000000000001,\"shapes\":[{\"suffix_tokens\":0,\"rate_pass\":true,\"time_pass\":true,\"time_ratio\":1.0339474442150574},{\"suffix_tokens\":512,\"rate_pass\":true,\"time_pass\":true,\"time_ratio\":1.0438613739417582},{\"suffix_tokens\":1024,\"rate_pass\":true,\"time_pass\":true,\"time_ratio\":1.0538377343421408}]},\"summary\":{\"oracle_pass\":true,\"correctness_pass\":true,\"performance_pass\":true,\"overall_pass\":true}}\n",
+    "stderr": ""
+  },
+  "result": {
+    "experiment": "E2",
+    "mode": "both",
+    "quality": "verified",
+    "checks": [
+      {
+        "name": "oracle_self_test",
+        "pass": true,
+        "max_abs_error": 3.3306690738754696e-16,
+        "tolerance": 1e-12,
+        "checked_elements": 16384
+      },
+      {
+        "name": "planner_self_test",
+        "pass": true
+      },
+      {
+        "name": "mixed_spans",
+        "kind": "oracle",
+        "pass": true,
+        "finite": true,
+        "max_abs_error": 5.715128202077313e-07,
+        "mean_abs_error": 3.9486362931104074e-08,
+        "checked_rows": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "checked_heads": 16,
+        "checked_elements": 20480
+      },
+      {
+        "name": "mixed_spans/shared_zero/row_0",
+        "kind": "bitwise",
+        "pass": true
+      },
+      {
+        "name": "mixed_spans/shared_zero/row_1",
+        "kind": "bitwise",
+        "pass": true
+      },
+      {
+        "name": "mixed_spans/shared_zero/row_2",
+        "kind": "bitwise",
+        "pass": true
+      },
+      {
+        "name": "mixed_spans/shared_zero/row_3",
+        "kind": "bitwise",
+        "pass": true
+      },
+      {
+        "name": "mixed_spans/shared_zero/row_4",
+        "kind": "bitwise",
+        "pass": true
+      },
+      {
+        "name": "mixed_spans/reversed/row_4",
+        "kind": "bitwise",
+        "pass": true
+      },
+      {
+        "name": "mixed_spans/reversed/row_3",
+        "kind": "bitwise",
+        "pass": true
+      },
+      {
+        "name": "mixed_spans/reversed/row_2",
+        "kind": "bitwise",
+        "pass": true
+      },
+      {
+        "name": "mixed_spans/reversed/row_1",
+        "kind": "bitwise",
+        "pass": true
+      },
+      {
+        "name": "mixed_spans/reversed/row_0",
+        "kind": "bitwise",
+        "pass": true
+      },
+      {
+        "name": "mixed_spans/removed/row_0",
+        "kind": "bitwise",
+        "pass": true
+      },
+      {
+        "name": "mixed_spans/removed/row_2",
+        "kind": "bitwise",
+        "pass": true
+      },
+      {
+        "name": "mixed_spans/removed/row_4",
+        "kind": "bitwise",
+        "pass": true
+      },
+      {
+        "name": "mixed_spans/alone/row_0",
+        "kind": "bitwise",
+        "pass": true
+      },
+      {
+        "name": "mixed_spans/alone/row_1",
+        "kind": "bitwise",
+        "pass": true
+      },
+      {
+        "name": "mixed_spans/alone/row_2",
+        "kind": "bitwise",
+        "pass": true
+      },
+      {
+        "name": "mixed_spans/alone/row_3",
+        "kind": "bitwise",
+        "pass": true
+      },
+      {
+        "name": "mixed_spans/alone/row_4",
+        "kind": "bitwise",
+        "pass": true
+      },
+      {
+        "name": "prefix_131072_rows_1_suffix_0",
+        "kind": "oracle",
+        "pass": true,
+        "finite": true,
+        "max_abs_error": 7.618057340985293e-09,
+        "mean_abs_error": 7.604453876400419e-10,
+        "checked_rows": [
+          0
+        ],
+        "checked_heads": 16,
+        "checked_elements": 4096
+      },
+      {
+        "name": "prefix_131072_rows_5_suffix_0",
+        "kind": "oracle",
+        "pass": true,
+        "finite": true,
+        "max_abs_error": 1.2176689698911725e-07,
+        "mean_abs_error": 7.885927258220459e-09,
+        "checked_rows": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "checked_heads": 16,
+        "checked_elements": 20480
+      },
+      {
+        "name": "prefix_131072_rows_1_suffix_512",
+        "kind": "oracle",
+        "pass": true,
+        "finite": true,
+        "max_abs_error": 7.608983267244629e-09,
+        "mean_abs_error": 7.590702732391149e-10,
+        "checked_rows": [
+          0
+        ],
+        "checked_heads": 16,
+        "checked_elements": 4096
+      },
+      {
+        "name": "prefix_131072_rows_5_suffix_512",
+        "kind": "oracle",
+        "pass": true,
+        "finite": true,
+        "max_abs_error": 1.2261817102302008e-07,
+        "mean_abs_error": 7.852246123415025e-09,
+        "checked_rows": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "checked_heads": 16,
+        "checked_elements": 20480
+      },
+      {
+        "name": "prefix_131072_rows_5_suffix_512/shared_zero/row_0",
+        "kind": "bitwise",
+        "pass": true
+      },
+      {
+        "name": "prefix_131072_rows_5_suffix_512/shared_zero/row_1",
+        "kind": "bitwise",
+        "pass": true
+      },
+      {
+        "name": "prefix_131072_rows_5_suffix_512/shared_zero/row_2",
+        "kind": "bitwise",
+        "pass": true
+      },
+      {
+        "name": "prefix_131072_rows_5_suffix_512/shared_zero/row_3",
+        "kind": "bitwise",
+        "pass": true
+      },
+      {
+        "name": "prefix_131072_rows_5_suffix_512/shared_zero/row_4",
+        "kind": "bitwise",
+        "pass": true
+      },
+      {
+        "name": "prefix_131072_rows_1_suffix_1024",
+        "kind": "oracle",
+        "pass": true,
+        "finite": true,
+        "max_abs_error": 7.538687447189961e-09,
+        "mean_abs_error": 7.553677762964533e-10,
+        "checked_rows": [
+          0
+        ],
+        "checked_heads": 16,
+        "checked_elements": 4096
+      },
+      {
+        "name": "prefix_131072_rows_5_suffix_1024",
+        "kind": "oracle",
+        "pass": true,
+        "finite": true,
+        "max_abs_error": 1.240967645935176e-07,
+        "mean_abs_error": 7.874230326498012e-09,
+        "checked_rows": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "checked_heads": 16,
+        "checked_elements": 20480
+      }
+    ],
+    "timings": [
+      {
+        "rows": 1,
+        "prefix_tokens": 131072,
+        "suffix_tokens": 0,
+        "shared_tokens": 131072,
+        "layers": 8,
+        "warmup_passes": 2,
+        "repetitions": 5,
+        "samples_us": [
+          580.0960063934326,
+          579.200029373169,
+          579.2120099067688,
+          579.7320008277893,
+          579.2480111122131
+        ],
+        "median_us": 579.2480111122131,
+        "min_us": 579.200029373169,
+        "max_us": 580.0960063934326,
+        "bytes_per_call": 537927680,
+        "effective_tb_s": 0.9286655623851447,
+        "shared_work_items": 128,
+        "private_work_items": 0,
+        "grid_size": 128,
+        "split_counts": [
+          32
+        ],
+        "split_capacity": 32,
+        "tile_tokens": 32,
+        "target_splits": 32,
+        "min_split_tiles": 8
+      },
+      {
+        "rows": 5,
+        "prefix_tokens": 131072,
+        "suffix_tokens": 0,
+        "shared_tokens": 131072,
+        "layers": 8,
+        "warmup_passes": 2,
+        "repetitions": 5,
+        "samples_us": [
+          599.6800065040588,
+          599.1600155830383,
+          598.2879996299744,
+          598.9120006561279,
+          598.143994808197
+        ],
+        "median_us": 598.9120006561279,
+        "min_us": 598.143994808197,
+        "max_us": 599.6800065040588,
+        "bytes_per_call": 542154752,
+        "effective_tb_s": 0.9052327410471848,
+        "shared_work_items": 128,
+        "private_work_items": 0,
+        "grid_size": 128,
+        "split_counts": [
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "split_capacity": 32,
+        "tile_tokens": 32,
+        "target_splits": 32,
+        "min_split_tiles": 8
+      },
+      {
+        "rows": 1,
+        "prefix_tokens": 131072,
+        "suffix_tokens": 512,
+        "shared_tokens": 131584,
+        "layers": 8,
+        "warmup_passes": 2,
+        "repetitions": 5,
+        "samples_us": [
+          581.3760161399841,
+          580.8159708976746,
+          580.951988697052,
+          581.3760161399841,
+          581.1039805412292
+        ],
+        "median_us": 581.1039805412292,
+        "min_us": 580.8159708976746,
+        "max_us": 581.3760161399841,
+        "bytes_per_call": 540090880,
+        "effective_tb_s": 0.9294220967080101,
+        "shared_work_items": 136,
+        "private_work_items": 0,
+        "grid_size": 136,
+        "split_counts": [
+          34
+        ],
+        "split_capacity": 34,
+        "tile_tokens": 32,
+        "target_splits": 32,
+        "min_split_tiles": 8
+      },
+      {
+        "rows": 5,
+        "prefix_tokens": 131072,
+        "suffix_tokens": 512,
+        "shared_tokens": 131072,
+        "layers": 8,
+        "warmup_passes": 2,
+        "repetitions": 5,
+        "samples_us": [
+          606.5919995307922,
+          607.3600053787231,
+          605.9399843215942,
+          605.9520244598389,
+          607.0079803466797
+        ],
+        "median_us": 606.5919995307922,
+        "min_us": 605.9399843215942,
+        "max_us": 607.3600053787231,
+        "bytes_per_call": 552970752,
+        "effective_tb_s": 0.9116024484789297,
+        "shared_work_items": 128,
+        "private_work_items": 40,
+        "grid_size": 168,
+        "split_counts": [
+          34,
+          34,
+          34,
+          34,
+          34
+        ],
+        "split_capacity": 34,
+        "tile_tokens": 32,
+        "target_splits": 32,
+        "min_split_tiles": 8
+      },
+      {
+        "rows": 1,
+        "prefix_tokens": 131072,
+        "suffix_tokens": 1024,
+        "shared_tokens": 132096,
+        "layers": 8,
+        "warmup_passes": 2,
+        "repetitions": 5,
+        "samples_us": [
+          583.6799740791321,
+          582.8959941864014,
+          583.4479928016663,
+          582.7839970588684,
+          583.0119848251343
+        ],
+        "median_us": 583.0119848251343,
+        "min_us": 582.7839970588684,
+        "max_us": 583.6799740791321,
+        "bytes_per_call": 542254080,
+        "effective_tb_s": 0.9300907942100727,
+        "shared_work_items": 144,
+        "private_work_items": 0,
+        "grid_size": 144,
+        "split_counts": [
+          36
+        ],
+        "split_capacity": 36,
+        "tile_tokens": 32,
+        "target_splits": 32,
+        "min_split_tiles": 8
+      },
+      {
+        "rows": 5,
+        "prefix_tokens": 131072,
+        "suffix_tokens": 1024,
+        "shared_tokens": 131072,
+        "layers": 8,
+        "warmup_passes": 2,
+        "repetitions": 5,
+        "samples_us": [
+          612.7279996871948,
+          614.4000291824341,
+          614.6559715270996,
+          614.9119734764099,
+          614.359974861145
+        ],
+        "median_us": 614.4000291824341,
+        "min_us": 612.7279996871948,
+        "max_us": 614.9119734764099,
+        "bytes_per_call": 563786752,
+        "effective_tb_s": 0.9176216230819783,
+        "shared_work_items": 128,
+        "private_work_items": 80,
+        "grid_size": 208,
+        "split_counts": [
+          36,
+          36,
+          36,
+          36,
+          36
+        ],
+        "split_capacity": 36,
+        "tile_tokens": 32,
+        "target_splits": 32,
+        "min_split_tiles": 8
+      }
+    ],
+    "errors": [],
+    "correctness_complete": true,
+    "timing_complete": true,
+    "timing_skipped": false,
+    "tolerances": {
+      "max_abs_error": 1e-05,
+      "bitwise": 0
+    },
+    "criteria": {
+      "minimum_tb_s": 0.8,
+      "maximum_time_ratio": 1.1,
+      "shapes": [
+        {
+          "suffix_tokens": 0,
+          "rate_pass": true,
+          "time_pass": true,
+          "time_ratio": 1.0339474442150574
+        },
+        {
+          "suffix_tokens": 512,
+          "rate_pass": true,
+          "time_pass": true,
+          "time_ratio": 1.0438613739417582
+        },
+        {
+          "suffix_tokens": 1024,
+          "rate_pass": true,
+          "time_pass": true,
+          "time_ratio": 1.0538377343421408
+        }
+      ]
+    },
+    "summary": {
+      "oracle_pass": true,
+      "correctness_pass": true,
+      "performance_pass": true,
+      "overall_pass": true
+    }
+  },
+  "summary": {
+    "oracle_pass": true,
+    "correctness_pass": true,
+    "performance_pass": true,
+    "overall_pass": true,
+    "timings": [
+      {
+        "median_us": 579.2480111122131,
+        "min_us": 579.200029373169,
+        "max_us": 580.0960063934326,
+        "bytes_per_call": 537927680,
+        "effective_tb_s": 0.9286655623851447,
+        "rows": 1,
+        "suffix_tokens": 0
+      },
+      {
+        "median_us": 598.9120006561279,
+        "min_us": 598.143994808197,
+        "max_us": 599.6800065040588,
+        "bytes_per_call": 542154752,
+        "effective_tb_s": 0.9052327410471848,
+        "rows": 5,
+        "suffix_tokens": 0
+      },
+      {
+        "median_us": 581.1039805412292,
+        "min_us": 580.8159708976746,
+        "max_us": 581.3760161399841,
+        "bytes_per_call": 540090880,
+        "effective_tb_s": 0.9294220967080101,
+        "rows": 1,
+        "suffix_tokens": 512
+      },
+      {
+        "median_us": 606.5919995307922,
+        "min_us": 605.9399843215942,
+        "max_us": 607.3600053787231,
+        "bytes_per_call": 552970752,
+        "effective_tb_s": 0.9116024484789297,
+        "rows": 5,
+        "suffix_tokens": 512
+      },
+      {
+        "median_us": 583.0119848251343,
+        "min_us": 582.7839970588684,
+        "max_us": 583.6799740791321,
+        "bytes_per_call": 542254080,
+        "effective_tb_s": 0.9300907942100727,
+        "rows": 1,
+        "suffix_tokens": 1024
+      },
+      {
+        "median_us": 614.4000291824341,
+        "min_us": 612.7279996871948,
+        "max_us": 614.9119734764099,
+        "bytes_per_call": 563786752,
+        "effective_tb_s": 0.9176216230819783,
+        "rows": 5,
+        "suffix_tokens": 1024
+      }
+    ],
+    "criteria": {
+      "minimum_tb_s": 0.8,
+      "maximum_time_ratio": 1.1,
+      "shapes": [
+        {
+          "suffix_tokens": 0,
+          "rate_pass": true,
+          "time_pass": true,
+          "time_ratio": 1.0339474442150574
+        },
+        {
+          "suffix_tokens": 512,
+          "rate_pass": true,
+          "time_pass": true,
+          "time_ratio": 1.0438613739417582
+        },
+        {
+          "suffix_tokens": 1024,
+          "rate_pass": true,
+          "time_pass": true,
+          "time_ratio": 1.0538377343421408
+        }
+      ]
+    },
+    "harness_values_match": true,
+    "mismatches": []
+  }
+}

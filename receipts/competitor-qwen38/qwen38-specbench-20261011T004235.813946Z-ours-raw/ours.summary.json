@@ -1,0 +1,61 @@
+{
+ "meta": {
+  "label": "ours",
+  "base_url": "http://127.0.0.1:18080",
+  "per_category": 0,
+  "max_tokens": 256,
+  "config": {},
+  "started_utc": "2026-10-11T00:42:39.940458+00:00"
+ },
+ "summary": {
+  "mt_bench": {
+   "n": 80,
+   "decode_tps": 298.6465401554281,
+   "tokens_per_step": 5.215227817745803,
+   "mean_prompt": 80.65,
+   "mean_out": 217.475
+  },
+  "translation": {
+   "n": 80,
+   "decode_tps": 277.818374068504,
+   "tokens_per_step": 4.9731707317073175,
+   "mean_prompt": 47.375,
+   "mean_out": 25.4875
+  },
+  "summarization": {
+   "n": 80,
+   "decode_tps": 264.86518603093634,
+   "tokens_per_step": 4.686685552407932,
+   "mean_prompt": 739.125,
+   "mean_out": 206.8
+  },
+  "qa": {
+   "n": 80,
+   "decode_tps": 237.9933893608668,
+   "tokens_per_step": 4.178950025239778,
+   "mean_prompt": 23.4375,
+   "mean_out": 206.9625
+  },
+  "math_reasoning": {
+   "n": 80,
+   "decode_tps": 513.7423963287815,
+   "tokens_per_step": 8.919377652050919,
+   "mean_prompt": 71.1,
+   "mean_out": 236.475
+  },
+  "rag": {
+   "n": 80,
+   "decode_tps": 341.1488733510443,
+   "tokens_per_step": 5.961065573770492,
+   "mean_prompt": 730.025,
+   "mean_out": 145.45
+  },
+  "overall": {
+   "n": 480,
+   "decode_tps": 309.43773558000237,
+   "tokens_per_step": 5.426947945921233,
+   "mean_prompt": 281.95208333333335,
+   "mean_out": 173.10833333333332
+  }
+ }
+}

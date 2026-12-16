@@ -1,0 +1,51 @@
+{
+  "schema_version": 5,
+  "receipt_id": "6ba7b810-9dad-41d1-80b4-00c04fd430c8",
+  "created_utc": "2026-09-01T00:00:00Z",
+  "corpus": {
+    "name": "synthetic branch equivalence",
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "n_prompts": 1,
+    "n_tokens_scored": 6
+  },
+  "oracle": {
+    "description": "Synthetic single-branch decode through the same engine",
+    "artifact_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "engine": {
+      "name": "fixture",
+      "git_commit": "0000000000000000000000000000000000000000"
+    },
+    "dtype": "f32"
+  },
+  "subject": {
+    "model_artifact": {
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "path": "fixture.gguf"
+    },
+    "engine": {
+      "name": "fixture",
+      "git_commit": "0000000000000000000000000000000000000000"
+    }
+  },
+  "execution": {
+    "backend": "cpu",
+    "platform": "linux-x86_64",
+    "target": "x86_64-unknown-linux-gnu",
+    "profile": "test",
+    "source_tree_dirty": false,
+    "source_commit": "0000000000000000000000000000000000000000"
+  },
+  "sample_count": 6,
+  "branch_equivalence": {
+    "sampler_definition": "leone-sampler-2",
+    "definition": "N-branch decode from one shared prefix against each branch decoded alone through the same engine: per-row sha256-tree-4k-1 equality and sampled-token equality",
+    "digest_definition": "sha256-tree-4k-1",
+    "branches": 2,
+    "context_tokens": 8,
+    "decode_tokens": 3,
+    "compared_rows": 6,
+    "mismatching_rows": 0,
+    "token_mismatches": 0,
+    "first_mismatch": null
+  }
+}

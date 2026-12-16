@@ -2,43 +2,26 @@
 
 from __future__ import annotations
 
-import struct
 from functools import lru_cache
 from typing import Any
 
 from common_oracle import (
-    FNV_OFFSET,
     SplitMix64,
     f16,
     f16_bits,
     f64_sum,
+    input_digest,
+    max_absolute_error,
+    max_relative_error,
+    oracle_digest,
     oracle_exp,
     oracle_sqrt,
-    update,
 )
 
 CASE_FIELDS = (
     "tokens", "query_rows", "query_heads", "kv_heads", "head_dim",
     "tile_tokens", "group_rows", "seed", "shared_prefix",
 )
-
-
-def input_digest(queries: list[float], keys: list[int], values: list[int]) -> str:
-    hash_value = FNV_OFFSET
-    for value in queries:
-        hash_value = update(hash_value, struct.unpack("<I", struct.pack("<f", value))[0], 4)
-    for value in keys:
-        hash_value = update(hash_value, value, 2)
-    for value in values:
-        hash_value = update(hash_value, value, 2)
-    return f"{hash_value:016x}"
-
-
-def oracle_digest(values: list[float]) -> str:
-    hash_value = FNV_OFFSET
-    for value in values:
-        hash_value = update(hash_value, struct.unpack("<Q", struct.pack("<d", value))[0], 8)
-    return f"{hash_value:016x}"
 
 
 def make_inputs(case: dict[str, Any]) -> tuple[list[float], list[int], list[int]]:
@@ -107,28 +90,6 @@ def _cached_case_oracle_values(values: tuple[Any, ...]) -> tuple[float, ...]:
 def case_oracle_values(case: dict[str, Any]) -> list[float]:
     key = tuple(case[field] for field in CASE_FIELDS)
     return list(_cached_case_oracle_values(key))
-
-
-def max_absolute_error(actual: list[float], expected: list[float]) -> float:
-    if len(actual) != len(expected):
-        raise ValueError("output and oracle lengths differ")
-    return max(
-        (abs(float(value) - expected[index]) for index, value in enumerate(actual)),
-        default=0.0,
-    )
-
-
-def max_relative_error(actual: list[float], expected: list[float]) -> float:
-    if len(actual) != len(expected):
-        raise ValueError("output and oracle lengths differ")
-    return max(
-        (
-            abs(float(value) - expected[index])
-            / max(abs(expected[index]), 1.0e-12)
-            for index, value in enumerate(actual)
-        ),
-        default=0.0,
-    )
 
 
 def canonicalize_case(case: dict[str, Any]) -> None:

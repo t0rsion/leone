@@ -17,6 +17,7 @@ allocation counts, and free counts.
 | `backend_scratch` | Kernel scratch and retained batch or verifier buffers |
 | `prefill_scratch` | Prefill activations and backend workspace |
 | `graph_buffer` | Buffers retained for graph execution |
+| `recurrent_state` | Hybrid recurrent and convolution state |
 | `contract_buffer` | Other buffers allocated through the backend contract |
 
 CUDA snapshots cover direct device allocations. They do not measure process RAM
@@ -31,6 +32,11 @@ earlier class peaks remain recorded.
 samples. Samples include `logical_reserved_kv_bytes` separately. The response
 reports dropped event and sample counts when its bounded history fills.
 
+Hybrid admission reserves host space for sequence metadata and session leases
+before the first token. Forks and checkpoints draw on the reservation. When a
+request ends, the tracker releases unused capacity. Retained sessions keep
+their charges until their last owner drops.
+
 Fork shares committed KV segments and copies session activations. Each child
 appends to private storage. A partially used shared segment keeps its physical
 capacity while the child maps only its committed prefix.
@@ -40,6 +46,13 @@ owners. Other sessions can retain shared KV allocations. Waking restores
 independent buffers. Persistent checkpoints store tokens for replay, not KV bytes.
 On Apple silicon, host and device buffers use the same physical memory. A host
 copy does not establish a physical memory saving.
+
+On shared Linux hosts, the automatic host budget uses `MemAvailable` at
+startup. Other processes can consume that RAM later. Set
+`--host-memory-budget-bytes` to limit tracked host allocations and
+`--hibernated-sessions` to limit saved snapshots. Leave room for other
+processes and untracked allocations. Each hibernated branch copies its
+prefix, even when the resident branches share KV.
 
 The lifecycle tests check that session allocation classes rise during use and
 return to their baseline after cancellation, drop, and hibernation. Backend

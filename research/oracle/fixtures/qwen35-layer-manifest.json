@@ -1,0 +1,76 @@
+{
+  "schema": "leone.qwen35.layer-oracle.v1",
+  "status": "executed",
+  "scope": "batch-one FP32 text decoder layers; no tokenizer, logits, quantization, or model loading",
+  "device": "cpu",
+  "torch": "2.14.1",
+  "python": "3.14.8",
+  "sources": {
+    "cache": {
+      "url": "https://raw.githubusercontent.com/huggingface/transformers/536ecc007387a50e77603bb5d92100e9b07514cc/src/transformers/cache_utils.py",
+      "sha256": "2bef552bc39e8a4dc7ddfcf25740e6a4a7c4b836d92f5e56629a8ebfcd9cb246",
+      "definitions": [
+        "CacheLayerMixin",
+        "DynamicLayer",
+        "LinearAttentionCacheLayerMixin",
+        "LinearAttentionLayer",
+        "LinearAttentionAndFullAttentionLayer",
+        "Cache"
+      ]
+    },
+    "model": {
+      "url": "https://raw.githubusercontent.com/huggingface/transformers/536ecc007387a50e77603bb5d92100e9b07514cc/src/transformers/models/qwen3_5/modeling_qwen3_5.py",
+      "sha256": "496958ed2dc0bbf3d2ca0c0368cee9129742f08a79104c0951f505ac29d5a4e0",
+      "definitions": [
+        "Qwen3_5TextRotaryEmbedding",
+        "Qwen3_5RMSNormGated",
+        "apply_mask_to_padding_states",
+        "causal_conv1d_update",
+        "causal_conv1d_fn",
+        "l2norm",
+        "torch_chunk_gated_delta_rule",
+        "torch_recurrent_gated_delta_rule",
+        "Qwen3_5GatedDeltaNet",
+        "rotate_half",
+        "apply_rotary_pos_emb",
+        "repeat_kv",
+        "eager_attention_forward",
+        "Qwen3_5Attention",
+        "Qwen3_5MLP",
+        "Qwen3_5RMSNorm",
+        "Qwen3_5DecoderLayer"
+      ]
+    }
+  },
+  "scripts": {
+    "generate_qwen35_layers.py": "556fbfe7ef43bbd633ea7a500bc2a457fdc0b1cd7e91839c401aa93136134a4b",
+    "qwen35_cases.py": "9b9eeb0dc354e0e7a783b3e3da38244ff43967400df56dd69b41dc76ce263f59",
+    "qwen35_source.py": "31b4810a182ea77dc88f946fc87ffbad945f571996eb097bd55939b435670b8f"
+  },
+  "adaptations": [
+    "whole AST definitions execute unchanged; unrelated definitions and imports are omitted",
+    "optional kernel dispatch and accelerate hook decorators are identity decorators",
+    "gradient checkpointing base is torch.nn.Module; gradients are disabled",
+    "default RoPE uses the unchanged compute_default_rope_parameters; dynamic update decorator is identity",
+    "attention registry selects the unchanged eager attention function",
+    "real pinned DynamicLayer, LinearAttentionLayer, and Cache classes own state",
+    "trace wrappers and module hooks record inputs and outputs without changing tensor values"
+  ],
+  "fixtures": [
+    {
+      "file": "qwen35-recurrent.json",
+      "bytes": 235655,
+      "sha256": "8746c79d62316c2915a587beb744cc034407c5aa2a6825265db2bbef3a0fa567"
+    },
+    {
+      "file": "qwen35-full-attention.json",
+      "bytes": 433073,
+      "sha256": "cabe9d1846f60a8b6e3e2016abdfd422d87efab7477844bfea1dc6762eb618cb"
+    },
+    {
+      "file": "qwen35-head256.json",
+      "bytes": 2049105,
+      "sha256": "dc9646381b4e80c2dc46498828ef176fc8087056c0b2efb8f5db83d106e938b6"
+    }
+  ]
+}

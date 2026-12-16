@@ -1,0 +1,49 @@
+{
+  "files": [
+    {
+      "bytes": 4312,
+      "name": "config.json",
+      "publisher_etag": "706cebd746c4b6f2b1d1f892630867acfdfd3df8",
+      "sha256": "191e0af232104ed8b65258cf3fb2b842e288008baca7633c11b82a1ac7203aab"
+    },
+    {
+      "bytes": 202,
+      "name": "generation_config.json",
+      "publisher_etag": "023756cfadf88e5bf69eefeee3e172f38c448d64",
+      "sha256": "e70c136c1b78ddc1fb0905bac8e733a4dc448d4f852a5dd75143fffc70be550e"
+    },
+    {
+      "bytes": 12809320,
+      "name": "tokenizer.json",
+      "publisher_etag": "0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3",
+      "sha256": "0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3"
+    },
+    {
+      "bytes": 17928,
+      "name": "tokenizer_config.json",
+      "publisher_etag": "5de744b3fca2129d7186979ae47c06be33903243",
+      "sha256": "b11349aafa7cdc6a320767cf7ceb29ed82f7eda5d65e8e0819e76f0ce947bf27"
+    },
+    {
+      "bytes": 3353259,
+      "name": "merges.txt",
+      "publisher_etag": "a494e019ca1502219fd0128658b979e5f05ae8e8",
+      "sha256": "a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d"
+    },
+    {
+      "bytes": 6722759,
+      "name": "vocab.json",
+      "publisher_etag": "0aa0ce0658d60ac4a5d609f4eadb0e8e43514176",
+      "sha256": "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003"
+    },
+    {
+      "bytes": 8952,
+      "name": "chat_template.jinja",
+      "publisher_etag": "c0c686f9c38d70d179fb7b5f5aa7530bc913dda3",
+      "sha256": "c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041"
+    }
+  ],
+  "repository": "Qwen/Qwen3.8-27B",
+  "revision": "1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
+  "schema_version": "leone.qwen38-source-metadata.v1"
+}

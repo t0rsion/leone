@@ -9,6 +9,7 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  RUSTUP_TOOLCHAIN: 1.92.0
 
 jobs:
   check-version:
@@ -41,7 +42,7 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends \
             binutils build-essential ca-certificates curl file git g++ gzip iproute2 jq python3 python3-cryptography pkg-config ripgrep shellcheck unzip \
-            cmake
+            cmake libgmp-dev libmpfr-dev
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -90,16 +91,11 @@ jobs:
       - name: Check the public tree
         run: scripts/check-public-tree.sh
       - name: Check shell scripts
-        run: shellcheck scripts/check-*.sh scripts/package-release.sh scripts/render-release-evidence.sh scripts/study-*.sh tests/test-fetch-llama-cpp.sh scripts/test-package-release.sh scripts/verify-release-archive.sh packaging/*.sh
-      - name: Check source provenance and Python tests
+        run: shellcheck scripts/check*.sh scripts/bench*.sh scripts/*package-release.sh tests/*.sh packaging/*.sh
+      - name: Run the Python and shell tests
         shell: bash
         run: |
-          source_manifest=receipts/source-inputs-v04-prestudy.json
-          python3 scripts/source_inputs.py check \
-            "$(jq -er '.source_commit' "$source_manifest")" \
-            --manifest "$source_manifest"
           python3 -m unittest discover -s tests
-          scripts/test-check-public-tree.sh
           tests/test-fetch-llama-cpp.sh
       - name: Check quantized scalar differential
         run: scripts/check-quantized-differential.sh
@@ -118,19 +114,19 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
       - name: Build release archives
-        run: scripts/package-release.sh --runtime-only
+        run: scripts/package-release.sh
       - name: Record dynamic linkage
         shell: bash
         run: |
           version=${{ needs.check-version.outputs.version }}
-          ldd target/release/leone > "dist/leone-$version-linux-x86_64.linkage.txt" || true
+          ldd target/x86_64-unknown-linux-gnu/release/leone > "dist/leone-$version-linux-x86_64.linkage.txt"
       - name: Check archive hashes and reproducibility
         shell: bash
         run: |
           version=${{ needs.check-version.outputs.version }}
           first=$(mktemp -d)
           cp "dist/leone-$version-linux-x86_64.tar.gz.sha256" "$first/runtime.sha256"
-          scripts/package-release.sh --runtime-only >/dev/null
+          scripts/package-release.sh >/dev/null
           cd dist || exit
           sha256sum -c -- *.sha256
           cmp "$first/runtime.sha256" "leone-$version-linux-x86_64.tar.gz.sha256"
@@ -139,21 +135,21 @@ jobs:
         run: |
           version=${{ needs.check-version.outputs.version }}
           stage=$(mktemp -d)
-          scripts/verify-release-archive.sh "dist/leone-$version-linux-x86_64.tar.gz"
           tar -xzf "dist/leone-$version-linux-x86_64.tar.gz" -C "$stage"
           runtime_root="$stage/leone-$version-linux-x86_64"
-          scripts/check-public-tree.sh "$runtime_root"
           (cd "$runtime_root" && sha256sum -c MANIFEST.sha256)
           test "$("$runtime_root/bin/leone" --version)" = "leone $version"
-          if strings "$runtime_root/bin/leone" | grep -Fq "$GITHUB_WORKSPACE"; then
+          strings "$runtime_root/bin/leone" > "$stage/strings"
+          readelf -d "$runtime_root/bin/leone" > "$stage/dynamic"
+          if grep -Fq "$GITHUB_WORKSPACE" "$stage/strings"; then
             echo "release binary contains the workspace path" >&2
             exit 1
           fi
-          if readelf -d "$runtime_root/bin/leone" | grep -Eq 'RPATH|RUNPATH'; then
+          if grep -Eq 'RPATH|RUNPATH' "$stage/dynamic"; then
             echo "release binary contains a runtime search path" >&2
             exit 1
           fi
-          if ldd "$runtime_root/bin/leone" | grep -q 'not found'; then
+          if grep -q 'not found' "dist/leone-$version-linux-x86_64.linkage.txt"; then
             echo "release binary has an unresolved library" >&2
             exit 1
           fi
@@ -168,7 +164,7 @@ jobs:
 
   darwin-arm64:
     needs: check-version
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -180,35 +176,31 @@ jobs:
       - name: Check the public tree
         run: scripts/check-public-tree.sh
       - name: Build the Darwin archive
-        run: scripts/package-release.sh --platform darwin-arm64 --runtime-only
-        env:
-          LEONE_PACKAGE_EVIDENCE: "0"
+        run: scripts/package-release.sh --platform darwin-arm64
       - name: Verify the archive and Mach-O paths
         shell: bash
         run: |
           version=${{ needs.check-version.outputs.version }}
           archive="dist/leone-$version-darwin-arm64.tar.gz"
-          scripts/verify-release-archive.sh "$archive"
           stage=$(mktemp -d)
           tar -xzf "$archive" -C "$stage"
           runtime_root="$stage/leone-$version-darwin-arm64"
+          (cd dist && "$runtime_root/tools/checksum.sh" -c "leone-$version-darwin-arm64.tar.gz.sha256")
+          (cd "$runtime_root" && tools/checksum.sh -c MANIFEST.sha256)
           binary="$runtime_root/bin/leone"
           users_root=/
           users_root+=Users/
           home_root=/
           home_root+=home/
-          scripts/check-public-tree.sh "$runtime_root"
           file "$binary" | grep -Eq 'Mach-O.*arm64'
-          if strings "$binary" | grep -Eq "$users_root|$home_root|$GITHUB_WORKSPACE"; then
+          strings "$binary" > "$stage/strings"
+          nm -a "$binary" > "$stage/symbols"
+          if grep -Fq -e "$users_root" -e "$home_root" -e "$GITHUB_WORKSPACE" "$stage/strings" "$stage/symbols"; then
             echo "Darwin release binary contains a personal or workspace path" >&2
             exit 1
           fi
-          if nm -a "$binary" 2>/dev/null | grep -Eq "$users_root|$home_root|$GITHUB_WORKSPACE"; then
-            echo "Darwin release symbols contain a personal or workspace path" >&2
-            exit 1
-          fi
           PREFIX="$stage/install" "$runtime_root/install.sh" >/dev/null
-          test -x "$stage/install/bin/leone"
+          test "$("$stage/install/bin/leone" --version)" = "leone $version"
       - uses: actions/upload-artifact@v4
         with:
           name: leone-${{ needs.check-version.outputs.version }}-darwin-arm64

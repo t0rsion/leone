@@ -10,12 +10,17 @@ pub mod backend;
 mod constraint;
 pub mod correctable;
 pub mod cpu;
+pub mod digest;
 pub mod drafter;
+mod hybrid_sequence;
 mod kv;
 pub mod model;
+mod model_memory;
 pub mod multimodal;
 mod penalty;
+pub mod pretrained_draft;
 pub mod progressive;
+pub mod recurrent_state;
 mod runtime;
 pub mod runtime_service;
 mod sampler;
@@ -23,7 +28,8 @@ pub mod scheduler;
 pub mod service;
 pub mod service_metrics;
 pub mod session_archive;
-pub mod state;
+#[doc(hidden)]
+pub mod test_support;
 pub mod tokenizer;
 
 pub use adaptive_draft::{
@@ -31,12 +37,14 @@ pub use adaptive_draft::{
     AdaptiveDrafterConfig, AdaptiveError, AdaptiveProposal, ProposalSource,
 };
 pub use backend::{
-    decode_graph_bucket, AttentionDecodeRow, AttentionShape, Backend, BackendError, BufferLayout,
-    BufferSnapshot, BufferStorage, DecodeOp, DecodeProfile, Determinism, GemvProfile, HostStaging,
-    KvReadSpan, KvReadView, KvWriteSpan, MemoryAccounting, MemoryAllocation, MemoryBudget,
-    MemoryCapacity, MemoryClass, MemoryClassStats, MemoryError, MemoryReservation, MemoryTracker,
-    MemoryTrackerRoot, ModelImportMetrics, Position, PrefillMethod, PrefillNumerics, PrefillPlan,
-    PrefillWorkspace, QuantFormat, QuantMatrix, RopePairing, RopeShape, UntrackedMemory,
+    decode_graph_bucket, AllocationContext, AllocationScope, AttentionDecodeRow, AttentionShape,
+    Backend, BackendError, BackendMemoryObservation, BufferLayout, BufferSnapshot, BufferStorage,
+    CausalConvShape, DecodeOp, DecodeProfile, Determinism, GatedDeltaShape, GatedDeltaStep,
+    GemvProfile, HostStaging, KvReadSpan, KvReadView, KvWriteSpan, MemoryAccounting,
+    MemoryAllocation, MemoryBudget, MemoryCapacity, MemoryClass, MemoryClassStats, MemoryError,
+    MemoryReservation, MemoryTopology, MemoryTracker, MemoryTrackerRoot, ModelImportMetrics,
+    Position, PrefillMethod, PrefillNumerics, PrefillPlan, PrefillWorkspace, QuantFormat,
+    QuantMatrix, RecurrentShape, RopePairing, RopeShape, SampleRow, SampleStatus, UntrackedMemory,
     VectorShape,
 };
 pub use constraint::{ConstraintError, OutputConstraint};
@@ -48,27 +56,43 @@ pub use correctable::{
 };
 pub use cpu::{CpuBackend, CpuBuffer};
 pub use drafter::{Draft, DrafterError, SuffixDrafter};
-pub use model::{LoadedModel, ModelArchitecture, ModelConfig, ModelLoadError};
+pub use hybrid_sequence::{HybridStateError, RowKvAdmissionError};
+pub use model::{
+    LoadedModel, ModelArchitecture, ModelConfig, ModelLoadError, StopTokenSet, TensorClass,
+};
+pub use model_memory::{
+    inspect_dense_model_memory, inspect_hybrid_model_memory, BackendProbeRequired,
+    DenseModelMemory, DenseTargetMemoryPlan, HybridBlockPayload, HybridModelMemory,
+    HybridTargetMemoryPlan,
+};
 pub use multimodal::{ImageDetail, ImageInput, ImageInputError, ImageSource};
 pub use penalty::{Dry, Penalties, PenaltyError, PenaltyWindow};
 pub use progressive::{
     exhaustive_progressive_oracle, ProgressiveCodes, ProgressiveError, ProgressiveOracleStats,
     ProgressiveWidth,
 };
+pub use recurrent_state::{
+    RecurrentCheckpoint, RecurrentRead, RecurrentRound, RecurrentSequence, RecurrentSlab,
+    RecurrentSnapshot, RecurrentStateError, RecurrentWrite,
+};
 pub use runtime::{
-    token_stream_sha256, BatchSession, CancelledPrefill, DecodeBenchmarkRun, DecodeExecution,
-    DecodeProfileMode, GenerateOptions, GeneratedToken, GenerationCheckpoint, GenerationResult,
-    GenerationSession, GenerationStats, GenerationTermination, HibernatedSession, KvCacheDtype,
-    KvCapacityProbe, Logit, LogitCapture, LogitSnapshot, MeasuredRate, PendingPrefill,
-    PrefillBenchmarkRun, PrefillBitwiseComparison, PrefillCharacterization, PrefillKvLayerError,
-    PrefillProgress, ReadyPrefill, Runtime, RuntimeError, SessionFailureEffect, SessionHibernation,
-    SessionReplay, SessionReuseClass, Speculation, SpeculationOutcome, SpeculationStats,
-    VerifyCharacterization, WarmPrefillCharacterization, DEFAULT_PREFILL_CHUNK_TOKENS,
+    session_position_bytes, token_stream_sha256, BatchSession, CancelledPrefill,
+    DecodeBenchmarkRun, DecodeExecution, DecodeProfileMode, GenerateOptions, GeneratedToken,
+    GenerationCheckpoint, GenerationOutputContext, GenerationResult, GenerationSession,
+    GenerationStats, GenerationTermination, HibernatedSession, HybridTailLogitArm,
+    HybridTailLogitReport, KvCacheDtype, KvCapacityProbe, KvSpan, Logit, LogitCapture,
+    LogitDigests, LogitSnapshot, MeasuredRate, PendingPrefill, PrefillBenchmarkRun,
+    PrefillBitwiseComparison, PrefillCharacterization, PrefillKvLayerError, PrefillProgress,
+    ReadyPrefill, RequestWorkspaceBound, Runtime, RuntimeAllocationContexts, RuntimeError,
+    SessionFailureEffect, SessionHibernation, SessionReplay, SessionReuseClass, Speculation,
+    SpeculationOutcome, SpeculationStats, VerifyCharacterization, WarmPrefillCharacterization,
+    DEFAULT_PREFILL_CHUNK_TOKENS,
 };
 pub use sampler::{
-    argmax, correction_residual, distribution, select, select_draft, total_variation, verify,
-    Distribution, Draw, MirostatConfig, MirostatState, Sampler, SamplerError, SamplerRng,
-    Temperature, Truncation, Verdict,
+    argmax, correction_residual, device_eligible, distribution, same_seed_disagreement, select,
+    select_draft, total_variation, verify, Distribution, Draw, MirostatConfig, MirostatState,
+    Sampler, SamplerError, SamplerRng, SamplerRow, SamplerWorkers, Temperature, Truncation,
+    Verdict,
 };
 pub use service_metrics::{
     LatencySummary, Measurement, MeasurementStatus, MetricsConfig, MetricsError,
@@ -77,8 +101,4 @@ pub use service_metrics::{
     SERVICE_METRICS_SCHEMA_VERSION,
 };
 pub use session_archive::{SessionArchive, SessionArchiveError, SESSION_ARCHIVE_SCHEMA_VERSION};
-pub use state::{
-    AllocationId, StateAllocation, StateAllocator, StateError, StateKind, StateLifetime,
-    TransactionId,
-};
 pub use tokenizer::{TokenType, Tokenizer, TokenizerError};

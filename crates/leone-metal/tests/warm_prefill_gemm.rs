@@ -1,8 +1,8 @@
 mod oracle_support;
 mod warm_prefill_support;
 
-use leone::{Backend, BufferLayout, QuantFormat, QuantMatrix};
-use oracle_support::{decode_rows, metal_backend, read_f32, upload_f32};
+use leone::{Backend, BufferLayout, PrefillNumerics, PrefillPlan, QuantFormat, QuantMatrix};
+use oracle_support::{bits_equal, decode_rows, metal_backend, read_f32, upload_f32};
 use warm_prefill_support::{
     f32_bits, f32_gemm_error_bound, f64_gemm, f64_gemm_abs, finite_values,
     prepare_decode_equivalent, quantized_matrix,
@@ -34,11 +34,78 @@ fn decode_equivalent_gemm_matches_repeated_gemv_at_production_tail_sizes() {
         (8_192, 128),
         (8_192, 129),
     ];
-    for format in [QuantFormat::Q4K, QuantFormat::Q6K] {
+    for format in [QuantFormat::Q4K, QuantFormat::Q6K, QuantFormat::Q8Zero] {
         for &(columns, tokens) in &cases {
             assert_gemm_case(&mut metal, format, columns, tokens);
         }
     }
+}
+
+#[test]
+fn prefill_gemm_accepts_capacity_buffers() {
+    let Some(mut metal) = metal_backend() else {
+        return;
+    };
+    assert!(metal.decode_equivalent_prefill_supported());
+    for numerics in [
+        PrefillNumerics::BackendPreferred,
+        PrefillNumerics::DecodeEquivalent,
+    ] {
+        for format in [QuantFormat::Q4K, QuantFormat::Q6K, QuantFormat::Q8Zero] {
+            assert_capacity_gemm(&mut metal, format, numerics);
+        }
+    }
+}
+
+fn assert_capacity_gemm(
+    metal: &mut leone_metal::MetalBackend,
+    format: QuantFormat,
+    numerics: PrefillNumerics,
+) {
+    let rows = 3;
+    let columns = 256;
+    let tokens = 3;
+    let capacity = 5;
+    let shape = QuantMatrix::new(rows, columns, format).expect("GEMM shape");
+    let bytes = quantized_matrix(format, rows, columns, 0x52);
+    let weights = metal
+        .upload(shape.layout().expect("weight layout"), &bytes)
+        .expect("quantized weights");
+    let inputs = finite_values(tokens * columns, 0x4745_4d56);
+    let sentinel = f32::from_bits(0x7fc0_2345);
+    let mut exact_output = upload_f32(metal, &vec![sentinel; tokens * rows]);
+    let exact_input = upload_f32(metal, &inputs);
+    let plan = PrefillPlan::new(capacity, 512, 4, 4, 64, columns, rows, rows)
+        .unwrap()
+        .with_numerics(numerics);
+    metal.prepare_prefill(plan).unwrap();
+    metal
+        .prefill_gemm(&weights, &exact_input, &mut exact_output, shape, tokens)
+        .expect("exact prefill GEMM");
+    let expected = read_f32(metal, &exact_output, tokens * rows);
+
+    let mut capacity_inputs = inputs.clone();
+    capacity_inputs.extend(std::iter::repeat_n(sentinel, (capacity - tokens) * columns));
+    let capacity_input = upload_f32(metal, &capacity_inputs);
+    let mut capacity_output = upload_f32(metal, &vec![sentinel; capacity * rows]);
+    metal
+        .prefill_gemm(
+            &weights,
+            &capacity_input,
+            &mut capacity_output,
+            shape,
+            tokens,
+        )
+        .expect("capacity prefill GEMM");
+    let actual = read_f32(metal, &capacity_output, capacity * rows);
+    bits_equal(&actual[..tokens * rows], &expected);
+    assert!(actual[tokens * rows..]
+        .iter()
+        .all(|value| value.to_bits() == sentinel.to_bits()));
+    bits_equal(
+        &read_f32(metal, &capacity_input, capacity * columns),
+        &capacity_inputs,
+    );
 }
 
 fn assert_gemm_case(

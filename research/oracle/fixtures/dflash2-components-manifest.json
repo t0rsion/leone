@@ -1,0 +1,37 @@
+{
+  "schema": "leone.dflash2.bf16-components-oracle.v1",
+  "status": "executed",
+  "quality": "unverified",
+  "device": "cpu",
+  "torch": "2.14.1",
+  "scope": "Pinned convolution prepare/finish and predecessor-conditioned selector execution. Numerical fixtures do not establish pretrained quality.",
+  "tolerance": {
+    "absolute": 4e-05,
+    "relative": 4e-05
+  },
+  "source_manifest_sha256": "d795694fef9d95958bdf3c1689d07fb46c007bf0ab6c2d7771962f1ea24b6646",
+  "bf16_manifest_sha256": "7a2f8d5423c603b0b1c790c256568e3c7c661bddf15af959214cdbc0037e2f2d",
+  "scripts": {
+    "generate_dflash2_components.py": "b8e44a10b060c1ced1e4f32b72b168631fb746283d26efc6c9e630791d1c066b",
+    "dflash2_components.py": "12d2b814ef7255a7cded1e028c42fa296d3684cde2053fffc4e57564f639b438",
+    "dflash_cases.py": "e5c8f229c10b2397f0f196785c43381c208a0ab7c90e5cdf6376da231976546c",
+    "dflash_source.py": "12af518c65b6ae715b46ae81a12ca75b17b34b55d69ab43ebb31fdddc4ec8b47",
+    "generate_dflash_bf16.py": "1b9af0350eb785fef2a99458b752d85c96f235183b3f7ee868e08bc92de742b3",
+    "generate_qwen35_layers.py": "556fbfe7ef43bbd633ea7a500bc2a457fdc0b1cd7e91839c401aa93136134a4b",
+    "qwen35_cases.py": "9b9eeb0dc354e0e7a783b3e3da38244ff43967400df56dd69b41dc76ce263f59",
+    "qwen35_source.py": "31b4810a182ea77dc88f946fc87ffbad945f571996eb097bd55939b435670b8f",
+    "test_dflash_feature_ingest.py": "82e39d6edc1eb6d3f9e917bc89aa9d4461991602f3eabedc6d5d7c6c7e9eea7c"
+  },
+  "fixtures": [
+    {
+      "file": "dflash2_bf16_convolution.json",
+      "bytes": 2272437,
+      "sha256": "b7ae3fed2be1c54e86efd6eda950c55e13c54a8e2ece62f8b7ca8018e72bd551"
+    },
+    {
+      "file": "dflash2_bf16_selector.json",
+      "bytes": 1686066,
+      "sha256": "4b8d9d273f173a443216f682feba019d7efca2d0bb52954763068c49c2addee1"
+    }
+  ]
+}

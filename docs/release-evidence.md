@@ -2,7 +2,10 @@
 
 Leone batches compatible decode rows. Attention, sampling,
 cancellation, and retained sessions stay separate.
-The [study receipt](../receipts/batched-service-study.json) records the source and inputs.
+This page records a study from an earlier release. The
+[study receipt](../receipts/batched-service-study.json) records the inputs and
+source commit `6956ca4f8a6d994a8ec05207875adf975155abd7`. Values below are copied from it
+and from the quality receipt it links.
 
 ## Tested workload
 

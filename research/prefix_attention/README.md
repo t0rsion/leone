@@ -286,9 +286,18 @@ The report carries that statement as `limit`.
 the subject and oracle file hashes to match one pair in
 `common_oracle.LOGIT_ORACLE_PAIRS`, the GGUF metadata of both files to equal the
 independent pin in `common_oracle.LOGIT_ORACLE_METADATA`, and the engine file
-type to be BF16. It does not check the backend. The validator enforces the CPU
-backend and rejects a receipt from another one. The default mode keeps its
-receipt format and output files. New receipts record the changed collector hash.
+type to be BF16. The collector accepts any supported backend.
+
+For short query batches such as decode steps, the pinned llama.cpp CPU
+flash attention kernel can round each partial sum to F16. The shared
+workload sets `context.flash_attention` to `off` for both phases. A direct
+CUDA or Metal comparator run with this workload also requests `off`. For
+experiments, pass a separate `--manifest` with `auto` or `on`.
+
+Both BF16 bundles and the optional Q4 comparison require the CPU backend.
+The validator checks that `engine.context.requested.flash_attention` is
+`off`. The receipt does not identify the kernel that ran. The workload hash
+changed. A new study needs fresh runtime receipts, oracle bundles, and criteria.
 
 Oracle mode reads GGUF metadata only. The reader rejects a repeated key, a
 string that is not UTF-8, a bad bool byte, an array of arrays, and a length
@@ -327,8 +336,9 @@ verdict is a second gate.
 Both bundles must share one CPU origin: host system and machine, CPU model,
 compiler, linked llama.cpp libraries, backend module, comparator binary content,
 and the recorded collector sources. The binary name and the kernel release are
-not compared. The origin check also omits thread count, CPU affinity, and
-requested context. The report names the origin `same_host` or `common_bundle`.
+not compared. Apart from flash attention, the validator does not compare
+requested context or CPU affinity across phases. The report names the origin
+`same_host` or `common_bundle`.
 The oracle is a CPU run, so its rows do not depend on the receipts' backend. One
 bundle from the Linux host that holds the BF16 model serves both CUDA and Metal
 receipts, and the Mac never loads the BF16 model. The freeze records the
@@ -349,7 +359,8 @@ path show shared reads.
 
 ### Commands
 
-Run the whole sequence on the CUDA host with the pinned Qwen3 models:
+Run the whole sequence on the CUDA host with the pinned Qwen3 models and a
+fresh study directory.
 
 ```text
 STUDY=research/prefix_attention/receipts/tmp/runtime_cuda
@@ -360,11 +371,13 @@ for path in per_row fixed_tile_per_row shared_read_unconstrained shared_read_fix
   python3 $PA/run_runtime.py --backend cuda --phase calibration --path "$path" \
     --model "$SUBJECT" --output "$STUDY/calibration/$path.json"
 done
+mkdir -p "$STUDY/oracle"
 python3 $PA/run_llama_cached_comparator.py \
   --write-calibration-workload "$STUDY/oracle/calibration_workload.json"
 bf16() {  # bf16 NAME WORKLOAD
   python3 $PA/run_llama_cached_comparator.py --llama-dir external/llama.cpp \
     --model "$ORACLE" --subject-model "$SUBJECT" --backend cpu --manifest "$2" \
+    --binary "$STUDY/oracle/$1-comparator" \
     --output "$STUDY/oracle/$1.json" --logits "$STUDY/oracle/$1.logits.f32" \
     --oracle-identity "$STUDY/oracle/$1.identity.json"
 }

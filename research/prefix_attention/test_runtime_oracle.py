@@ -6,13 +6,11 @@ import array
 import math
 import dataclasses
 import hashlib
-import importlib.util
 import json
 import os
 import re
 import struct
 import sys
-import tempfile
 import unittest
 from argparse import Namespace
 from pathlib import Path
@@ -208,6 +206,28 @@ class CalibrationWorkloadTests(ScratchTests):
         for key in ("model_contract", "token_fixture", "context"):
             self.assertEqual(self.workload[key], self.source[key])
 
+    def test_pinned_cpu_commands_disable_flash_attention(self) -> None:
+        self.assertEqual(sha(SOURCE), MANIFEST["source_manifest_sha256"])
+        plan = cached.encode_plan(REAL_LOAD(SOURCE, V.ROOT))
+        self.assertEqual(hashlib.sha256(plan).hexdigest(), MANIFEST["source_plan_sha256"])
+        for path in (SOURCE, self.file):
+            with self.subTest(path=path):
+                context = REAL_LOAD(path, V.ROOT).context
+                command, recorded = cached.command_for_run(
+                    Path("binary"), Path("model"), Path("plan"), Path("logits"), "cpu", context, "")
+                for argv in (command, recorded):
+                    self.assertEqual(argv[10:12], ["f16", "off"])
+
+    def test_custom_workloads_keep_explicit_flash_attention(self) -> None:
+        for mode in ("auto", "on"):
+            self.workload["context"]["flash_attention"] = mode
+            self.file.write_bytes(C.workload_bytes(self.workload))
+            context = REAL_LOAD(self.file, V.ROOT).context
+            for backend in ("cpu", "cuda", "metal"):
+                command, _ = cached.command_for_run(
+                    Path("binary"), Path("model"), Path("plan"), Path("logits"), backend, context, "")
+                self.assertEqual(command[11], mode)
+
     def test_writer_refuses_to_replace_a_file(self) -> None:
         args = Namespace(write_calibration_workload=self.root / "new.json", runtime_manifest=V.MANIFEST, manifest=SOURCE)
         self.assertEqual(cached.write_calibration_workload(args).read_bytes(), self.file.read_bytes())
@@ -376,6 +396,7 @@ def bundle(root: Path, tag: str, workload_file: Path, *, model_sha: str = ORACLE
     receipt = {
         "schema": cached.RECEIPT_SCHEMA, "quality": "unverified", "workload": {"manifest_sha256": sha(workload_file)},
         "engine": {"requested_backend": "cpu",
+                   "context": {"requested": cached.context_json(workload.context)},
                    "device": {"backend": "cpu", "description": "fixture cpu", "backend_module_sha256": "1" * 64},
                    "model": {"vocab": VOCAB, "ftype": ftype, "ftype_name": "BF16"}},
         "provenance": {"plan_sha256": hashlib.sha256(cached.encode_plan(workload)).hexdigest(),
@@ -480,6 +501,21 @@ class Bf16GateTests(ScratchTests):
 
     def test_engine_type_must_be_bf16(self) -> None:
         self.rejects("file type", bf16_calibration=bundle(self.root, "cal", self.generated, ftype=15))
+
+    def test_cpu_references_require_an_explicit_off_request(self) -> None:
+        def auto(receipt):
+            receipt["engine"]["context"]["requested"]["flash_attention"] = "auto"
+
+        def enabled(receipt):
+            receipt["engine"]["context"]["requested"]["flash_attention"] = "on"
+
+        def missing(receipt):
+            del receipt["engine"]["context"]
+
+        self.rejects("flash attention", bf16_calibration=bundle(self.root, "cal", self.generated, edit=auto))
+        self.rejects("flash attention", bf16_evaluation=bundle(self.root, "ev", SOURCE, edit=enabled))
+        q4, logits = bundle(self.root, "q4", SOURCE, model_sha=SUBJECT, identity=False, edit=missing)
+        self.rejects("flash attention", oracle_receipt=q4, oracle_logits=logits)
 
     def test_differing_gguf_metadata_is_rejected(self) -> None:
         files = bundle(self.root, "cal", self.generated)
@@ -597,14 +633,13 @@ class CatalogTests(unittest.TestCase):
 
     def catalogs(self) -> dict[str, tuple[str, str]]:
         fetch = (V.ROOT / "scripts/fetch-model.sh").read_text()
-        spec = importlib.util.spec_from_file_location("release_evidence_manifest", V.ROOT / "scripts/release_evidence_manifest.py")
-        manifest = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(manifest)
+        publisher = V.ROOT / "research/model_quality/qwen3-8b-publisher-record.json"
+        record = json.loads(publisher.read_text())
         subject, oracle = next(iter(C.LOGIT_ORACLE_PAIRS.items()))
         return {
             "common_oracle": (subject, oracle["oracle_sha256"]),
             "fetch-model.sh": tuple(re.search(rf"^{name}_sha256=([0-9a-f]{{64}})$", fetch, re.M).group(1) for name in ("q4", "bf16")),
-            "release_evidence_manifest.py": (manifest.V04_SUBJECT_MODEL_SHA256["qwen3"], manifest.V04_ORACLE_MODEL_SHA256["qwen3"]),
+            publisher.name: (record["official_published_target"]["sha256"], record["bf16_quality_oracle"]["sha256"]),
         }
 
     def test_all_catalogs_name_the_same_qwen3_pair(self) -> None:

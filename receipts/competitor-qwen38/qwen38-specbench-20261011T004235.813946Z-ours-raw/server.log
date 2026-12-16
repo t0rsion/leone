@@ -1,0 +1,1054 @@
+2026-10-11 02:42:35.847  INFO  starting engine
+2026-10-11 02:42:36.344  INFO  loading weights | 16.2 GiB
+2026-10-11 02:42:39.269  INFO  weights ready | 16.2 GiB | 2.9s | 5.55 GiB/s
+drafter conv kernel projections on Q4: 10
+LS8 scales: 336 weights, 401.7 MiB of scale planes
+Q3 shadow: 58 of 234 MLP/GDN-input weights (0 half grid), 3028.1 MiB of Q3 planes
+Q3 tiled: 48 target + 10 drafter MLP weights packed per CTA stage
+Q3 shadow: proposal head stays Q4
+NINFER_KV_VI8: K8V4 V plane is INT8 G64 (rotated)
+NINFER_PROPOSAL_SCREEN: 3-bit screen of the proposal head, 260 MiB, top-32 rescored
+two-level verify head: 3-bit screen 0.48 GiB
+NINFER_L2_FILL=121: L2 fills of the next GEMM's weights
+NINFER_L2_FILL_NORM_KB=1536
+NINFER_L2_FILL_RECORD_KB=2048
+NINFER_L2_FILL_GATED_KB=768
+NINFER_L2_FILL_POST_KB=768
+NINFER_L2_FILL_ATTN_KB=4096
+2026-10-11 02:42:39.823  INFO  CUDA graphs ready | 320 ms
+2026-10-11 02:42:39.824  INFO  engine ready | qwen3.8-27b | total 4.0s | weights 16.2 GiB
+2026-10-11 02:42:39.824  INFO  capacity | KV 32,768 tokens, k8v4, explicit | pages 512/512 | runtime 1.75 GiB | free 796.1 MiB
+2026-10-11 02:42:39.824  INFO  context cache | root only
+2026-10-11 02:42:39.879  INFO  listening on http://127.0.0.1:18080 | model qwen3.8-27b | auth disabled
+2026-10-11 02:42:39.944  INFO  req#1 started | openai-chat stream | 1 message | max output 16 | thinking off
+2026-10-11 02:42:39.995  INFO  req#1 done | openai-chat | stop token | prompt 15 | output 10 | cache 0 (0.0%) | TTFT 33.5 ms | total 51.3 ms | prefill 451.6 tok/s | decode 506.0 tok/s | dflash2 accepted 9/14 (64.3%)
+2026-10-11 02:42:39.996  INFO  req#2 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:42:41.441  INFO  req#2 done | openai-chat | output limit | prompt 34 | output 256 | cache 0 (0.0%) | TTFT 65.1 ms | total 1.4s | prefill 524.8 tok/s | decode 184.8 tok/s | dflash2 accepted 177/1,115 (15.9%)
+2026-10-11 02:42:41.442  INFO  req#3 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:42:41.952  INFO  req#3 done | openai-chat | stop token | prompt 58 | output 119 | cache 0 (0.0%) | TTFT 83.7 ms | total 510 ms | prefill 695.4 tok/s | decode 277.3 tok/s | dflash2 accepted 94/360 (26.1%)
+2026-10-11 02:42:41.952  INFO  req#4 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:42:43.104  INFO  req#4 done | openai-chat | output limit | prompt 69 | output 256 | cache 0 (0.0%) | TTFT 89.5 ms | total 1.2s | prefill 775.0 tok/s | decode 240.2 tok/s | dflash2 accepted 195/863 (22.6%)
+2026-10-11 02:42:43.104  INFO  req#5 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:42:44.104  INFO  req#5 done | openai-chat | stop token | prompt 51 | output 202 | cache 0 (0.0%) | TTFT 77.9 ms | total 1000 ms | prefill 657.8 tok/s | decode 218.1 tok/s | dflash2 accepted 150/780 (19.2%)
+2026-10-11 02:42:44.105  INFO  req#6 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:42:44.879  INFO  throughput | 5.0s | prefill 52.2 tok/s (261 tok) | decode 192.8 tok/s (964 tok) | running 1 (decode-ready 1) | batch 1.00 | host 2.7% (133 ms)
+2026-10-11 02:42:45.214  INFO  req#6 done | openai-chat | stop token | prompt 34 | output 187 | cache 0 (0.0%) | TTFT 63.6 ms | total 1.1s | prefill 537.8 tok/s | decode 177.9 tok/s | dflash2 accepted 128/885 (14.5%)
+2026-10-11 02:42:45.215  INFO  req#7 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:42:46.480  INFO  req#7 done | openai-chat | stop token | prompt 42 | output 224 | cache 0 (0.0%) | TTFT 77.1 ms | total 1.3s | prefill 547.1 tok/s | decode 187.7 tok/s | dflash2 accepted 157/1,005 (15.6%)
+2026-10-11 02:42:46.481  INFO  req#8 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:42:47.852  INFO  req#8 done | openai-chat | output limit | prompt 44 | output 256 | cache 0 (0.0%) | TTFT 77.2 ms | total 1.4s | prefill 572.4 tok/s | decode 197.0 tok/s | dflash2 accepted 182/1,042 (17.5%)
+2026-10-11 02:42:47.853  INFO  req#9 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:42:48.817  INFO  req#9 done | openai-chat | stop token | prompt 42 | output 189 | cache 0 (0.0%) | TTFT 77.1 ms | total 964 ms | prefill 547.3 tok/s | decode 212.1 tok/s | dflash2 accepted 138/750 (18.4%)
+2026-10-11 02:42:48.817  INFO  req#10 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:42:49.879  INFO  throughput | 5.0s | prefill 36.2 tok/s (181 tok) | decode 192.6 tok/s (963 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.3% (13.2 ms)
+2026-10-11 02:42:49.962  INFO  req#10 done | openai-chat | output limit | prompt 53 | output 256 | cache 0 (0.0%) | TTFT 80.5 ms | total 1.1s | prefill 660.9 tok/s | decode 239.7 tok/s | dflash2 accepted 195/873 (22.3%)
+2026-10-11 02:42:49.963  INFO  req#11 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:42:50.877  INFO  req#11 done | openai-chat | output limit | prompt 108 | output 256 | cache 0 (0.0%) | TTFT 98.4 ms | total 915 ms | prefill 1.10k tok/s | decode 312.5 tok/s | dflash2 accepted 209/667 (31.3%)
+2026-10-11 02:42:50.878  INFO  req#12 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:42:52.338  INFO  req#12 done | openai-chat | output limit | prompt 44 | output 256 | cache 0 (0.0%) | TTFT 77.3 ms | total 1.5s | prefill 572.2 tok/s | decode 184.4 tok/s | dflash2 accepted 177/1,133 (15.6%)
+2026-10-11 02:42:52.339  INFO  req#13 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:42:53.821  INFO  req#13 done | openai-chat | output limit | prompt 62 | output 256 | cache 0 (0.0%) | TTFT 80.6 ms | total 1.5s | prefill 772.5 tok/s | decode 182.0 tok/s | dflash2 accepted 176/1,134 (15.5%)
+2026-10-11 02:42:53.822  INFO  req#14 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:42:54.879  INFO  throughput | 5.0s | prefill 59.4 tok/s (297 tok) | decode 201.4 tok/s (1,007 tok) | running 1 (decode-ready 1) | batch 1.00 | host 1.9% (96.2 ms)
+2026-10-11 02:42:55.063  INFO  req#14 done | openai-chat | output limit | prompt 83 | output 256 | cache 0 (0.0%) | TTFT 88.2 ms | total 1.2s | prefill 945.0 tok/s | decode 221.3 tok/s | dflash2 accepted 190/957 (19.9%)
+2026-10-11 02:42:55.064  INFO  req#15 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:42:56.297  INFO  req#15 done | openai-chat | output limit | prompt 103 | output 256 | cache 0 (0.0%) | TTFT 97.6 ms | total 1.2s | prefill 1.06k tok/s | decode 224.5 tok/s | dflash2 accepted 191/927 (20.6%)
+2026-10-11 02:42:56.298  INFO  req#16 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:42:56.608  INFO  req#16 done | openai-chat | stop token | prompt 103 | output 36 | cache 0 (0.0%) | TTFT 97.3 ms | total 310 ms | prefill 1.06k tok/s | decode 164.6 tok/s | dflash2 accepted 24/180 (13.3%)
+2026-10-11 02:42:56.609  INFO  req#17 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:42:57.867  INFO  req#17 done | openai-chat | output limit | prompt 72 | output 256 | cache 0 (0.0%) | TTFT 87.5 ms | total 1.3s | prefill 826.6 tok/s | decode 217.8 tok/s | dflash2 accepted 189/946 (20.0%)
+2026-10-11 02:42:57.868  INFO  req#18 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:42:58.881  INFO  req#18 done | openai-chat | output limit | prompt 85 | output 256 | cache 0 (0.0%) | TTFT 91.1 ms | total 1.0s | prefill 936.9 tok/s | decode 276.6 tok/s | dflash2 accepted 203/718 (28.3%)
+2026-10-11 02:42:58.882  INFO  req#19 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:42:59.879  INFO  throughput | 5.0s | prefill 83.0 tok/s (415 tok) | decode 200.8 tok/s (1,004 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.7% (36.1 ms)
+2026-10-11 02:43:00.308  INFO  req#19 done | openai-chat | output limit | prompt 52 | output 256 | cache 0 (0.0%) | TTFT 77.9 ms | total 1.4s | prefill 670.3 tok/s | decode 189.2 tok/s | dflash2 accepted 179/1,106 (16.2%)
+2026-10-11 02:43:00.309  INFO  req#20 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:00.795  INFO  req#20 done | openai-chat | stop token | prompt 51 | output 123 | cache 0 (0.0%) | TTFT 78.1 ms | total 486 ms | prefill 656.3 tok/s | decode 298.9 tok/s | dflash2 accepted 100/345 (29.0%)
+2026-10-11 02:43:00.796  INFO  req#21 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:02.383  INFO  req#21 done | openai-chat | output limit | prompt 63 | output 256 | cache 0 (0.0%) | TTFT 80.8 ms | total 1.6s | prefill 782.8 tok/s | decode 169.2 tok/s | dflash2 accepted 170/1,227 (13.9%)
+2026-10-11 02:43:02.384  INFO  req#22 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:02.959  INFO  req#22 done | openai-chat | stop token | prompt 50 | output 142 | cache 0 (0.0%) | TTFT 77.9 ms | total 575 ms | prefill 644.6 tok/s | decode 283.8 tok/s | dflash2 accepted 113/420 (26.9%)
+2026-10-11 02:43:02.960  INFO  req#23 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:03.481  INFO  req#23 done | openai-chat | stop token | prompt 48 | output 140 | cache 0 (0.0%) | TTFT 77.7 ms | total 521 ms | prefill 620.2 tok/s | decode 313.7 tok/s | dflash2 accepted 115/375 (30.7%)
+2026-10-11 02:43:03.481  INFO  req#24 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:04.255  INFO  req#24 done | openai-chat | stop token | prompt 34 | output 162 | cache 0 (0.0%) | TTFT 63.5 ms | total 774 ms | prefill 537.9 tok/s | decode 226.8 tok/s | dflash2 accepted 121/600 (20.2%)
+2026-10-11 02:43:04.255  INFO  req#25 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:04.879  INFO  throughput | 5.0s | prefill 55.4 tok/s (277 tok) | decode 218.6 tok/s (1,093 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.3% (16.4 ms)
+2026-10-11 02:43:04.992  INFO  req#25 done | openai-chat | stop token | prompt 31 | output 241 | cache 0 (0.0%) | TTFT 62.5 ms | total 737 ms | prefill 499.1 tok/s | decode 356.0 tok/s | dflash2 accepted 202/570 (35.4%)
+2026-10-11 02:43:04.993  INFO  req#26 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:05.621  INFO  req#26 done | openai-chat | output limit | prompt 222 | output 256 | cache 0 (0.0%) | TTFT 150 ms | total 629 ms | prefill 1.49k tok/s | decode 532.5 tok/s | dflash2 accepted 228/400 (57.0%)
+2026-10-11 02:43:05.622  INFO  req#27 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:06.263  INFO  req#27 done | openai-chat | output limit | prompt 88 | output 256 | cache 0 (0.0%) | TTFT 90.2 ms | total 641 ms | prefill 979.7 tok/s | decode 463.3 tok/s | dflash2 accepted 224/446 (50.2%)
+2026-10-11 02:43:06.263  INFO  req#28 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:06.504  INFO  req#28 done | openai-chat | stop token | prompt 35 | output 68 | cache 0 (0.0%) | TTFT 63.8 ms | total 241 ms | prefill 551.3 tok/s | decode 377.9 tok/s | dflash2 accepted 58/150 (38.7%)
+2026-10-11 02:43:06.505  INFO  req#29 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:06.781  INFO  req#29 done | openai-chat | stop token | prompt 31 | output 83 | cache 0 (0.0%) | TTFT 62.4 ms | total 276 ms | prefill 499.5 tok/s | decode 384.5 tok/s | dflash2 accepted 70/180 (38.9%)
+2026-10-11 02:43:06.781  INFO  req#30 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:07.571  INFO  req#30 done | openai-chat | output limit | prompt 64 | output 256 | cache 0 (0.0%) | TTFT 80.8 ms | total 790 ms | prefill 795.8 tok/s | decode 359.8 tok/s | dflash2 accepted 215/560 (38.4%)
+2026-10-11 02:43:07.572  INFO  req#31 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:08.607  INFO  req#31 done | openai-chat | output limit | prompt 151 | output 256 | cache 0 (0.0%) | TTFT 131 ms | total 1.0s | prefill 1.16k tok/s | decode 281.7 tok/s | dflash2 accepted 204/727 (28.1%)
+2026-10-11 02:43:08.608  INFO  req#32 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:09.147  INFO  req#32 done | openai-chat | output limit | prompt 47 | output 256 | cache 0 (0.0%) | TTFT 77.7 ms | total 539 ms | prefill 607.8 tok/s | decode 552.8 tok/s | dflash2 accepted 229/382 (59.9%)
+2026-10-11 02:43:09.148  INFO  req#33 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:09.636  INFO  req#33 done | openai-chat | stop token | prompt 63 | output 226 | cache 0 (0.0%) | TTFT 80.7 ms | total 489 ms | prefill 784.0 tok/s | decode 551.9 tok/s | dflash2 accepted 202/345 (58.6%)
+2026-10-11 02:43:09.637  INFO  req#34 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:09.879  INFO  throughput | 5.0s | prefill 156.4 tok/s (782 tok) | decode 356.4 tok/s (1,782 tok) | running 1 (decode-ready 1) | batch 1.00 | host 1.0% (48.7 ms)
+2026-10-11 02:43:10.205  INFO  req#34 done | openai-chat | output limit | prompt 81 | output 256 | cache 0 (0.0%) | TTFT 88.1 ms | total 569 ms | prefill 923.1 tok/s | decode 530.9 tok/s | dflash2 accepted 228/397 (57.4%)
+2026-10-11 02:43:10.206  INFO  req#35 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:10.908  INFO  req#35 done | openai-chat | output limit | prompt 34 | output 256 | cache 0 (0.0%) | TTFT 63.5 ms | total 702 ms | prefill 537.9 tok/s | decode 399.4 tok/s | dflash2 accepted 219/518 (42.3%)
+2026-10-11 02:43:10.909  INFO  req#36 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:11.460  INFO  req#36 done | openai-chat | output limit | prompt 88 | output 256 | cache 0 (0.0%) | TTFT 90.2 ms | total 551 ms | prefill 979.4 tok/s | decode 553.4 tok/s | dflash2 accepted 229/382 (59.9%)
+2026-10-11 02:43:11.460  INFO  req#37 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:11.985  INFO  req#37 done | openai-chat | output limit | prompt 33 | output 256 | cache 0 (0.0%) | TTFT 63.3 ms | total 525 ms | prefill 524.2 tok/s | decode 552.2 tok/s | dflash2 accepted 229/376 (60.9%)
+2026-10-11 02:43:11.986  INFO  req#38 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:12.527  INFO  req#38 done | openai-chat | output limit | prompt 32 | output 256 | cache 0 (0.0%) | TTFT 62.8 ms | total 541 ms | prefill 512.6 tok/s | decode 532.9 tok/s | dflash2 accepted 228/400 (57.0%)
+2026-10-11 02:43:12.528  INFO  req#39 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:13.102  INFO  req#39 done | openai-chat | output limit | prompt 42 | output 256 | cache 0 (0.0%) | TTFT 77.1 ms | total 574 ms | prefill 547.1 tok/s | decode 513.5 tok/s | dflash2 accepted 227/407 (55.8%)
+2026-10-11 02:43:13.102  INFO  req#40 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:13.580  INFO  req#40 done | openai-chat | output limit | prompt 81 | output 256 | cache 0 (0.0%) | TTFT 88.1 ms | total 478 ms | prefill 923.2 tok/s | decode 654.0 tok/s | dflash2 accepted 233/317 (73.5%)
+2026-10-11 02:43:13.581  INFO  req#41 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:14.049  INFO  req#41 done | openai-chat | output limit | prompt 40 | output 256 | cache 0 (0.0%) | TTFT 76.9 ms | total 468 ms | prefill 522.0 tok/s | decode 652.3 tok/s | dflash2 accepted 233/313 (74.4%)
+2026-10-11 02:43:14.050  INFO  req#42 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:14.640  INFO  req#42 done | openai-chat | output limit | prompt 38 | output 256 | cache 0 (0.0%) | TTFT 76.9 ms | total 591 ms | prefill 496.4 tok/s | decode 496.2 tok/s | dflash2 accepted 226/424 (53.3%)
+2026-10-11 02:43:14.641  INFO  req#43 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:14.879  INFO  throughput | 5.0s | prefill 82.8 tok/s (414 tok) | decode 460.8 tok/s (2,304 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.6% (32.1 ms)
+2026-10-11 02:43:15.208  INFO  req#43 done | openai-chat | output limit | prompt 26 | output 256 | cache 0 (0.0%) | TTFT 52.9 ms | total 568 ms | prefill 494.4 tok/s | decode 495.7 tok/s | dflash2 accepted 226/409 (55.3%)
+2026-10-11 02:43:15.209  INFO  req#44 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:15.784  INFO  req#44 done | openai-chat | output limit | prompt 39 | output 256 | cache 0 (0.0%) | TTFT 77.0 ms | total 575 ms | prefill 508.8 tok/s | decode 512.3 tok/s | dflash2 accepted 227/398 (57.0%)
+2026-10-11 02:43:15.785  INFO  req#45 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:16.605  INFO  req#45 done | openai-chat | output limit | prompt 202 | output 256 | cache 0 (0.0%) | TTFT 147 ms | total 821 ms | prefill 1.38k tok/s | decode 378.5 tok/s | dflash2 accepted 217/560 (38.8%)
+2026-10-11 02:43:16.606  INFO  req#46 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:17.166  INFO  req#46 done | openai-chat | output limit | prompt 34 | output 256 | cache 0 (0.0%) | TTFT 63.6 ms | total 560 ms | prefill 537.2 tok/s | decode 513.4 tok/s | dflash2 accepted 227/411 (55.2%)
+2026-10-11 02:43:17.167  INFO  req#47 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:17.883  INFO  req#47 done | openai-chat | output limit | prompt 40 | output 256 | cache 0 (0.0%) | TTFT 77.0 ms | total 717 ms | prefill 522.1 tok/s | decode 398.9 tok/s | dflash2 accepted 219/521 (42.0%)
+2026-10-11 02:43:17.884  INFO  req#48 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:18.338  INFO  req#48 done | openai-chat | stop token | prompt 35 | output 216 | cache 0 (0.0%) | TTFT 63.8 ms | total 454 ms | prefill 551.5 tok/s | decode 551.4 tok/s | dflash2 accepted 193/330 (58.5%)
+2026-10-11 02:43:18.339  INFO  req#49 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:19.055  INFO  req#49 done | openai-chat | output limit | prompt 51 | output 256 | cache 0 (0.0%) | TTFT 78.0 ms | total 716 ms | prefill 657.1 tok/s | decode 399.6 tok/s | dflash2 accepted 219/499 (43.9%)
+2026-10-11 02:43:19.055  INFO  req#50 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:19.628  INFO  req#50 done | openai-chat | output limit | prompt 45 | output 256 | cache 0 (0.0%) | TTFT 77.4 ms | total 573 ms | prefill 584.3 tok/s | decode 514.2 tok/s | dflash2 accepted 227/382 (59.4%)
+2026-10-11 02:43:19.629  INFO  req#51 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:19.879  INFO  throughput | 5.0s | prefill 95.2 tok/s (476 tok) | decode 391.6 tok/s (1,958 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.6% (28.2 ms)
+2026-10-11 02:43:20.507  INFO  req#51 done | openai-chat | output limit | prompt 30 | output 256 | cache 0 (0.0%) | TTFT 62.0 ms | total 878 ms | prefill 487.2 tok/s | decode 312.4 tok/s | dflash2 accepted 209/671 (31.1%)
+2026-10-11 02:43:20.508  INFO  req#52 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:20.707  INFO  req#52 done | openai-chat | stop token | prompt 188 | output 10 | cache 0 (0.0%) | TTFT 146 ms | total 199 ms | prefill 1.29k tok/s | decode 168.8 tok/s | dflash2 accepted 7/45 (15.6%)
+2026-10-11 02:43:20.708  INFO  req#53 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:20.892  INFO  req#53 done | openai-chat | stop token | prompt 215 | output 9 | cache 0 (0.0%) | TTFT 149 ms | total 185 ms | prefill 1.44k tok/s | decode 224.9 tok/s | dflash2 accepted 7/30 (23.3%)
+2026-10-11 02:43:20.893  INFO  req#54 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:21.190  INFO  req#54 done | openai-chat | stop token | prompt 371 | output 82 | cache 0 (0.0%) | TTFT 191 ms | total 297 ms | prefill 1.95k tok/s | decode 759.4 tok/s | dflash2 accepted 76/90 (84.4%)
+2026-10-11 02:43:21.191  INFO  req#55 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:21.677  INFO  req#55 done | openai-chat | stop token | prompt 227 | output 188 | cache 0 (0.0%) | TTFT 149 ms | total 486 ms | prefill 1.53k tok/s | decode 554.5 tok/s | dflash2 accepted 169/285 (59.3%)
+2026-10-11 02:43:21.677  INFO  req#56 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:22.035  INFO  req#56 done | openai-chat | stop token | prompt 172 | output 135 | cache 0 (0.0%) | TTFT 144 ms | total 357 ms | prefill 1.19k tok/s | decode 629.6 tok/s | dflash2 accepted 124/180 (68.9%)
+2026-10-11 02:43:22.035  INFO  req#57 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:22.985  INFO  req#57 done | openai-chat | output limit | prompt 272 | output 256 | cache 0 (0.0%) | TTFT 186 ms | total 950 ms | prefill 1.47k tok/s | decode 333.9 tok/s | dflash2 accepted 212/618 (34.3%)
+2026-10-11 02:43:22.986  INFO  req#58 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:23.277  INFO  req#58 done | openai-chat | stop token | prompt 218 | output 98 | cache 0 (0.0%) | TTFT 149 ms | total 291 ms | prefill 1.47k tok/s | decode 683.1 tok/s | dflash2 accepted 91/120 (75.8%)
+2026-10-11 02:43:23.277  INFO  req#59 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:23.608  INFO  req#59 done | openai-chat | stop token | prompt 348 | output 40 | cache 0 (0.0%) | TTFT 188 ms | total 330 ms | prefill 1.85k tok/s | decode 274.6 tok/s | dflash2 accepted 31/120 (25.8%)
+2026-10-11 02:43:23.608  INFO  req#60 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:23.876  INFO  req#60 done | openai-chat | stop token | prompt 161 | output 67 | cache 0 (0.0%) | TTFT 143 ms | total 268 ms | prefill 1.13k tok/s | decode 528.7 tok/s | dflash2 accepted 59/105 (56.2%)
+2026-10-11 02:43:23.877  INFO  req#61 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:24.207  INFO  req#61 done | openai-chat | stop token | prompt 355 | output 75 | cache 0 (0.0%) | TTFT 189 ms | total 331 ms | prefill 1.89k tok/s | decode 520.7 tok/s | dflash2 accepted 67/120 (55.8%)
+2026-10-11 02:43:24.208  INFO  req#62 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:24.879  INFO  throughput | 5.0s | prefill 513.0 tok/s (2,565 tok) | decode 266.6 tok/s (1,333 tok) | running 1 (decode-ready 1) | batch 1.00 | host 2.4% (118 ms)
+2026-10-11 02:43:25.048  INFO  req#62 done | openai-chat | output limit | prompt 38 | output 256 | cache 0 (0.0%) | TTFT 76.8 ms | total 840 ms | prefill 496.4 tok/s | decode 334.3 tok/s | dflash2 accepted 212/618 (34.3%)
+2026-10-11 02:43:25.048  INFO  req#63 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:25.714  INFO  req#63 done | openai-chat | output limit | prompt 55 | output 256 | cache 0 (0.0%) | TTFT 80.7 ms | total 666 ms | prefill 684.7 tok/s | decode 436.0 tok/s | dflash2 accepted 222/483 (46.0%)
+2026-10-11 02:43:25.715  INFO  req#64 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:26.594  INFO  req#64 done | openai-chat | output limit | prompt 54 | output 256 | cache 0 (0.0%) | TTFT 81.6 ms | total 879 ms | prefill 664.9 tok/s | decode 319.8 tok/s | dflash2 accepted 210/648 (32.4%)
+2026-10-11 02:43:26.594  INFO  req#65 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:27.473  INFO  req#65 done | openai-chat | output limit | prompt 31 | output 256 | cache 0 (0.0%) | TTFT 62.5 ms | total 879 ms | prefill 498.9 tok/s | decode 312.5 tok/s | dflash2 accepted 209/663 (31.5%)
+2026-10-11 02:43:27.474  INFO  req#66 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:28.254  INFO  req#66 done | openai-chat | output limit | prompt 69 | output 256 | cache 0 (0.0%) | TTFT 87.6 ms | total 781 ms | prefill 791.1 tok/s | decode 368.1 tok/s | dflash2 accepted 216/582 (37.1%)
+2026-10-11 02:43:28.255  INFO  req#67 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:29.077  INFO  req#67 done | openai-chat | output limit | prompt 50 | output 256 | cache 0 (0.0%) | TTFT 77.9 ms | total 823 ms | prefill 644.8 tok/s | decode 342.4 tok/s | dflash2 accepted 213/608 (35.0%)
+2026-10-11 02:43:29.078  INFO  req#68 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:29.879  INFO  throughput | 5.0s | prefill 66.6 tok/s (333 tok) | decode 301.8 tok/s (1,509 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.5% (26.3 ms)
+2026-10-11 02:43:30.248  INFO  req#68 done | openai-chat | output limit | prompt 74 | output 256 | cache 0 (0.0%) | TTFT 87.8 ms | total 1.2s | prefill 846.7 tok/s | decode 235.6 tok/s | dflash2 accepted 194/906 (21.4%)
+2026-10-11 02:43:30.249  INFO  req#69 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:31.391  INFO  req#69 done | openai-chat | output limit | prompt 48 | output 256 | cache 0 (0.0%) | TTFT 77.8 ms | total 1.1s | prefill 620.1 tok/s | decode 239.7 tok/s | dflash2 accepted 195/845 (23.1%)
+2026-10-11 02:43:31.392  INFO  req#70 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:32.445  INFO  req#70 done | openai-chat | output limit | prompt 44 | output 256 | cache 0 (0.0%) | TTFT 77.4 ms | total 1.1s | prefill 571.6 tok/s | decode 261.3 tok/s | dflash2 accepted 200/810 (24.7%)
+2026-10-11 02:43:32.446  INFO  req#71 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:33.696  INFO  req#71 done | openai-chat | output limit | prompt 32 | output 256 | cache 0 (0.0%) | TTFT 62.8 ms | total 1.3s | prefill 512.5 tok/s | decode 214.7 tok/s | dflash2 accepted 188/965 (19.5%)
+2026-10-11 02:43:33.697  INFO  req#72 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:34.697  INFO  req#72 done | openai-chat | output limit | prompt 40 | output 256 | cache 0 (0.0%) | TTFT 77.6 ms | total 1000 ms | prefill 517.8 tok/s | decode 276.6 tok/s | dflash2 accepted 203/727 (27.9%)
+2026-10-11 02:43:34.697  INFO  req#73 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:34.879  INFO  throughput | 5.0s | prefill 38.0 tok/s (190 tok) | decode 228.6 tok/s (1,143 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.3% (13.7 ms)
+2026-10-11 02:43:35.833  INFO  req#73 done | openai-chat | output limit | prompt 26 | output 256 | cache 0 (0.0%) | TTFT 52.4 ms | total 1.1s | prefill 500.2 tok/s | decode 235.5 tok/s | dflash2 accepted 194/883 (22.0%)
+2026-10-11 02:43:35.833  INFO  req#74 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:36.939  INFO  req#74 done | openai-chat | output limit | prompt 38 | output 256 | cache 0 (0.0%) | TTFT 76.9 ms | total 1.1s | prefill 496.3 tok/s | decode 247.9 tok/s | dflash2 accepted 197/849 (23.2%)
+2026-10-11 02:43:36.940  INFO  req#75 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:38.050  INFO  req#75 done | openai-chat | output limit | prompt 67 | output 256 | cache 0 (0.0%) | TTFT 81.1 ms | total 1.1s | prefill 830.0 tok/s | decode 247.8 tok/s | dflash2 accepted 197/833 (23.6%)
+2026-10-11 02:43:38.050  INFO  req#76 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:39.284  INFO  req#76 done | openai-chat | output limit | prompt 34 | output 256 | cache 0 (0.0%) | TTFT 63.6 ms | total 1.2s | prefill 537.5 tok/s | decode 217.9 tok/s | dflash2 accepted 189/975 (19.4%)
+2026-10-11 02:43:39.285  INFO  req#77 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:39.879  INFO  throughput | 5.0s | prefill 34.4 tok/s (172 tok) | decode 221.0 tok/s (1,105 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.2% (11.9 ms)
+2026-10-11 02:43:40.448  INFO  req#77 done | openai-chat | output limit | prompt 33 | output 256 | cache 0 (0.0%) | TTFT 63.3 ms | total 1.2s | prefill 524.4 tok/s | decode 231.8 tok/s | dflash2 accepted 193/906 (21.3%)
+2026-10-11 02:43:40.449  INFO  req#78 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:41.422  INFO  req#78 done | openai-chat | output limit | prompt 24 | output 256 | cache 0 (0.0%) | TTFT 51.4 ms | total 973 ms | prefill 469.9 tok/s | decode 276.6 tok/s | dflash2 accepted 203/739 (27.5%)
+2026-10-11 02:43:41.423  INFO  req#79 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:42.540  INFO  req#79 done | openai-chat | output limit | prompt 27 | output 256 | cache 0 (0.0%) | TTFT 52.3 ms | total 1.1s | prefill 518.9 tok/s | decode 239.6 tok/s | dflash2 accepted 195/866 (22.5%)
+2026-10-11 02:43:42.541  INFO  req#80 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:43.744  INFO  req#80 done | openai-chat | output limit | prompt 24 | output 256 | cache 0 (0.0%) | TTFT 51.4 ms | total 1.2s | prefill 470.0 tok/s | decode 221.3 tok/s | dflash2 accepted 190/949 (20.0%)
+2026-10-11 02:43:43.745  INFO  req#81 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:44.879  INFO  throughput | 5.0s | prefill 20.8 tok/s (104 tok) | decode 219.4 tok/s (1,097 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.2% (10.7 ms)
+2026-10-11 02:43:45.172  INFO  req#81 done | openai-chat | output limit | prompt 29 | output 256 | cache 0 (0.0%) | TTFT 62.5 ms | total 1.4s | prefill 466.4 tok/s | decode 186.8 tok/s | dflash2 accepted 178/1,124 (15.8%)
+2026-10-11 02:43:45.174  INFO  req#82 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:45.304  INFO  req#82 done | openai-chat | stop token | prompt 37 | output 15 | cache 0 (0.0%) | TTFT 76.8 ms | total 130 ms | prefill 483.8 tok/s | decode 262.8 tok/s | dflash2 accepted 12/45 (26.7%)
+2026-10-11 02:43:45.304  INFO  req#83 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:45.491  INFO  req#83 done | openai-chat | stop token | prompt 56 | output 29 | cache 0 (0.0%) | TTFT 80.6 ms | total 187 ms | prefill 697.3 tok/s | decode 263.1 tok/s | dflash2 accepted 23/90 (25.6%)
+2026-10-11 02:43:45.492  INFO  req#84 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:45.732  INFO  req#84 done | openai-chat | stop token | prompt 58 | output 27 | cache 0 (0.0%) | TTFT 80.8 ms | total 240 ms | prefill 721.1 tok/s | decode 162.9 tok/s | dflash2 accepted 18/135 (13.3%)
+2026-10-11 02:43:45.732  INFO  req#85 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:45.821  INFO  req#85 done | openai-chat | stop token | prompt 27 | output 9 | cache 0 (0.0%) | TTFT 53.0 ms | total 89.2 ms | prefill 512.5 tok/s | decode 221.0 tok/s | dflash2 accepted 7/30 (23.3%)
+2026-10-11 02:43:45.822  INFO  req#86 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:45.919  INFO  req#86 done | openai-chat | stop token | prompt 30 | output 11 | cache 0 (0.0%) | TTFT 61.9 ms | total 97.4 ms | prefill 487.0 tok/s | decode 281.4 tok/s | dflash2 accepted 9/30 (30.0%)
+2026-10-11 02:43:45.920  INFO  req#87 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:46.143  INFO  req#87 done | openai-chat | stop token | prompt 68 | output 40 | cache 0 (0.0%) | TTFT 81.4 ms | total 223 ms | prefill 838.8 tok/s | decode 274.8 tok/s | dflash2 accepted 31/120 (25.8%)
+2026-10-11 02:43:46.144  INFO  req#88 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:46.292  INFO  req#88 done | openai-chat | stop token | prompt 45 | output 23 | cache 0 (0.0%) | TTFT 77.5 ms | total 149 ms | prefill 583.5 tok/s | decode 309.9 tok/s | dflash2 accepted 18/60 (30.0%)
+2026-10-11 02:43:46.293  INFO  req#89 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:46.423  INFO  req#89 done | openai-chat | stop token | prompt 41 | output 22 | cache 0 (0.0%) | TTFT 77.1 ms | total 130 ms | prefill 534.0 tok/s | decode 394.3 tok/s | dflash2 accepted 19/45 (42.2%)
+2026-10-11 02:43:46.423  INFO  req#90 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:46.589  INFO  req#90 done | openai-chat | stop token | prompt 43 | output 23 | cache 0 (0.0%) | TTFT 77.2 ms | total 166 ms | prefill 559.5 tok/s | decode 248.2 tok/s | dflash2 accepted 18/75 (24.0%)
+2026-10-11 02:43:46.590  INFO  req#91 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:46.743  INFO  req#91 done | openai-chat | stop token | prompt 36 | output 21 | cache 0 (0.0%) | TTFT 64.5 ms | total 153 ms | prefill 561.2 tok/s | decode 225.3 tok/s | dflash2 accepted 16/75 (21.3%)
+2026-10-11 02:43:46.743  INFO  req#92 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:46.966  INFO  req#92 done | openai-chat | stop token | prompt 57 | output 34 | cache 0 (0.0%) | TTFT 81.2 ms | total 223 ms | prefill 704.8 tok/s | decode 232.5 tok/s | dflash2 accepted 26/120 (21.7%)
+2026-10-11 02:43:46.967  INFO  req#93 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:47.083  INFO  req#93 done | openai-chat | stop token | prompt 31 | output 20 | cache 0 (0.0%) | TTFT 62.4 ms | total 116 ms | prefill 499.2 tok/s | decode 356.8 tok/s | dflash2 accepted 17/45 (37.8%)
+2026-10-11 02:43:47.083  INFO  req#94 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:47.288  INFO  req#94 done | openai-chat | stop token | prompt 64 | output 35 | cache 0 (0.0%) | TTFT 80.8 ms | total 205 ms | prefill 795.1 tok/s | decode 273.9 tok/s | dflash2 accepted 28/105 (26.7%)
+2026-10-11 02:43:47.289  INFO  req#95 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:47.386  INFO  req#95 done | openai-chat | stop token | prompt 30 | output 11 | cache 0 (0.0%) | TTFT 62.0 ms | total 97.5 ms | prefill 486.6 tok/s | decode 281.5 tok/s | dflash2 accepted 9/30 (30.0%)
+2026-10-11 02:43:47.386  INFO  req#96 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:47.483  INFO  req#96 done | openai-chat | stop token | prompt 29 | output 11 | cache 0 (0.0%) | TTFT 61.4 ms | total 97.0 ms | prefill 474.2 tok/s | decode 281.2 tok/s | dflash2 accepted 9/30 (30.0%)
+2026-10-11 02:43:47.484  INFO  req#97 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:47.649  INFO  req#97 done | openai-chat | stop token | prompt 39 | output 18 | cache 0 (0.0%) | TTFT 77.0 ms | total 166 ms | prefill 508.6 tok/s | decode 191.7 tok/s | dflash2 accepted 13/75 (17.3%)
+2026-10-11 02:43:47.650  INFO  req#98 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:47.853  INFO  req#98 done | openai-chat | stop token | prompt 46 | output 30 | cache 0 (0.0%) | TTFT 77.5 ms | total 203 ms | prefill 596.0 tok/s | decode 231.4 tok/s | dflash2 accepted 23/105 (21.9%)
+2026-10-11 02:43:47.853  INFO  req#99 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:48.040  INFO  req#99 done | openai-chat | stop token | prompt 66 | output 38 | cache 0 (0.0%) | TTFT 81.0 ms | total 187 ms | prefill 818.2 tok/s | decode 347.6 tok/s | dflash2 accepted 31/90 (34.4%)
+2026-10-11 02:43:48.041  INFO  req#100 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:48.273  INFO  req#100 done | openai-chat | stop token | prompt 87 | output 52 | cache 0 (0.0%) | TTFT 90.4 ms | total 232 ms | prefill 966.5 tok/s | decode 359.6 tok/s | dflash2 accepted 44/120 (36.7%)
+2026-10-11 02:43:48.274  INFO  req#101 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:48.389  INFO  req#101 done | openai-chat | stop token | prompt 31 | output 13 | cache 0 (0.0%) | TTFT 62.4 ms | total 116 ms | prefill 499.4 tok/s | decode 225.4 tok/s | dflash2 accepted 10/45 (22.2%)
+2026-10-11 02:43:48.390  INFO  req#102 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:48.506  INFO  req#102 done | openai-chat | stop token | prompt 34 | output 17 | cache 0 (0.0%) | TTFT 63.5 ms | total 117 ms | prefill 537.7 tok/s | decode 300.2 tok/s | dflash2 accepted 13/45 (28.9%)
+2026-10-11 02:43:48.507  INFO  req#103 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:48.619  INFO  req#103 done | openai-chat | stop token | prompt 37 | output 17 | cache 0 (0.0%) | TTFT 76.7 ms | total 112 ms | prefill 483.9 tok/s | decode 449.5 tok/s | dflash2 accepted 14/30 (46.7%)
+2026-10-11 02:43:48.620  INFO  req#104 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:48.861  INFO  req#104 done | openai-chat | stop token | prompt 57 | output 39 | cache 0 (0.0%) | TTFT 80.7 ms | total 241 ms | prefill 709.5 tok/s | decode 237.1 tok/s | dflash2 accepted 30/135 (22.2%)
+2026-10-11 02:43:48.861  INFO  req#105 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:49.073  INFO  req#105 done | openai-chat | stop token | prompt 78 | output 51 | cache 0 (0.0%) | TTFT 88.0 ms | total 212 ms | prefill 890.6 tok/s | decode 402.7 tok/s | dflash2 accepted 44/105 (41.9%)
+2026-10-11 02:43:49.074  INFO  req#106 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:49.222  INFO  req#106 done | openai-chat | stop token | prompt 42 | output 25 | cache 0 (0.0%) | TTFT 77.1 ms | total 148 ms | prefill 546.7 tok/s | decode 338.2 tok/s | dflash2 accepted 21/60 (35.0%)
+2026-10-11 02:43:49.222  INFO  req#107 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:49.424  INFO  req#107 done | openai-chat | stop token | prompt 50 | output 30 | cache 0 (0.0%) | TTFT 77.9 ms | total 202 ms | prefill 644.9 tok/s | decode 233.7 tok/s | dflash2 accepted 23/105 (21.9%)
+2026-10-11 02:43:49.425  INFO  req#108 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:49.612  INFO  req#108 done | openai-chat | stop token | prompt 65 | output 32 | cache 0 (0.0%) | TTFT 81.0 ms | total 187 ms | prefill 806.0 tok/s | decode 291.2 tok/s | dflash2 accepted 26/90 (28.9%)
+2026-10-11 02:43:49.612  INFO  req#109 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:49.818  INFO  req#109 done | openai-chat | stop token | prompt 61 | output 30 | cache 0 (0.0%) | TTFT 80.7 ms | total 206 ms | prefill 759.2 tok/s | decode 231.3 tok/s | dflash2 accepted 23/105 (21.9%)
+2026-10-11 02:43:49.819  INFO  req#110 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:49.879  INFO  throughput | 5.0s | prefill 269.0 tok/s (1,345 tok) | decode 152.0 tok/s (760 tok) | running 1 (prefill 1) | batch 1.00 | host 1.3% (67.0 ms)
+2026-10-11 02:43:49.917  INFO  req#110 done | openai-chat | stop token | prompt 31 | output 12 | cache 0 (0.0%) | TTFT 62.5 ms | total 98.0 ms | prefill 499.0 tok/s | decode 309.6 tok/s | dflash2 accepted 9/30 (30.0%)
+2026-10-11 02:43:49.917  INFO  req#111 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:50.005  INFO  req#111 done | openai-chat | stop token | prompt 27 | output 9 | cache 0 (0.0%) | TTFT 52.4 ms | total 87.9 ms | prefill 518.7 tok/s | decode 225.2 tok/s | dflash2 accepted 7/30 (23.3%)
+2026-10-11 02:43:50.006  INFO  req#112 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:50.139  INFO  req#112 done | openai-chat | stop token | prompt 32 | output 13 | cache 0 (0.0%) | TTFT 62.7 ms | total 134 ms | prefill 512.3 tok/s | decode 169.1 tok/s | dflash2 accepted 9/60 (15.0%)
+2026-10-11 02:43:50.140  INFO  req#113 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:50.237  INFO  req#113 done | openai-chat | stop token | prompt 30 | output 12 | cache 0 (0.0%) | TTFT 61.9 ms | total 97.4 ms | prefill 486.9 tok/s | decode 309.6 tok/s | dflash2 accepted 10/30 (33.3%)
+2026-10-11 02:43:50.238  INFO  req#114 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:50.353  INFO  req#114 done | openai-chat | stop token | prompt 31 | output 14 | cache 0 (0.0%) | TTFT 62.4 ms | total 116 ms | prefill 499.0 tok/s | decode 244.2 tok/s | dflash2 accepted 11/45 (24.4%)
+2026-10-11 02:43:50.353  INFO  req#115 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:50.502  INFO  req#115 done | openai-chat | stop token | prompt 47 | output 23 | cache 0 (0.0%) | TTFT 77.7 ms | total 149 ms | prefill 607.4 tok/s | decode 310.0 tok/s | dflash2 accepted 19/60 (31.7%)
+2026-10-11 02:43:50.502  INFO  req#116 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:50.650  INFO  req#116 done | openai-chat | stop token | prompt 44 | output 28 | cache 0 (0.0%) | TTFT 77.3 ms | total 148 ms | prefill 571.9 tok/s | decode 380.4 tok/s | dflash2 accepted 24/60 (40.0%)
+2026-10-11 02:43:50.651  INFO  req#117 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:50.839  INFO  req#117 done | openai-chat | stop token | prompt 64 | output 35 | cache 0 (0.0%) | TTFT 80.8 ms | total 188 ms | prefill 796.1 tok/s | decode 317.6 tok/s | dflash2 accepted 29/90 (32.2%)
+2026-10-11 02:43:50.839  INFO  req#118 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:51.098  INFO  req#118 done | openai-chat | stop token | prompt 65 | output 42 | cache 0 (0.0%) | TTFT 81.0 ms | total 258 ms | prefill 806.5 tok/s | decode 231.2 tok/s | dflash2 accepted 32/150 (21.3%)
+2026-10-11 02:43:51.098  INFO  req#119 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:51.265  INFO  req#119 done | openai-chat | stop token | prompt 47 | output 26 | cache 0 (0.0%) | TTFT 77.8 ms | total 167 ms | prefill 607.8 tok/s | decode 281.7 tok/s | dflash2 accepted 21/75 (28.0%)
+2026-10-11 02:43:51.265  INFO  req#120 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:51.364  INFO  req#120 done | openai-chat | stop token | prompt 33 | output 11 | cache 0 (0.0%) | TTFT 63.3 ms | total 98.8 ms | prefill 524.5 tok/s | decode 281.4 tok/s | dflash2 accepted 9/30 (30.0%)
+2026-10-11 02:43:51.364  INFO  req#121 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:51.512  INFO  req#121 done | openai-chat | stop token | prompt 38 | output 18 | cache 0 (0.0%) | TTFT 76.9 ms | total 148 ms | prefill 496.4 tok/s | decode 239.5 tok/s | dflash2 accepted 14/60 (23.3%)
+2026-10-11 02:43:51.512  INFO  req#122 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:51.642  INFO  req#122 done | openai-chat | stop token | prompt 41 | output 19 | cache 0 (0.0%) | TTFT 77.1 ms | total 130 ms | prefill 534.3 tok/s | decode 337.9 tok/s | dflash2 accepted 16/45 (35.6%)
+2026-10-11 02:43:51.643  INFO  req#123 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:51.712  INFO  req#123 done | openai-chat | stop token | prompt 24 | output 7 | cache 0 (0.0%) | TTFT 51.4 ms | total 69.2 ms | prefill 470.0 tok/s | decode 336.8 tok/s | dflash2 accepted 5/15 (33.3%)
+2026-10-11 02:43:51.713  INFO  req#124 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:51.999  INFO  req#124 done | openai-chat | stop token | prompt 96 | output 54 | cache 0 (0.0%) | TTFT 91.6 ms | total 287 ms | prefill 1.05k tok/s | decode 271.8 tok/s | dflash2 accepted 42/165 (25.5%)
+2026-10-11 02:43:52.000  INFO  req#125 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:52.147  INFO  req#125 done | openai-chat | stop token | prompt 40 | output 18 | cache 0 (0.0%) | TTFT 76.9 ms | total 148 ms | prefill 522.3 tok/s | decode 239.5 tok/s | dflash2 accepted 14/60 (23.3%)
+2026-10-11 02:43:52.148  INFO  req#126 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:52.296  INFO  req#126 done | openai-chat | stop token | prompt 49 | output 23 | cache 0 (0.0%) | TTFT 77.8 ms | total 149 ms | prefill 632.6 tok/s | decode 309.9 tok/s | dflash2 accepted 19/60 (31.7%)
+2026-10-11 02:43:52.297  INFO  req#127 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:52.484  INFO  req#127 done | openai-chat | stop token | prompt 64 | output 34 | cache 0 (0.0%) | TTFT 80.8 ms | total 187 ms | prefill 795.7 tok/s | decode 309.9 tok/s | dflash2 accepted 28/90 (31.1%)
+2026-10-11 02:43:52.485  INFO  req#128 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:52.601  INFO  req#128 done | openai-chat | stop token | prompt 34 | output 14 | cache 0 (0.0%) | TTFT 63.6 ms | total 117 ms | prefill 537.7 tok/s | decode 244.1 tok/s | dflash2 accepted 11/45 (24.4%)
+2026-10-11 02:43:52.602  INFO  req#129 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:52.718  INFO  req#129 done | openai-chat | stop token | prompt 32 | output 15 | cache 0 (0.0%) | TTFT 62.8 ms | total 116 ms | prefill 512.2 tok/s | decode 262.9 tok/s | dflash2 accepted 12/45 (26.7%)
+2026-10-11 02:43:52.718  INFO  req#130 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:52.819  INFO  req#130 done | openai-chat | stop token | prompt 36 | output 17 | cache 0 (0.0%) | TTFT 65.0 ms | total 101 ms | prefill 557.0 tok/s | decode 450.0 tok/s | dflash2 accepted 15/30 (50.0%)
+2026-10-11 02:43:52.819  INFO  req#131 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:52.918  INFO  req#131 done | openai-chat | stop token | prompt 33 | output 14 | cache 0 (0.0%) | TTFT 63.2 ms | total 98.8 ms | prefill 524.4 tok/s | decode 365.6 tok/s | dflash2 accepted 12/30 (40.0%)
+2026-10-11 02:43:52.918  INFO  req#132 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:53.070  INFO  req#132 done | openai-chat | stop token | prompt 55 | output 27 | cache 0 (0.0%) | TTFT 80.6 ms | total 152 ms | prefill 685.0 tok/s | decode 366.2 tok/s | dflash2 accepted 22/60 (36.7%)
+2026-10-11 02:43:53.070  INFO  req#133 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:53.200  INFO  req#133 done | openai-chat | stop token | prompt 38 | output 17 | cache 0 (0.0%) | TTFT 76.8 ms | total 130 ms | prefill 496.3 tok/s | decode 300.5 tok/s | dflash2 accepted 14/45 (31.1%)
+2026-10-11 02:43:53.201  INFO  req#134 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:53.349  INFO  req#134 done | openai-chat | stop token | prompt 49 | output 26 | cache 0 (0.0%) | TTFT 77.8 ms | total 149 ms | prefill 632.1 tok/s | decode 352.3 tok/s | dflash2 accepted 22/60 (36.7%)
+2026-10-11 02:43:53.350  INFO  req#135 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:53.519  INFO  req#135 done | openai-chat | stop token | prompt 56 | output 37 | cache 0 (0.0%) | TTFT 80.6 ms | total 169 ms | prefill 697.9 tok/s | decode 405.8 tok/s | dflash2 accepted 32/75 (42.7%)
+2026-10-11 02:43:53.520  INFO  req#136 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:53.857  INFO  req#136 done | openai-chat | stop token | prompt 70 | output 46 | cache 0 (0.0%) | TTFT 87.6 ms | total 337 ms | prefill 802.0 tok/s | decode 180.4 tok/s | dflash2 accepted 32/210 (15.2%)
+2026-10-11 02:43:53.857  INFO  req#137 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:54.005  INFO  req#137 done | openai-chat | stop token | prompt 46 | output 23 | cache 0 (0.0%) | TTFT 77.5 ms | total 149 ms | prefill 596.0 tok/s | decode 309.9 tok/s | dflash2 accepted 19/60 (31.7%)
+2026-10-11 02:43:54.006  INFO  req#138 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:54.173  INFO  req#138 done | openai-chat | stop token | prompt 52 | output 29 | cache 0 (0.0%) | TTFT 77.9 ms | total 167 ms | prefill 670.2 tok/s | decode 315.4 tok/s | dflash2 accepted 24/75 (32.0%)
+2026-10-11 02:43:54.173  INFO  req#139 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:54.378  INFO  req#139 done | openai-chat | stop token | prompt 66 | output 41 | cache 0 (0.0%) | TTFT 81.1 ms | total 205 ms | prefill 817.1 tok/s | decode 322.1 tok/s | dflash2 accepted 34/105 (32.4%)
+2026-10-11 02:43:54.379  INFO  req#140 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:54.601  INFO  req#140 done | openai-chat | stop token | prompt 56 | output 39 | cache 0 (0.0%) | TTFT 80.6 ms | total 223 ms | prefill 697.4 tok/s | decode 267.8 tok/s | dflash2 accepted 31/120 (25.8%)
+2026-10-11 02:43:54.602  INFO  req#141 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:54.807  INFO  req#141 done | openai-chat | stop token | prompt 54 | output 35 | cache 0 (0.0%) | TTFT 80.6 ms | total 205 ms | prefill 672.6 tok/s | decode 272.4 tok/s | dflash2 accepted 28/105 (26.7%)
+2026-10-11 02:43:54.808  INFO  req#142 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:54.879  INFO  throughput | 5.0s | prefill 296.0 tok/s (1,480 tok) | decode 149.2 tok/s (746 tok) | running 1 (prefill 1) | batch 1.00 | host 1.5% (74.0 ms)
+2026-10-11 02:43:54.977  INFO  req#142 done | openai-chat | stop token | prompt 53 | output 33 | cache 0 (0.0%) | TTFT 80.5 ms | total 169 ms | prefill 661.2 tok/s | decode 360.7 tok/s | dflash2 accepted 28/75 (37.3%)
+2026-10-11 02:43:54.977  INFO  req#143 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:55.111  INFO  req#143 done | openai-chat | stop token | prompt 33 | output 19 | cache 0 (0.0%) | TTFT 63.2 ms | total 134 ms | prefill 524.5 tok/s | decode 253.6 tok/s | dflash2 accepted 15/60 (25.0%)
+2026-10-11 02:43:55.112  INFO  req#144 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:55.278  INFO  req#144 done | openai-chat | stop token | prompt 47 | output 19 | cache 0 (0.0%) | TTFT 77.6 ms | total 166 ms | prefill 608.0 tok/s | decode 202.9 tok/s | dflash2 accepted 14/75 (18.7%)
+2026-10-11 02:43:55.279  INFO  req#145 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:55.515  INFO  req#145 done | openai-chat | stop token | prompt 42 | output 42 | cache 0 (0.0%) | TTFT 77.2 ms | total 237 ms | prefill 546.6 tok/s | decode 257.0 tok/s | dflash2 accepted 33/135 (24.4%)
+2026-10-11 02:43:55.516  INFO  req#146 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:55.781  INFO  req#146 done | openai-chat | stop token | prompt 80 | output 43 | cache 0 (0.0%) | TTFT 88.0 ms | total 266 ms | prefill 913.0 tok/s | decode 236.2 tok/s | dflash2 accepted 33/150 (22.0%)
+2026-10-11 02:43:55.782  INFO  req#147 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:56.005  INFO  req#147 done | openai-chat | stop token | prompt 56 | output 33 | cache 0 (0.0%) | TTFT 81.0 ms | total 223 ms | prefill 693.8 tok/s | decode 225.5 tok/s | dflash2 accepted 25/120 (20.8%)
+2026-10-11 02:43:56.005  INFO  req#148 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:56.171  INFO  req#148 done | openai-chat | stop token | prompt 44 | output 23 | cache 0 (0.0%) | TTFT 77.3 ms | total 166 ms | prefill 572.1 tok/s | decode 248.1 tok/s | dflash2 accepted 18/75 (24.0%)
+2026-10-11 02:43:56.172  INFO  req#149 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:56.259  INFO  req#149 done | openai-chat | stop token | prompt 25 | output 8 | cache 0 (0.0%) | TTFT 51.6 ms | total 87.1 ms | prefill 487.7 tok/s | decode 197.0 tok/s | dflash2 accepted 6/30 (20.0%)
+2026-10-11 02:43:56.259  INFO  req#150 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:56.389  INFO  req#150 done | openai-chat | stop token | prompt 40 | output 19 | cache 0 (0.0%) | TTFT 77.0 ms | total 130 ms | prefill 522.1 tok/s | decode 338.0 tok/s | dflash2 accepted 16/45 (35.6%)
+2026-10-11 02:43:56.390  INFO  req#151 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:56.538  INFO  req#151 done | openai-chat | stop token | prompt 47 | output 31 | cache 0 (0.0%) | TTFT 77.7 ms | total 149 ms | prefill 607.6 tok/s | decode 422.7 tok/s | dflash2 accepted 27/60 (45.0%)
+2026-10-11 02:43:56.539  INFO  req#152 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:56.687  INFO  req#152 done | openai-chat | stop token | prompt 42 | output 20 | cache 0 (0.0%) | TTFT 77.1 ms | total 148 ms | prefill 546.8 tok/s | decode 267.8 tok/s | dflash2 accepted 16/60 (26.7%)
+2026-10-11 02:43:56.687  INFO  req#153 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:56.836  INFO  req#153 done | openai-chat | stop token | prompt 46 | output 21 | cache 0 (0.0%) | TTFT 77.5 ms | total 149 ms | prefill 596.2 tok/s | decode 280.1 tok/s | dflash2 accepted 17/60 (28.3%)
+2026-10-11 02:43:56.837  INFO  req#154 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:57.003  INFO  req#154 done | openai-chat | stop token | prompt 45 | output 29 | cache 0 (0.0%) | TTFT 77.4 ms | total 166 ms | prefill 583.7 tok/s | decode 315.7 tok/s | dflash2 accepted 24/75 (32.0%)
+2026-10-11 02:43:57.003  INFO  req#155 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:57.151  INFO  req#155 done | openai-chat | stop token | prompt 38 | output 23 | cache 0 (0.0%) | TTFT 76.9 ms | total 148 ms | prefill 496.1 tok/s | decode 309.8 tok/s | dflash2 accepted 19/60 (31.7%)
+2026-10-11 02:43:57.152  INFO  req#156 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:57.417  INFO  req#156 done | openai-chat | stop token | prompt 74 | output 41 | cache 0 (0.0%) | TTFT 87.7 ms | total 265 ms | prefill 847.0 tok/s | decode 225.5 tok/s | dflash2 accepted 31/150 (20.7%)
+2026-10-11 02:43:57.417  INFO  req#157 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:57.548  INFO  req#157 done | openai-chat | stop token | prompt 44 | output 24 | cache 0 (0.0%) | TTFT 77.3 ms | total 131 ms | prefill 571.8 tok/s | decode 431.8 tok/s | dflash2 accepted 21/45 (46.7%)
+2026-10-11 02:43:57.548  INFO  req#158 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:57.683  INFO  req#158 done | openai-chat | stop token | prompt 35 | output 16 | cache 0 (0.0%) | TTFT 63.8 ms | total 135 ms | prefill 551.3 tok/s | decode 211.4 tok/s | dflash2 accepted 12/60 (20.0%)
+2026-10-11 02:43:57.683  INFO  req#159 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:57.949  INFO  req#159 done | openai-chat | stop token | prompt 77 | output 48 | cache 0 (0.0%) | TTFT 87.9 ms | total 266 ms | prefill 880.0 tok/s | decode 263.3 tok/s | dflash2 accepted 38/150 (25.3%)
+2026-10-11 02:43:57.950  INFO  req#160 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:58.065  INFO  req#160 done | openai-chat | stop token | prompt 29 | output 9 | cache 0 (0.0%) | TTFT 61.6 ms | total 115 ms | prefill 473.8 tok/s | decode 150.3 tok/s | dflash2 accepted 5/45 (11.1%)
+2026-10-11 02:43:58.065  INFO  req#161 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:58.270  INFO  req#161 done | openai-chat | stop token | prompt 68 | output 37 | cache 0 (0.0%) | TTFT 80.7 ms | total 205 ms | prefill 846.9 tok/s | decode 289.8 tok/s | dflash2 accepted 30/105 (28.6%)
+2026-10-11 02:43:58.272  INFO  req#162 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:59.380  INFO  req#162 done | openai-chat | stop token | prompt 689 | output 176 | cache 0 (0.0%) | TTFT 341 ms | total 1.1s | prefill 2.02k tok/s | decode 228.1 tok/s | dflash2 accepted 132/645 (20.5%)
+2026-10-11 02:43:59.381  INFO  req#163 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:43:59.879  INFO  throughput | 5.0s | prefill 459.6 tok/s (2,298 tok) | decode 146.0 tok/s (730 tok) | running 1 (decode-ready 1) | batch 1.00 | host 1.3% (66.3 ms)
+2026-10-11 02:44:00.490  INFO  req#163 done | openai-chat | stop token | prompt 644 | output 187 | cache 0 (0.0%) | TTFT 306 ms | total 1.1s | prefill 2.11k tok/s | decode 231.4 tok/s | dflash2 accepted 142/675 (21.0%)
+2026-10-11 02:44:00.491  INFO  req#164 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:01.783  INFO  req#164 done | openai-chat | output limit | prompt 595 | output 256 | cache 0 (0.0%) | TTFT 312 ms | total 1.3s | prefill 1.91k tok/s | decode 260.2 tok/s | dflash2 accepted 200/809 (24.7%)
+2026-10-11 02:44:01.784  INFO  req#165 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:03.162  INFO  req#165 done | openai-chat | stop token | prompt 872 | output 251 | cache 0 (0.0%) | TTFT 415 ms | total 1.4s | prefill 2.11k tok/s | decode 259.4 tok/s | dflash2 accepted 197/799 (24.7%)
+2026-10-11 02:44:03.163  INFO  req#166 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:03.851  INFO  req#166 done | openai-chat | stop token | prompt 403 | output 119 | cache 0 (0.0%) | TTFT 261 ms | total 688 ms | prefill 1.55k tok/s | decode 276.1 tok/s | dflash2 accepted 94/360 (26.1%)
+2026-10-11 02:44:03.852  INFO  req#167 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:04.879  INFO  throughput | 5.0s | prefill 523.0 tok/s (2,615 tok) | decode 191.4 tok/s (957 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.6% (31.3 ms)
+2026-10-11 02:44:05.158  INFO  req#167 done | openai-chat | output limit | prompt 745 | output 256 | cache 0 (0.0%) | TTFT 343 ms | total 1.3s | prefill 2.18k tok/s | decode 264.7 tok/s | dflash2 accepted 201/797 (25.2%)
+2026-10-11 02:44:05.159  INFO  req#168 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:06.357  INFO  req#168 done | openai-chat | stop token | prompt 688 | output 231 | cache 0 (0.0%) | TTFT 341 ms | total 1.2s | prefill 2.02k tok/s | decode 268.4 tok/s | dflash2 accepted 183/720 (25.4%)
+2026-10-11 02:44:06.359  INFO  req#169 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:07.754  INFO  req#169 done | openai-chat | output limit | prompt 1,133 | output 256 | cache 0 (0.0%) | TTFT 519 ms | total 1.4s | prefill 2.19k tok/s | decode 290.7 tok/s | dflash2 accepted 206/698 (29.5%)
+2026-10-11 02:44:07.756  INFO  req#170 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:08.891  INFO  req#170 done | openai-chat | stop token | prompt 614 | output 217 | cache 0 (0.0%) | TTFT 314 ms | total 1.1s | prefill 1.96k tok/s | decode 263.0 tok/s | dflash2 accepted 171/690 (24.8%)
+2026-10-11 02:44:08.892  INFO  req#171 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:09.879  INFO  throughput | 5.0s | prefill 574.8 tok/s (2,874 tok) | decode 182.4 tok/s (912 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.7% (36.5 ms)
+2026-10-11 02:44:09.904  INFO  req#171 done | openai-chat | stop token | prompt 439 | output 148 | cache 0 (0.0%) | TTFT 265 ms | total 1.0s | prefill 1.66k tok/s | decode 196.5 tok/s | dflash2 accepted 106/630 (16.8%)
+2026-10-11 02:44:09.905  INFO  req#172 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:10.643  INFO  req#172 done | openai-chat | stop token | prompt 301 | output 135 | cache 0 (0.0%) | TTFT 187 ms | total 738 ms | prefill 1.61k tok/s | decode 243.2 tok/s | dflash2 accepted 104/465 (22.4%)
+2026-10-11 02:44:10.644  INFO  req#173 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:11.665  INFO  req#173 done | openai-chat | stop token | prompt 700 | output 204 | cache 0 (0.0%) | TTFT 343 ms | total 1.0s | prefill 2.05k tok/s | decode 299.2 tok/s | dflash2 accepted 165/570 (28.9%)
+2026-10-11 02:44:11.666  INFO  req#174 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:13.175  INFO  req#174 done | openai-chat | output limit | prompt 1,352 | output 256 | cache 0 (0.0%) | TTFT 612 ms | total 1.5s | prefill 2.21k tok/s | decode 284.2 tok/s | dflash2 accepted 205/712 (28.8%)
+2026-10-11 02:44:13.176  INFO  req#175 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:14.473  INFO  req#175 done | openai-chat | output limit | prompt 636 | output 256 | cache 0 (0.0%) | TTFT 315 ms | total 1.3s | prefill 2.02k tok/s | decode 259.5 tok/s | dflash2 accepted 200/773 (25.9%)
+2026-10-11 02:44:14.475  INFO  req#176 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:14.879  INFO  throughput | 5.0s | prefill 723.0 tok/s (3,615 tok) | decode 174.2 tok/s (871 tok) | running 1 (decode-ready 1) | batch 1.00 | host 1.5% (73.4 ms)
+2026-10-11 02:44:15.825  INFO  req#176 done | openai-chat | stop token | prompt 626 | output 227 | cache 0 (0.0%) | TTFT 314 ms | total 1.4s | prefill 2.00k tok/s | decode 218.0 tok/s | dflash2 accepted 169/870 (19.4%)
+2026-10-11 02:44:15.826  INFO  req#177 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:16.932  INFO  req#177 done | openai-chat | output limit | prompt 907 | output 256 | cache 0 (0.0%) | TTFT 445 ms | total 1.1s | prefill 2.04k tok/s | decode 385.2 tok/s | dflash2 accepted 218/555 (39.3%)
+2026-10-11 02:44:16.933  INFO  req#178 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:18.131  INFO  req#178 done | openai-chat | stop token | prompt 809 | output 229 | cache 0 (0.0%) | TTFT 412 ms | total 1.2s | prefill 1.97k tok/s | decode 289.8 tok/s | dflash2 accepted 185/660 (28.0%)
+2026-10-11 02:44:18.133  INFO  req#179 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:19.574  INFO  req#179 done | openai-chat | stop token | prompt 1,098 | output 240 | cache 0 (0.0%) | TTFT 510 ms | total 1.4s | prefill 2.16k tok/s | decode 256.6 tok/s | dflash2 accepted 188/780 (24.1%)
+2026-10-11 02:44:19.575  INFO  req#180 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:19.879  INFO  throughput | 5.0s | prefill 618.0 tok/s (3,090 tok) | decode 190.8 tok/s (954 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.6% (29.9 ms)
+2026-10-11 02:44:20.189  INFO  req#180 done | openai-chat | stop token | prompt 276 | output 113 | cache 0 (0.0%) | TTFT 186 ms | total 614 ms | prefill 1.49k tok/s | decode 261.8 tok/s | dflash2 accepted 89/360 (24.7%)
+2026-10-11 02:44:20.190  INFO  req#181 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:21.600  INFO  req#181 done | openai-chat | output limit | prompt 917 | output 256 | cache 0 (0.0%) | TTFT 445 ms | total 1.4s | prefill 2.07k tok/s | decode 264.1 tok/s | dflash2 accepted 201/752 (26.7%)
+2026-10-11 02:44:21.601  INFO  req#182 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:22.376  INFO  req#182 done | openai-chat | stop token | prompt 317 | output 150 | cache 0 (0.0%) | TTFT 188 ms | total 776 ms | prefill 1.69k tok/s | decode 253.5 tok/s | dflash2 accepted 117/495 (23.6%)
+2026-10-11 02:44:22.377  INFO  req#183 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:23.382  INFO  req#183 done | openai-chat | stop token | prompt 543 | output 166 | cache 0 (0.0%) | TTFT 309 ms | total 1.0s | prefill 1.76k tok/s | decode 237.1 tok/s | dflash2 accepted 126/585 (21.5%)
+2026-10-11 02:44:23.383  INFO  req#184 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:24.336  INFO  req#184 done | openai-chat | stop token | prompt 547 | output 151 | cache 0 (0.0%) | TTFT 310 ms | total 953 ms | prefill 1.77k tok/s | decode 233.3 tok/s | dflash2 accepted 115/540 (21.3%)
+2026-10-11 02:44:24.337  INFO  req#185 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:24.879  INFO  throughput | 5.0s | prefill 659.8 tok/s (3,299 tok) | decode 168.0 tok/s (840 tok) | running 1 (decode-ready 1) | batch 1.00 | host 1.3% (63.1 ms)
+2026-10-11 02:44:25.605  INFO  req#185 done | openai-chat | output limit | prompt 975 | output 256 | cache 0 (0.0%) | TTFT 446 ms | total 1.3s | prefill 2.19k tok/s | decode 309.8 tok/s | dflash2 accepted 209/656 (31.9%)
+2026-10-11 02:44:25.606  INFO  req#186 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:26.493  INFO  req#186 done | openai-chat | stop token | prompt 424 | output 157 | cache 0 (0.0%) | TTFT 264 ms | total 887 ms | prefill 1.61k tok/s | decode 250.5 tok/s | dflash2 accepted 122/525 (23.2%)
+2026-10-11 02:44:26.494  INFO  req#187 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:27.778  INFO  req#187 done | openai-chat | stop token | prompt 920 | output 196 | cache 0 (0.0%) | TTFT 445 ms | total 1.3s | prefill 2.07k tok/s | decode 232.2 tok/s | dflash2 accepted 149/705 (21.1%)
+2026-10-11 02:44:27.780  INFO  req#188 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:29.121  INFO  req#188 done | openai-chat | output limit | prompt 952 | output 256 | cache 0 (0.0%) | TTFT 447 ms | total 1.3s | prefill 2.13k tok/s | decode 285.1 tok/s | dflash2 accepted 205/721 (28.4%)
+2026-10-11 02:44:29.122  INFO  req#189 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:29.660  INFO  req#189 done | openai-chat | stop token | prompt 260 | output 147 | cache 0 (0.0%) | TTFT 148 ms | total 539 ms | prefill 1.76k tok/s | decode 373.4 tok/s | dflash2 accepted 125/330 (37.9%)
+2026-10-11 02:44:29.662  INFO  req#190 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:29.879  INFO  throughput | 5.0s | prefill 511.2 tok/s (2,556 tok) | decode 194.8 tok/s (974 tok) | running 1 (prefill 1) | batch 1.00 | host 0.3% (14.1 ms)
+2026-10-11 02:44:31.107  INFO  req#190 done | openai-chat | output limit | prompt 1,191 | output 256 | cache 0 (0.0%) | TTFT 567 ms | total 1.4s | prefill 2.10k tok/s | decode 290.3 tok/s | dflash2 accepted 206/713 (28.9%)
+2026-10-11 02:44:31.108  INFO  req#191 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:32.560  INFO  req#191 done | openai-chat | output limit | prompt 769 | output 256 | cache 0 (0.0%) | TTFT 345 ms | total 1.5s | prefill 2.24k tok/s | decode 230.1 tok/s | dflash2 accepted 193/888 (21.7%)
+2026-10-11 02:44:32.561  INFO  req#192 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:33.623  INFO  req#192 done | openai-chat | stop token | prompt 594 | output 171 | cache 0 (0.0%) | TTFT 313 ms | total 1.1s | prefill 1.90k tok/s | decode 226.8 tok/s | dflash2 accepted 128/630 (20.3%)
+2026-10-11 02:44:33.624  INFO  req#193 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:34.823  INFO  req#193 done | openai-chat | output limit | prompt 675 | output 256 | cache 0 (0.0%) | TTFT 342 ms | total 1.2s | prefill 1.98k tok/s | decode 297.5 tok/s | dflash2 accepted 207/683 (30.3%)
+2026-10-11 02:44:34.825  INFO  req#194 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:34.879  INFO  throughput | 5.0s | prefill 645.8 tok/s (3,229 tok) | decode 187.0 tok/s (935 tok) | running 1 (prefill 1) | batch 1.00 | host 0.8% (41.7 ms)
+2026-10-11 02:44:36.510  INFO  req#194 done | openai-chat | output limit | prompt 1,280 | output 256 | cache 0 (0.0%) | TTFT 574 ms | total 1.7s | prefill 2.24k tok/s | decode 229.2 tok/s | dflash2 accepted 193/909 (21.2%)
+2026-10-11 02:44:36.512  INFO  req#195 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:37.715  INFO  req#195 done | openai-chat | output limit | prompt 1,060 | output 256 | cache 0 (0.0%) | TTFT 488 ms | total 1.2s | prefill 2.18k tok/s | decode 356.2 tok/s | dflash2 accepted 215/576 (37.3%)
+2026-10-11 02:44:37.716  INFO  req#196 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:38.488  INFO  req#196 done | openai-chat | stop token | prompt 233 | output 156 | cache 0 (0.0%) | TTFT 151 ms | total 773 ms | prefill 1.55k tok/s | decode 249.3 tok/s | dflash2 accepted 121/525 (23.0%)
+2026-10-11 02:44:38.489  INFO  req#197 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:39.462  INFO  req#197 done | openai-chat | stop token | prompt 602 | output 170 | cache 0 (0.0%) | TTFT 313 ms | total 974 ms | prefill 1.93k tok/s | decode 255.7 tok/s | dflash2 accepted 133/555 (24.0%)
+2026-10-11 02:44:39.463  INFO  req#198 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:39.879  INFO  throughput | 5.0s | prefill 666.8 tok/s (3,334 tok) | decode 179.4 tok/s (897 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.9% (44.1 ms)
+2026-10-11 02:44:39.926  INFO  req#198 done | openai-chat | stop token | prompt 159 | output 73 | cache 0 (0.0%) | TTFT 143 ms | total 464 ms | prefill 1.12k tok/s | decode 224.5 tok/s | dflash2 accepted 54/270 (20.0%)
+2026-10-11 02:44:39.928  INFO  req#199 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:41.307  INFO  req#199 done | openai-chat | output limit | prompt 1,025 | output 256 | cache 0 (0.0%) | TTFT 467 ms | total 1.4s | prefill 2.20k tok/s | decode 279.4 tok/s | dflash2 accepted 204/746 (27.3%)
+2026-10-11 02:44:41.308  INFO  req#200 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:42.776  INFO  req#200 done | openai-chat | output limit | prompt 1,267 | output 256 | cache 0 (0.0%) | TTFT 573 ms | total 1.5s | prefill 2.22k tok/s | decode 284.5 tok/s | dflash2 accepted 205/727 (28.2%)
+2026-10-11 02:44:42.778  INFO  req#201 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:44.228  INFO  req#201 done | openai-chat | output limit | prompt 1,013 | output 256 | cache 0 (0.0%) | TTFT 448 ms | total 1.5s | prefill 2.26k tok/s | decode 254.3 tok/s | dflash2 accepted 199/794 (25.1%)
+2026-10-11 02:44:44.230  INFO  req#202 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:44.879  INFO  throughput | 5.0s | prefill 797.0 tok/s (3,985 tok) | decode 170.8 tok/s (854 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.7% (35.8 ms)
+2026-10-11 02:44:45.089  INFO  req#202 done | openai-chat | stop token | prompt 680 | output 136 | cache 0 (0.0%) | TTFT 341 ms | total 860 ms | prefill 2.00k tok/s | decode 260.5 tok/s | dflash2 accepted 107/435 (24.6%)
+2026-10-11 02:44:45.090  INFO  req#203 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:46.619  INFO  req#203 done | openai-chat | output limit | prompt 1,042 | output 256 | cache 0 (0.0%) | TTFT 456 ms | total 1.5s | prefill 2.29k tok/s | decode 237.4 tok/s | dflash2 accepted 195/861 (22.6%)
+2026-10-11 02:44:46.620  INFO  req#204 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:47.272  INFO  req#204 done | openai-chat | stop token | prompt 372 | output 120 | cache 0 (0.0%) | TTFT 190 ms | total 653 ms | prefill 1.97k tok/s | decode 257.1 tok/s | dflash2 accepted 94/390 (24.1%)
+2026-10-11 02:44:47.273  INFO  req#205 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:48.508  INFO  req#205 done | openai-chat | stop token | prompt 682 | output 215 | cache 0 (0.0%) | TTFT 341 ms | total 1.2s | prefill 2.00k tok/s | decode 239.4 tok/s | dflash2 accepted 165/750 (22.0%)
+2026-10-11 02:44:48.510  INFO  req#206 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:49.879  INFO  throughput | 5.0s | prefill 627.8 tok/s (3,139 tok) | decode 175.2 tok/s (876 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.5% (24.4 ms)
+2026-10-11 02:44:49.986  INFO  req#206 done | openai-chat | output limit | prompt 1,043 | output 256 | cache 0 (0.0%) | TTFT 456 ms | total 1.5s | prefill 2.29k tok/s | decode 249.8 tok/s | dflash2 accepted 198/799 (24.8%)
+2026-10-11 02:44:49.987  INFO  req#207 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:50.675  INFO  req#207 done | openai-chat | stop token | prompt 374 | output 130 | cache 0 (0.0%) | TTFT 191 ms | total 689 ms | prefill 1.97k tok/s | decode 259.1 tok/s | dflash2 accepted 101/420 (24.0%)
+2026-10-11 02:44:50.676  INFO  req#208 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:51.291  INFO  req#208 done | openai-chat | stop token | prompt 346 | output 101 | cache 0 (0.0%) | TTFT 189 ms | total 616 ms | prefill 1.84k tok/s | decode 234.4 tok/s | dflash2 accepted 77/360 (21.4%)
+2026-10-11 02:44:51.293  INFO  req#209 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:53.094  INFO  req#209 done | openai-chat | output limit | prompt 1,450 | output 256 | cache 0 (0.0%) | TTFT 689 ms | total 1.8s | prefill 2.11k tok/s | decode 229.1 tok/s | dflash2 accepted 193/873 (22.1%)
+2026-10-11 02:44:53.095  INFO  req#210 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:54.101  INFO  req#210 done | openai-chat | stop token | prompt 546 | output 190 | cache 0 (0.0%) | TTFT 310 ms | total 1.0s | prefill 1.77k tok/s | decode 271.4 tok/s | dflash2 accepted 152/585 (26.0%)
+2026-10-11 02:44:54.102  INFO  req#211 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:54.879  INFO  throughput | 5.0s | prefill 685.6 tok/s (3,428 tok) | decode 162.6 tok/s (813 tok) | running 1 (decode-ready 1) | batch 1.00 | host 1.1% (54.6 ms)
+2026-10-11 02:44:55.301  INFO  req#211 done | openai-chat | output limit | prompt 712 | output 256 | cache 0 (0.0%) | TTFT 342 ms | total 1.2s | prefill 2.09k tok/s | decode 297.4 tok/s | dflash2 accepted 207/710 (29.2%)
+2026-10-11 02:44:55.302  INFO  req#212 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:56.186  INFO  req#212 done | openai-chat | stop token | prompt 400 | output 218 | cache 0 (0.0%) | TTFT 261 ms | total 885 ms | prefill 1.53k tok/s | decode 347.9 tok/s | dflash2 accepted 183/525 (34.9%)
+2026-10-11 02:44:56.187  INFO  req#213 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:57.306  INFO  req#213 done | openai-chat | output limit | prompt 640 | output 256 | cache 0 (0.0%) | TTFT 315 ms | total 1.1s | prefill 2.04k tok/s | decode 317.2 tok/s | dflash2 accepted 210/656 (32.0%)
+2026-10-11 02:44:57.307  INFO  req#214 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:58.417  INFO  req#214 done | openai-chat | stop token | prompt 520 | output 211 | cache 0 (0.0%) | TTFT 307 ms | total 1.1s | prefill 1.70k tok/s | decode 261.3 tok/s | dflash2 accepted 166/675 (24.6%)
+2026-10-11 02:44:58.418  INFO  req#215 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:59.389  INFO  req#215 done | openai-chat | stop token | prompt 471 | output 169 | cache 0 (0.0%) | TTFT 258 ms | total 971 ms | prefill 1.83k tok/s | decode 235.7 tok/s | dflash2 accepted 129/600 (21.5%)
+2026-10-11 02:44:59.390  INFO  req#216 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:44:59.879  INFO  throughput | 5.0s | prefill 611.0 tok/s (3,055 tok) | decode 197.4 tok/s (987 tok) | running 1 (prefill 1) | batch 1.00 | host 1.0% (50.5 ms)
+2026-10-11 02:45:00.880  INFO  req#216 done | openai-chat | output limit | prompt 1,500 | output 256 | cache 0 (0.0%) | TTFT 682 ms | total 1.5s | prefill 2.20k tok/s | decode 315.5 tok/s | dflash2 accepted 210/654 (32.1%)
+2026-10-11 02:45:00.882  INFO  req#217 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:02.259  INFO  req#217 done | openai-chat | output limit | prompt 835 | output 256 | cache 0 (0.0%) | TTFT 413 ms | total 1.4s | prefill 2.03k tok/s | decode 264.1 tok/s | dflash2 accepted 201/780 (25.8%)
+2026-10-11 02:45:02.261  INFO  req#218 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:03.659  INFO  req#218 done | openai-chat | output limit | prompt 1,315 | output 256 | cache 0 (0.0%) | TTFT 610 ms | total 1.4s | prefill 2.16k tok/s | decode 323.2 tok/s | dflash2 accepted 211/642 (32.9%)
+2026-10-11 02:45:03.660  INFO  req#219 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:04.879  INFO  throughput | 5.0s | prefill 751.2 tok/s (3,756 tok) | decode 190.4 tok/s (952 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.6% (30.1 ms)
+2026-10-11 02:45:05.148  INFO  req#219 done | openai-chat | output limit | prompt 1,130 | output 256 | cache 0 (0.0%) | TTFT 521 ms | total 1.5s | prefill 2.17k tok/s | decode 263.6 tok/s | dflash2 accepted 201/792 (25.4%)
+2026-10-11 02:45:05.149  INFO  req#220 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:05.980  INFO  req#220 done | openai-chat | stop token | prompt 393 | output 153 | cache 0 (0.0%) | TTFT 261 ms | total 831 ms | prefill 1.51k tok/s | decode 266.5 tok/s | dflash2 accepted 120/480 (25.0%)
+2026-10-11 02:45:05.981  INFO  req#221 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:06.632  INFO  req#221 done | openai-chat | stop token | prompt 353 | output 98 | cache 0 (0.0%) | TTFT 189 ms | total 651 ms | prefill 1.87k tok/s | decode 209.9 tok/s | dflash2 accepted 71/390 (18.2%)
+2026-10-11 02:45:06.633  INFO  req#222 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:07.696  INFO  req#222 done | openai-chat | stop token | prompt 620 | output 173 | cache 0 (0.0%) | TTFT 314 ms | total 1.1s | prefill 1.98k tok/s | decode 229.4 tok/s | dflash2 accepted 131/630 (20.8%)
+2026-10-11 02:45:07.697  INFO  req#223 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:08.989  INFO  req#223 done | openai-chat | stop token | prompt 769 | output 242 | cache 0 (0.0%) | TTFT 346 ms | total 1.3s | prefill 2.23k tok/s | decode 254.5 tok/s | dflash2 accepted 188/795 (23.6%)
+2026-10-11 02:45:08.991  INFO  req#224 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:09.879  INFO  throughput | 5.0s | prefill 559.8 tok/s (2,799 tok) | decode 184.8 tok/s (924 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.9% (42.9 ms)
+2026-10-11 02:45:10.100  INFO  req#224 done | openai-chat | output limit | prompt 664 | output 256 | cache 0 (0.0%) | TTFT 341 ms | total 1.1s | prefill 1.95k tok/s | decode 331.7 tok/s | dflash2 accepted 212/619 (34.2%)
+2026-10-11 02:45:10.101  INFO  req#225 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:10.826  INFO  req#225 done | openai-chat | stop token | prompt 430 | output 96 | cache 0 (0.0%) | TTFT 264 ms | total 726 ms | prefill 1.63k tok/s | decode 205.5 tok/s | dflash2 accepted 70/390 (17.9%)
+2026-10-11 02:45:10.827  INFO  req#226 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:11.497  INFO  req#226 done | openai-chat | stop token | prompt 365 | output 119 | cache 0 (0.0%) | TTFT 190 ms | total 670 ms | prefill 1.93k tok/s | decode 245.8 tok/s | dflash2 accepted 92/405 (22.7%)
+2026-10-11 02:45:11.498  INFO  req#227 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:13.010  INFO  req#227 done | openai-chat | output limit | prompt 1,405 | output 256 | cache 0 (0.0%) | TTFT 615 ms | total 1.5s | prefill 2.29k tok/s | decode 284.1 tok/s | dflash2 accepted 205/724 (28.3%)
+2026-10-11 02:45:13.011  INFO  req#228 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:14.002  INFO  req#228 done | openai-chat | stop token | prompt 454 | output 162 | cache 0 (0.0%) | TTFT 261 ms | total 992 ms | prefill 1.74k tok/s | decode 220.3 tok/s | dflash2 accepted 121/615 (19.7%)
+2026-10-11 02:45:14.004  INFO  req#229 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:14.879  INFO  throughput | 5.0s | prefill 621.2 tok/s (3,106 tok) | decode 162.8 tok/s (814 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.7% (36.1 ms)
+2026-10-11 02:45:14.961  INFO  req#229 done | openai-chat | stop token | prompt 452 | output 142 | cache 0 (0.0%) | TTFT 263 ms | total 958 ms | prefill 1.72k tok/s | decode 203.0 tok/s | dflash2 accepted 103/585 (17.6%)
+2026-10-11 02:45:14.962  INFO  req#230 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:15.806  INFO  req#230 done | openai-chat | stop token | prompt 548 | output 119 | cache 0 (0.0%) | TTFT 309 ms | total 844 ms | prefill 1.77k tok/s | decode 220.7 tok/s | dflash2 accepted 88/450 (19.6%)
+2026-10-11 02:45:15.807  INFO  req#231 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:16.761  INFO  req#231 done | openai-chat | stop token | prompt 584 | output 178 | cache 0 (0.0%) | TTFT 312 ms | total 955 ms | prefill 1.87k tok/s | decode 275.6 tok/s | dflash2 accepted 142/540 (26.3%)
+2026-10-11 02:45:16.763  INFO  req#232 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:18.263  INFO  req#232 done | openai-chat | output limit | prompt 1,117 | output 256 | cache 0 (0.0%) | TTFT 515 ms | total 1.5s | prefill 2.17k tok/s | decode 258.7 tok/s | dflash2 accepted 200/793 (25.2%)
+2026-10-11 02:45:18.264  INFO  req#233 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:19.303  INFO  req#233 done | openai-chat | stop token | prompt 714 | output 238 | cache 0 (0.0%) | TTFT 342 ms | total 1.0s | prefill 2.09k tok/s | decode 340.0 tok/s | dflash2 accepted 199/585 (34.0%)
+2026-10-11 02:45:19.304  INFO  req#234 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:19.879  INFO  throughput | 5.0s | prefill 687.8 tok/s (3,439 tok) | decode 176.6 tok/s (883 tok) | running 1 (decode-ready 1) | batch 1.00 | host 1.1% (56.6 ms)
+2026-10-11 02:45:20.543  INFO  req#234 done | openai-chat | stop token | prompt 476 | output 241 | cache 0 (0.0%) | TTFT 258 ms | total 1.2s | prefill 1.85k tok/s | decode 244.6 tok/s | dflash2 accepted 186/825 (22.5%)
+2026-10-11 02:45:20.544  INFO  req#235 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:21.730  INFO  req#235 done | openai-chat | stop token | prompt 496 | output 210 | cache 0 (0.0%) | TTFT 259 ms | total 1.2s | prefill 1.92k tok/s | decode 225.4 tok/s | dflash2 accepted 158/780 (20.3%)
+2026-10-11 02:45:21.731  INFO  req#236 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:22.685  INFO  req#236 done | openai-chat | stop token | prompt 457 | output 209 | cache 0 (0.0%) | TTFT 260 ms | total 954 ms | prefill 1.76k tok/s | decode 299.5 tok/s | dflash2 accepted 170/585 (29.1%)
+2026-10-11 02:45:22.686  INFO  req#237 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:24.324  INFO  req#237 done | openai-chat | output limit | prompt 1,391 | output 256 | cache 0 (0.0%) | TTFT 615 ms | total 1.6s | prefill 2.27k tok/s | decode 249.1 tok/s | dflash2 accepted 198/838 (23.6%)
+2026-10-11 02:45:24.325  INFO  req#238 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:24.879  INFO  throughput | 5.0s | prefill 673.6 tok/s (3,368 tok) | decode 166.6 tok/s (833 tok) | running 1 (prefill 1) | batch 1.00 | host 0.5% (22.8 ms)
+2026-10-11 02:45:25.869  INFO  req#238 done | openai-chat | output limit | prompt 1,493 | output 256 | cache 0 (0.0%) | TTFT 683 ms | total 1.5s | prefill 2.19k tok/s | decode 296.0 tok/s | dflash2 accepted 207/694 (29.8%)
+2026-10-11 02:45:25.871  INFO  req#239 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:27.413  INFO  req#239 done | openai-chat | output limit | prompt 1,307 | output 256 | cache 0 (0.0%) | TTFT 610 ms | total 1.5s | prefill 2.15k tok/s | decode 273.4 tok/s | dflash2 accepted 203/763 (26.6%)
+2026-10-11 02:45:27.414  INFO  req#240 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:28.509  INFO  req#240 done | openai-chat | stop token | prompt 552 | output 212 | cache 0 (0.0%) | TTFT 309 ms | total 1.1s | prefill 1.79k tok/s | decode 268.4 tok/s | dflash2 accepted 167/660 (25.3%)
+2026-10-11 02:45:28.510  INFO  req#241 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:29.879  INFO  throughput | 5.0s | prefill 622.0 tok/s (3,110 tok) | decode 195.0 tok/s (975 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.8% (41.3 ms)
+2026-10-11 02:45:29.884  INFO  req#241 done | openai-chat | output limit | prompt 782 | output 256 | cache 0 (0.0%) | TTFT 410 ms | total 1.4s | prefill 1.91k tok/s | decode 264.3 tok/s | dflash2 accepted 201/780 (25.8%)
+2026-10-11 02:45:29.886  INFO  req#242 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:30.327  INFO  req#242 done | openai-chat | stop token | prompt 22 | output 80 | cache 0 (0.0%) | TTFT 51.3 ms | total 442 ms | prefill 431.6 tok/s | decode 202.3 tok/s | dflash2 accepted 58/330 (17.6%)
+2026-10-11 02:45:30.328  INFO  req#243 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:30.967  INFO  req#243 done | openai-chat | stop token | prompt 26 | output 121 | cache 0 (0.0%) | TTFT 52.4 ms | total 639 ms | prefill 499.4 tok/s | decode 204.7 tok/s | dflash2 accepted 87/495 (17.6%)
+2026-10-11 02:45:30.967  INFO  req#244 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:31.426  INFO  req#244 done | openai-chat | stop token | prompt 23 | output 76 | cache 0 (0.0%) | TTFT 50.9 ms | total 459 ms | prefill 454.3 tok/s | decode 183.7 tok/s | dflash2 accepted 52/345 (15.1%)
+2026-10-11 02:45:31.427  INFO  req#245 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:32.260  INFO  req#245 done | openai-chat | output limit | prompt 22 | output 256 | cache 0 (0.0%) | TTFT 50.7 ms | total 833 ms | prefill 436.5 tok/s | decode 326.0 tok/s | dflash2 accepted 211/646 (32.7%)
+2026-10-11 02:45:32.261  INFO  req#246 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:32.684  INFO  req#246 done | openai-chat | stop token | prompt 22 | output 86 | cache 0 (0.0%) | TTFT 50.7 ms | total 423 ms | prefill 436.6 tok/s | decode 228.1 tok/s | dflash2 accepted 65/315 (20.6%)
+2026-10-11 02:45:32.685  INFO  req#247 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:33.872  INFO  req#247 done | openai-chat | output limit | prompt 23 | output 256 | cache 0 (0.0%) | TTFT 51.0 ms | total 1.2s | prefill 454.5 tok/s | decode 224.4 tok/s | dflash2 accepted 191/919 (20.8%)
+2026-10-11 02:45:33.873  INFO  req#248 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:34.511  INFO  req#248 done | openai-chat | stop token | prompt 24 | output 135 | cache 0 (0.0%) | TTFT 52.4 ms | total 638 ms | prefill 460.8 tok/s | decode 228.8 tok/s | dflash2 accepted 102/495 (20.6%)
+2026-10-11 02:45:34.511  INFO  req#249 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:34.879  INFO  throughput | 5.0s | prefill 37.0 tok/s (185 tok) | decode 215.0 tok/s (1,075 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.4% (18.1 ms)
+2026-10-11 02:45:35.752  INFO  req#249 done | openai-chat | output limit | prompt 23 | output 256 | cache 0 (0.0%) | TTFT 51.0 ms | total 1.2s | prefill 454.2 tok/s | decode 214.4 tok/s | dflash2 accepted 188/961 (19.6%)
+2026-10-11 02:45:35.753  INFO  req#250 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:36.780  INFO  req#250 done | openai-chat | output limit | prompt 21 | output 256 | cache 0 (0.0%) | TTFT 50.4 ms | total 1.0s | prefill 419.2 tok/s | decode 261.0 tok/s | dflash2 accepted 200/786 (25.4%)
+2026-10-11 02:45:36.781  INFO  req#251 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:38.040  INFO  req#251 done | openai-chat | output limit | prompt 23 | output 256 | cache 0 (0.0%) | TTFT 51.0 ms | total 1.3s | prefill 454.2 tok/s | decode 211.0 tok/s | dflash2 accepted 187/983 (19.0%)
+2026-10-11 02:45:38.041  INFO  req#252 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:39.016  INFO  req#252 done | openai-chat | output limit | prompt 23 | output 256 | cache 0 (0.0%) | TTFT 50.9 ms | total 975 ms | prefill 454.3 tok/s | decode 276.1 tok/s | dflash2 accepted 203/774 (26.2%)
+2026-10-11 02:45:39.017  INFO  req#253 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:39.879  INFO  throughput | 5.0s | prefill 18.4 tok/s (92 tok) | decode 224.6 tok/s (1,123 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.2% (11.2 ms)
+2026-10-11 02:45:40.010  INFO  req#253 done | openai-chat | stop token | prompt 25 | output 204 | cache 0 (0.0%) | TTFT 51.6 ms | total 994 ms | prefill 486.8 tok/s | decode 215.6 tok/s | dflash2 accepted 151/795 (19.0%)
+2026-10-11 02:45:40.011  INFO  req#254 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:41.164  INFO  req#254 done | openai-chat | output limit | prompt 26 | output 256 | cache 0 (0.0%) | TTFT 52.4 ms | total 1.2s | prefill 499.3 tok/s | decode 231.7 tok/s | dflash2 accepted 193/890 (21.7%)
+2026-10-11 02:45:41.165  INFO  req#255 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:42.407  INFO  req#255 done | openai-chat | output limit | prompt 25 | output 256 | cache 0 (0.0%) | TTFT 51.7 ms | total 1.2s | prefill 487.0 tok/s | decode 214.2 tok/s | dflash2 accepted 188/985 (19.1%)
+2026-10-11 02:45:42.408  INFO  req#256 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:43.541  INFO  req#256 done | openai-chat | output limit | prompt 21 | output 256 | cache 0 (0.0%) | TTFT 50.5 ms | total 1.1s | prefill 418.9 tok/s | decode 235.5 tok/s | dflash2 accepted 194/875 (22.2%)
+2026-10-11 02:45:43.542  INFO  req#257 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:44.641  INFO  req#257 done | openai-chat | output limit | prompt 24 | output 256 | cache 0 (0.0%) | TTFT 51.5 ms | total 1.1s | prefill 469.4 tok/s | decode 243.3 tok/s | dflash2 accepted 196/845 (23.2%)
+2026-10-11 02:45:44.642  INFO  req#258 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:44.879  INFO  throughput | 5.0s | prefill 24.8 tok/s (124 tok) | decode 217.4 tok/s (1,087 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.3% (13.7 ms)
+2026-10-11 02:45:45.760  INFO  req#258 done | openai-chat | output limit | prompt 28 | output 256 | cache 0 (0.0%) | TTFT 52.9 ms | total 1.1s | prefill 532.4 tok/s | decode 239.4 tok/s | dflash2 accepted 195/861 (22.6%)
+2026-10-11 02:45:45.761  INFO  req#259 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:46.080  INFO  req#259 done | openai-chat | stop token | prompt 23 | output 92 | cache 0 (0.0%) | TTFT 51.0 ms | total 319 ms | prefill 454.1 tok/s | decode 340.0 tok/s | dflash2 accepted 77/225 (34.2%)
+2026-10-11 02:45:46.080  INFO  req#260 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:46.399  INFO  req#260 done | openai-chat | stop token | prompt 28 | output 61 | cache 0 (0.0%) | TTFT 53.0 ms | total 319 ms | prefill 532.1 tok/s | decode 225.3 tok/s | dflash2 accepted 45/225 (20.0%)
+2026-10-11 02:45:46.400  INFO  req#261 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:47.552  INFO  req#261 done | openai-chat | output limit | prompt 23 | output 256 | cache 0 (0.0%) | TTFT 51.0 ms | total 1.2s | prefill 454.5 tok/s | decode 231.6 tok/s | dflash2 accepted 193/908 (21.3%)
+2026-10-11 02:45:47.553  INFO  req#262 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:48.511  INFO  req#262 done | openai-chat | output limit | prompt 26 | output 256 | cache 0 (0.0%) | TTFT 52.4 ms | total 959 ms | prefill 499.0 tok/s | decode 281.4 tok/s | dflash2 accepted 204/738 (27.6%)
+2026-10-11 02:45:48.512  INFO  req#263 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:48.973  INFO  req#263 done | openai-chat | stop token | prompt 25 | output 87 | cache 0 (0.0%) | TTFT 51.7 ms | total 461 ms | prefill 486.8 tok/s | decode 210.4 tok/s | dflash2 accepted 64/345 (18.6%)
+2026-10-11 02:45:48.973  INFO  req#264 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:49.717  INFO  req#264 done | openai-chat | stop token | prompt 24 | output 190 | cache 0 (0.0%) | TTFT 51.5 ms | total 744 ms | prefill 469.4 tok/s | decode 273.0 tok/s | dflash2 accepted 150/585 (25.6%)
+2026-10-11 02:45:49.718  INFO  req#265 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:49.879  INFO  throughput | 5.0s | prefill 34.4 tok/s (172 tok) | decode 235.0 tok/s (1,175 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.4% (17.9 ms)
+2026-10-11 02:45:50.267  INFO  req#265 done | openai-chat | stop token | prompt 23 | output 105 | cache 0 (0.0%) | TTFT 51.0 ms | total 549 ms | prefill 454.2 tok/s | decode 208.8 tok/s | dflash2 accepted 77/420 (18.3%)
+2026-10-11 02:45:50.267  INFO  req#266 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:51.137  INFO  req#266 done | openai-chat | stop token | prompt 27 | output 223 | cache 0 (0.0%) | TTFT 52.5 ms | total 870 ms | prefill 517.5 tok/s | decode 271.7 tok/s | dflash2 accepted 177/690 (25.7%)
+2026-10-11 02:45:51.138  INFO  req#267 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:51.579  INFO  req#267 done | openai-chat | stop token | prompt 22 | output 87 | cache 0 (0.0%) | TTFT 50.8 ms | total 441 ms | prefill 436.2 tok/s | decode 220.3 tok/s | dflash2 accepted 65/330 (19.7%)
+2026-10-11 02:45:51.580  INFO  req#268 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:52.838  INFO  req#268 done | openai-chat | output limit | prompt 24 | output 256 | cache 0 (0.0%) | TTFT 51.5 ms | total 1.3s | prefill 468.9 tok/s | decode 211.2 tok/s | dflash2 accepted 187/943 (19.8%)
+2026-10-11 02:45:52.839  INFO  req#269 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:53.264  INFO  req#269 done | openai-chat | stop token | prompt 24 | output 86 | cache 0 (0.0%) | TTFT 51.5 ms | total 425 ms | prefill 469.2 tok/s | decode 227.6 tok/s | dflash2 accepted 65/315 (20.6%)
+2026-10-11 02:45:53.265  INFO  req#270 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:54.595  INFO  req#270 done | openai-chat | stop token | prompt 23 | output 242 | cache 0 (0.0%) | TTFT 50.9 ms | total 1.3s | prefill 454.6 tok/s | decode 188.4 tok/s | dflash2 accepted 170/1,080 (15.7%)
+2026-10-11 02:45:54.595  INFO  req#271 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:54.879  INFO  throughput | 5.0s | prefill 29.4 tok/s (147 tok) | decode 210.0 tok/s (1,050 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.3% (15.2 ms)
+2026-10-11 02:45:54.896  INFO  req#271 done | openai-chat | stop token | prompt 27 | output 86 | cache 0 (0.0%) | TTFT 52.5 ms | total 301 ms | prefill 517.9 tok/s | decode 342.0 tok/s | dflash2 accepted 72/210 (34.3%)
+2026-10-11 02:45:54.897  INFO  req#272 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:55.321  INFO  req#272 done | openai-chat | stop token | prompt 22 | output 77 | cache 0 (0.0%) | TTFT 51.2 ms | total 424 ms | prefill 432.2 tok/s | decode 203.9 tok/s | dflash2 accepted 55/315 (17.5%)
+2026-10-11 02:45:55.322  INFO  req#273 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:56.367  INFO  req#273 done | openai-chat | output limit | prompt 23 | output 256 | cache 0 (0.0%) | TTFT 50.9 ms | total 1.0s | prefill 454.6 tok/s | decode 256.3 tok/s | dflash2 accepted 199/817 (24.4%)
+2026-10-11 02:45:56.368  INFO  req#274 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:57.538  INFO  req#274 done | openai-chat | output limit | prompt 23 | output 256 | cache 0 (0.0%) | TTFT 50.9 ms | total 1.2s | prefill 454.5 tok/s | decode 228.0 tok/s | dflash2 accepted 192/905 (21.2%)
+2026-10-11 02:45:57.538  INFO  req#275 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:58.762  INFO  req#275 done | openai-chat | output limit | prompt 22 | output 256 | cache 0 (0.0%) | TTFT 50.8 ms | total 1.2s | prefill 436.0 tok/s | decode 217.5 tok/s | dflash2 accepted 189/939 (20.1%)
+2026-10-11 02:45:58.762  INFO  req#276 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:59.419  INFO  req#276 done | openai-chat | output limit | prompt 27 | output 256 | cache 0 (0.0%) | TTFT 52.5 ms | total 657 ms | prefill 517.6 tok/s | decode 422.2 tok/s | dflash2 accepted 221/498 (44.4%)
+2026-10-11 02:45:59.420  INFO  req#277 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:45:59.879  INFO  throughput | 5.0s | prefill 28.0 tok/s (140 tok) | decode 239.2 tok/s (1,196 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.3% (15.3 ms)
+2026-10-11 02:46:00.235  INFO  req#277 done | openai-chat | stop token | prompt 23 | output 163 | cache 0 (0.0%) | TTFT 51.0 ms | total 816 ms | prefill 454.4 tok/s | decode 211.8 tok/s | dflash2 accepted 120/645 (18.6%)
+2026-10-11 02:46:00.236  INFO  req#278 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:01.529  INFO  req#278 done | openai-chat | output limit | prompt 21 | output 256 | cache 0 (0.0%) | TTFT 50.4 ms | total 1.3s | prefill 419.3 tok/s | decode 205.2 tok/s | dflash2 accepted 185/1,017 (18.2%)
+2026-10-11 02:46:01.530  INFO  req#279 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:02.328  INFO  req#279 done | openai-chat | stop token | prompt 25 | output 188 | cache 0 (0.0%) | TTFT 51.7 ms | total 799 ms | prefill 486.8 tok/s | decode 250.4 tok/s | dflash2 accepted 145/630 (23.0%)
+2026-10-11 02:46:02.329  INFO  req#280 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:03.516  INFO  req#280 done | openai-chat | output limit | prompt 23 | output 256 | cache 0 (0.0%) | TTFT 50.9 ms | total 1.2s | prefill 454.6 tok/s | decode 224.4 tok/s | dflash2 accepted 191/943 (20.3%)
+2026-10-11 02:46:03.517  INFO  req#281 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:04.528  INFO  req#281 done | openai-chat | output limit | prompt 24 | output 256 | cache 0 (0.0%) | TTFT 51.5 ms | total 1.0s | prefill 469.0 tok/s | decode 265.7 tok/s | dflash2 accepted 201/795 (25.3%)
+2026-10-11 02:46:04.529  INFO  req#282 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:04.879  INFO  throughput | 5.0s | prefill 24.6 tok/s (123 tok) | decode 218.0 tok/s (1,090 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.3% (13.2 ms)
+2026-10-11 02:46:05.656  INFO  req#282 done | openai-chat | stop token | prompt 30 | output 245 | cache 0 (0.0%) | TTFT 62.1 ms | total 1.1s | prefill 485.3 tok/s | decode 229.1 tok/s | dflash2 accepted 184/897 (20.5%)
+2026-10-11 02:46:05.657  INFO  req#283 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:06.100  INFO  req#283 done | openai-chat | stop token | prompt 25 | output 121 | cache 0 (0.0%) | TTFT 51.7 ms | total 444 ms | prefill 486.7 tok/s | decode 306.3 tok/s | dflash2 accepted 99/330 (30.0%)
+2026-10-11 02:46:06.101  INFO  req#284 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:06.312  INFO  req#284 done | openai-chat | stop token | prompt 24 | output 52 | cache 0 (0.0%) | TTFT 51.6 ms | total 211 ms | prefill 468.5 tok/s | decode 319.2 tok/s | dflash2 accepted 42/135 (31.1%)
+2026-10-11 02:46:06.313  INFO  req#285 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:07.412  INFO  req#285 done | openai-chat | output limit | prompt 22 | output 256 | cache 0 (0.0%) | TTFT 50.7 ms | total 1.1s | prefill 436.4 tok/s | decode 243.4 tok/s | dflash2 accepted 196/858 (22.8%)
+2026-10-11 02:46:07.412  INFO  req#286 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:08.440  INFO  req#286 done | openai-chat | output limit | prompt 22 | output 256 | cache 0 (0.0%) | TTFT 50.8 ms | total 1.0s | prefill 435.9 tok/s | decode 261.0 tok/s | dflash2 accepted 200/791 (25.3%)
+2026-10-11 02:46:08.441  INFO  req#287 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:09.468  INFO  req#287 done | openai-chat | output limit | prompt 21 | output 256 | cache 0 (0.0%) | TTFT 50.5 ms | total 1.0s | prefill 418.9 tok/s | decode 261.2 tok/s | dflash2 accepted 200/775 (25.8%)
+2026-10-11 02:46:09.469  INFO  req#288 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:09.879  INFO  throughput | 5.0s | prefill 27.0 tok/s (135 tok) | decode 244.4 tok/s (1,222 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.3% (16.5 ms)
+2026-10-11 02:46:10.355  INFO  req#288 done | openai-chat | stop token | prompt 21 | output 215 | cache 0 (0.0%) | TTFT 50.4 ms | total 886 ms | prefill 419.0 tok/s | decode 256.1 tok/s | dflash2 accepted 168/705 (23.8%)
+2026-10-11 02:46:10.356  INFO  req#289 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:11.685  INFO  req#289 done | openai-chat | output limit | prompt 22 | output 256 | cache 0 (0.0%) | TTFT 50.8 ms | total 1.3s | prefill 436.0 tok/s | decode 199.5 tok/s | dflash2 accepted 183/1,054 (17.4%)
+2026-10-11 02:46:11.686  INFO  req#290 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:12.821  INFO  req#290 done | openai-chat | output limit | prompt 24 | output 256 | cache 0 (0.0%) | TTFT 51.4 ms | total 1.1s | prefill 469.4 tok/s | decode 235.3 tok/s | dflash2 accepted 194/894 (21.7%)
+2026-10-11 02:46:12.822  INFO  req#291 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:13.743  INFO  req#291 done | openai-chat | stop token | prompt 23 | output 159 | cache 0 (0.0%) | TTFT 50.9 ms | total 921 ms | prefill 454.2 tok/s | decode 181.6 tok/s | dflash2 accepted 110/735 (15.0%)
+2026-10-11 02:46:13.744  INFO  req#292 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:14.061  INFO  req#292 done | openai-chat | stop token | prompt 23 | output 57 | cache 0 (0.0%) | TTFT 50.9 ms | total 318 ms | prefill 454.2 tok/s | decode 209.7 tok/s | dflash2 accepted 41/225 (18.2%)
+2026-10-11 02:46:14.062  INFO  req#293 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:14.879  INFO  throughput | 5.0s | prefill 23.0 tok/s (115 tok) | decode 197.8 tok/s (989 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.3% (13.7 ms)
+2026-10-11 02:46:15.072  INFO  req#293 done | openai-chat | output limit | prompt 23 | output 256 | cache 0 (0.0%) | TTFT 50.9 ms | total 1.0s | prefill 454.4 tok/s | decode 265.9 tok/s | dflash2 accepted 201/806 (24.9%)
+2026-10-11 02:46:15.073  INFO  req#294 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:16.242  INFO  req#294 done | openai-chat | output limit | prompt 21 | output 256 | cache 0 (0.0%) | TTFT 50.4 ms | total 1.2s | prefill 419.3 tok/s | decode 227.9 tok/s | dflash2 accepted 192/907 (21.2%)
+2026-10-11 02:46:16.243  INFO  req#295 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:17.253  INFO  req#295 done | openai-chat | output limit | prompt 22 | output 256 | cache 0 (0.0%) | TTFT 50.8 ms | total 1.0s | prefill 436.4 tok/s | decode 265.9 tok/s | dflash2 accepted 201/797 (25.2%)
+2026-10-11 02:46:17.254  INFO  req#296 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:18.176  INFO  req#296 done | openai-chat | output limit | prompt 22 | output 256 | cache 0 (0.0%) | TTFT 50.7 ms | total 922 ms | prefill 436.5 tok/s | decode 292.7 tok/s | dflash2 accepted 206/705 (29.2%)
+2026-10-11 02:46:18.177  INFO  req#297 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:19.046  INFO  req#297 done | openai-chat | output limit | prompt 26 | output 256 | cache 0 (0.0%) | TTFT 52.5 ms | total 870 ms | prefill 498.6 tok/s | decode 312.1 tok/s | dflash2 accepted 209/655 (31.9%)
+2026-10-11 02:46:19.047  INFO  req#298 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:19.523  INFO  req#298 done | openai-chat | stop token | prompt 21 | output 79 | cache 0 (0.0%) | TTFT 50.4 ms | total 477 ms | prefill 419.1 tok/s | decode 183.1 tok/s | dflash2 accepted 55/360 (15.3%)
+2026-10-11 02:46:19.524  INFO  req#299 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:19.879  INFO  throughput | 5.0s | prefill 27.0 tok/s (135 tok) | decode 251.8 tok/s (1,259 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.3% (15.8 ms)
+2026-10-11 02:46:20.818  INFO  req#299 done | openai-chat | output limit | prompt 23 | output 256 | cache 0 (0.0%) | TTFT 51.0 ms | total 1.3s | prefill 454.2 tok/s | decode 205.1 tok/s | dflash2 accepted 185/997 (18.6%)
+2026-10-11 02:46:20.819  INFO  req#300 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:22.291  INFO  req#300 done | openai-chat | output limit | prompt 21 | output 256 | cache 0 (0.0%) | TTFT 50.4 ms | total 1.5s | prefill 419.3 tok/s | decode 179.4 tok/s | dflash2 accepted 175/1,126 (15.5%)
+2026-10-11 02:46:22.292  INFO  req#301 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:23.391  INFO  req#301 done | openai-chat | output limit | prompt 25 | output 256 | cache 0 (0.0%) | TTFT 51.7 ms | total 1.1s | prefill 486.8 tok/s | decode 243.5 tok/s | dflash2 accepted 196/856 (22.9%)
+2026-10-11 02:46:23.392  INFO  req#302 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:23.958  INFO  req#302 done | openai-chat | stop token | prompt 23 | output 108 | cache 0 (0.0%) | TTFT 50.9 ms | total 567 ms | prefill 454.2 tok/s | decode 207.5 tok/s | dflash2 accepted 78/435 (17.9%)
+2026-10-11 02:46:23.959  INFO  req#303 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:24.879  INFO  throughput | 5.0s | prefill 18.6 tok/s (93 tok) | decode 207.2 tok/s (1,036 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.3% (12.7 ms)
+2026-10-11 02:46:24.969  INFO  req#303 done | openai-chat | output limit | prompt 24 | output 256 | cache 0 (0.0%) | TTFT 51.4 ms | total 1.0s | prefill 469.6 tok/s | decode 266.0 tok/s | dflash2 accepted 201/773 (26.0%)
+2026-10-11 02:46:24.970  INFO  req#304 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:26.034  INFO  req#304 done | openai-chat | output limit | prompt 24 | output 256 | cache 0 (0.0%) | TTFT 51.4 ms | total 1.1s | prefill 469.5 tok/s | decode 251.8 tok/s | dflash2 accepted 198/824 (24.0%)
+2026-10-11 02:46:26.035  INFO  req#305 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:27.100  INFO  req#305 done | openai-chat | output limit | prompt 27 | output 256 | cache 0 (0.0%) | TTFT 52.6 ms | total 1.1s | prefill 517.1 tok/s | decode 251.9 tok/s | dflash2 accepted 198/838 (23.6%)
+2026-10-11 02:46:27.100  INFO  req#306 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:28.412  INFO  req#306 done | openai-chat | stop token | prompt 22 | output 250 | cache 0 (0.0%) | TTFT 50.7 ms | total 1.3s | prefill 436.6 tok/s | decode 197.5 tok/s | dflash2 accepted 179/1,049 (17.1%)
+2026-10-11 02:46:28.413  INFO  req#307 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:29.848  INFO  req#307 done | openai-chat | output limit | prompt 22 | output 256 | cache 0 (0.0%) | TTFT 50.8 ms | total 1.4s | prefill 436.3 tok/s | decode 184.2 tok/s | dflash2 accepted 177/1,090 (16.2%)
+2026-10-11 02:46:29.849  INFO  req#308 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:29.879  INFO  throughput | 5.0s | prefill 19.0 tok/s (95 tok) | decode 207.2 tok/s (1,036 tok) | running 1 (prefill 1) | batch 1.00 | host 0.2% (12.3 ms)
+2026-10-11 02:46:30.701  INFO  req#308 done | openai-chat | output limit | prompt 26 | output 256 | cache 0 (0.0%) | TTFT 52.5 ms | total 852 ms | prefill 498.7 tok/s | decode 318.9 tok/s | dflash2 accepted 210/641 (32.8%)
+2026-10-11 02:46:30.702  INFO  req#309 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:31.570  INFO  req#309 done | openai-chat | output limit | prompt 25 | output 256 | cache 0 (0.0%) | TTFT 51.6 ms | total 869 ms | prefill 487.3 tok/s | decode 312.2 tok/s | dflash2 accepted 209/678 (30.8%)
+2026-10-11 02:46:31.571  INFO  req#310 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:31.836  INFO  req#310 done | openai-chat | stop token | prompt 26 | output 54 | cache 0 (0.0%) | TTFT 52.4 ms | total 265 ms | prefill 498.9 tok/s | decode 248.8 tok/s | dflash2 accepted 41/180 (22.8%)
+2026-10-11 02:46:31.837  INFO  req#311 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:33.078  INFO  req#311 done | openai-chat | output limit | prompt 21 | output 256 | cache 0 (0.0%) | TTFT 50.4 ms | total 1.2s | prefill 419.3 tok/s | decode 214.1 tok/s | dflash2 accepted 188/989 (19.0%)
+2026-10-11 02:46:33.079  INFO  req#312 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:33.644  INFO  req#312 done | openai-chat | stop token | prompt 21 | output 107 | cache 0 (0.0%) | TTFT 50.5 ms | total 565 ms | prefill 418.8 tok/s | decode 205.9 tok/s | dflash2 accepted 77/435 (17.7%)
+2026-10-11 02:46:33.645  INFO  req#313 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:34.780  INFO  req#313 done | openai-chat | output limit | prompt 23 | output 256 | cache 0 (0.0%) | TTFT 51.0 ms | total 1.1s | prefill 454.2 tok/s | decode 235.3 tok/s | dflash2 accepted 194/892 (21.7%)
+2026-10-11 02:46:34.781  INFO  req#314 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:34.879  INFO  throughput | 5.0s | prefill 33.2 tok/s (166 tok) | decode 237.8 tok/s (1,189 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.3% (16.4 ms)
+2026-10-11 02:46:36.094  INFO  req#314 done | openai-chat | output limit | prompt 24 | output 256 | cache 0 (0.0%) | TTFT 51.5 ms | total 1.3s | prefill 469.4 tok/s | decode 202.1 tok/s | dflash2 accepted 184/1,011 (18.2%)
+2026-10-11 02:46:36.095  INFO  req#315 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:36.980  INFO  req#315 done | openai-chat | output limit | prompt 23 | output 256 | cache 0 (0.0%) | TTFT 51.0 ms | total 886 ms | prefill 454.2 tok/s | decode 305.6 tok/s | dflash2 accepted 208/640 (32.5%)
+2026-10-11 02:46:36.981  INFO  req#316 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:38.044  INFO  req#316 done | openai-chat | output limit | prompt 21 | output 256 | cache 0 (0.0%) | TTFT 50.4 ms | total 1.1s | prefill 419.0 tok/s | decode 251.8 tok/s | dflash2 accepted 198/848 (23.3%)
+2026-10-11 02:46:38.045  INFO  req#317 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:39.126  INFO  req#317 done | openai-chat | stop token | prompt 21 | output 248 | cache 0 (0.0%) | TTFT 50.4 ms | total 1.1s | prefill 419.2 tok/s | decode 239.8 tok/s | dflash2 accepted 190/868 (21.9%)
+2026-10-11 02:46:39.126  INFO  req#318 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:39.879  INFO  throughput | 5.0s | prefill 17.2 tok/s (86 tok) | decode 234.2 tok/s (1,171 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.2% (11.9 ms)
+2026-10-11 02:46:40.207  INFO  req#318 done | openai-chat | output limit | prompt 21 | output 256 | cache 0 (0.0%) | TTFT 50.4 ms | total 1.1s | prefill 419.3 tok/s | decode 247.5 tok/s | dflash2 accepted 197/855 (23.0%)
+2026-10-11 02:46:40.208  INFO  req#319 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:41.325  INFO  req#319 done | openai-chat | stop token | prompt 23 | output 250 | cache 0 (0.0%) | TTFT 51.0 ms | total 1.1s | prefill 454.5 tok/s | decode 233.7 tok/s | dflash2 accepted 189/894 (21.1%)
+2026-10-11 02:46:41.325  INFO  req#320 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:42.460  INFO  req#320 done | openai-chat | output limit | prompt 23 | output 256 | cache 0 (0.0%) | TTFT 51.0 ms | total 1.1s | prefill 454.3 tok/s | decode 235.4 tok/s | dflash2 accepted 194/868 (22.4%)
+2026-10-11 02:46:42.461  INFO  req#321 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:43.346  INFO  req#321 done | openai-chat | stop token | prompt 21 | output 191 | cache 0 (0.0%) | TTFT 50.5 ms | total 885 ms | prefill 418.7 tok/s | decode 227.6 tok/s | dflash2 accepted 143/705 (20.3%)
+2026-10-11 02:46:43.348  INFO  req#322 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:43.873  INFO  req#322 done | openai-chat | stop token | prompt 67 | output 220 | cache 0 (0.0%) | TTFT 81.2 ms | total 525 ms | prefill 829.0 tok/s | decode 493.3 tok/s | dflash2 accepted 195/375 (52.0%)
+2026-10-11 02:46:43.874  INFO  req#323 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:44.382  INFO  req#323 done | openai-chat | stop token | prompt 63 | output 225 | cache 0 (0.0%) | TTFT 81.6 ms | total 508 ms | prefill 775.7 tok/s | decode 524.9 tok/s | dflash2 accepted 201/360 (55.8%)
+2026-10-11 02:46:44.383  INFO  req#324 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:44.836  INFO  req#324 done | openai-chat | stop token | prompt 53 | output 245 | cache 0 (0.0%) | TTFT 80.7 ms | total 454 ms | prefill 659.8 tok/s | decode 654.3 tok/s | dflash2 accepted 223/315 (70.8%)
+2026-10-11 02:46:44.837  INFO  req#325 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:44.879  INFO  throughput | 5.0s | prefill 50.0 tok/s (250 tok) | decode 293.4 tok/s (1,467 tok) | running 1 (prefill 1) | batch 1.00 | host 0.3% (15.5 ms)
+2026-10-11 02:46:45.430  INFO  req#325 done | openai-chat | output limit | prompt 109 | output 256 | cache 0 (0.0%) | TTFT 96.2 ms | total 594 ms | prefill 1.14k tok/s | decode 512.6 tok/s | dflash2 accepted 227/401 (56.6%)
+2026-10-11 02:46:45.431  INFO  req#326 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:46.044  INFO  req#326 done | openai-chat | output limit | prompt 119 | output 256 | cache 0 (0.0%) | TTFT 97.0 ms | total 613 ms | prefill 1.23k tok/s | decode 494.1 tok/s | dflash2 accepted 226/417 (54.2%)
+2026-10-11 02:46:46.045  INFO  req#327 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:46.516  INFO  req#327 done | openai-chat | stop token | prompt 53 | output 216 | cache 0 (0.0%) | TTFT 80.7 ms | total 472 ms | prefill 660.1 tok/s | decode 550.2 tok/s | dflash2 accepted 194/330 (58.8%)
+2026-10-11 02:46:46.517  INFO  req#328 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:47.095  INFO  req#328 done | openai-chat | output limit | prompt 53 | output 256 | cache 0 (0.0%) | TTFT 80.7 ms | total 578 ms | prefill 660.0 tok/s | decode 512.6 tok/s | dflash2 accepted 227/399 (56.9%)
+2026-10-11 02:46:47.096  INFO  req#329 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:47.531  INFO  req#329 done | openai-chat | stop token | prompt 57 | output 210 | cache 0 (0.0%) | TTFT 80.9 ms | total 436 ms | prefill 708.2 tok/s | decode 588.7 tok/s | dflash2 accepted 189/300 (63.0%)
+2026-10-11 02:46:47.532  INFO  req#330 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:48.065  INFO  req#330 done | openai-chat | output limit | prompt 80 | output 256 | cache 0 (0.0%) | TTFT 88.1 ms | total 533 ms | prefill 911.5 tok/s | decode 572.8 tok/s | dflash2 accepted 230/368 (62.5%)
+2026-10-11 02:46:48.066  INFO  req#331 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:48.758  INFO  req#331 done | openai-chat | output limit | prompt 77 | output 256 | cache 0 (0.0%) | TTFT 88.0 ms | total 692 ms | prefill 878.2 tok/s | decode 422.5 tok/s | dflash2 accepted 221/499 (44.3%)
+2026-10-11 02:46:48.758  INFO  req#332 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:49.245  INFO  req#332 done | openai-chat | output limit | prompt 51 | output 256 | cache 0 (0.0%) | TTFT 78.1 ms | total 487 ms | prefill 655.5 tok/s | decode 623.6 tok/s | dflash2 accepted 232/331 (70.1%)
+2026-10-11 02:46:49.246  INFO  req#333 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:49.771  INFO  req#333 done | openai-chat | output limit | prompt 60 | output 256 | cache 0 (0.0%) | TTFT 80.9 ms | total 525 ms | prefill 744.9 tok/s | decode 574.5 tok/s | dflash2 accepted 230/373 (61.7%)
+2026-10-11 02:46:49.771  INFO  req#334 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:49.879  INFO  throughput | 5.0s | prefill 141.6 tok/s (708 tok) | decode 443.0 tok/s (2,215 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.8% (42.3 ms)
+2026-10-11 02:46:50.276  INFO  req#334 done | openai-chat | stop token | prompt 49 | output 214 | cache 0 (0.0%) | TTFT 78.0 ms | total 505 ms | prefill 630.7 tok/s | decode 498.6 tok/s | dflash2 accepted 190/360 (52.8%)
+2026-10-11 02:46:50.277  INFO  req#335 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:50.934  INFO  req#335 done | openai-chat | output limit | prompt 79 | output 256 | cache 0 (0.0%) | TTFT 88.2 ms | total 656 ms | prefill 899.4 tok/s | decode 448.8 tok/s | dflash2 accepted 223/464 (48.1%)
+2026-10-11 02:46:50.934  INFO  req#336 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:51.576  INFO  req#336 done | openai-chat | output limit | prompt 94 | output 256 | cache 0 (0.0%) | TTFT 91.2 ms | total 642 ms | prefill 1.03k tok/s | decode 463.5 tok/s | dflash2 accepted 224/450 (49.8%)
+2026-10-11 02:46:51.576  INFO  req#337 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:52.199  INFO  req#337 done | openai-chat | output limit | prompt 78 | output 256 | cache 0 (0.0%) | TTFT 88.1 ms | total 623 ms | prefill 889.4 tok/s | decode 477.2 tok/s | dflash2 accepted 225/444 (50.7%)
+2026-10-11 02:46:52.200  INFO  req#338 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:52.828  INFO  req#338 done | openai-chat | output limit | prompt 52 | output 256 | cache 0 (0.0%) | TTFT 78.0 ms | total 629 ms | prefill 669.4 tok/s | decode 463.2 tok/s | dflash2 accepted 224/465 (48.2%)
+2026-10-11 02:46:52.829  INFO  req#339 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:53.120  INFO  req#339 done | openai-chat | stop token | prompt 51 | output 138 | cache 0 (0.0%) | TTFT 78.1 ms | total 292 ms | prefill 655.7 tok/s | decode 641.2 tok/s | dflash2 accepted 126/180 (70.0%)
+2026-10-11 02:46:53.121  INFO  req#340 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:53.688  INFO  req#340 done | openai-chat | output limit | prompt 71 | output 256 | cache 0 (0.0%) | TTFT 87.8 ms | total 567 ms | prefill 811.8 tok/s | decode 532.0 tok/s | dflash2 accepted 228/390 (58.5%)
+2026-10-11 02:46:53.689  INFO  req#341 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:54.268  INFO  req#341 done | openai-chat | stop token | prompt 60 | output 253 | cache 0 (0.0%) | TTFT 80.9 ms | total 579 ms | prefill 744.9 tok/s | decode 505.8 tok/s | dflash2 accepted 225/411 (54.7%)
+2026-10-11 02:46:54.269  INFO  req#342 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:54.634  INFO  req#342 done | openai-chat | stop token | prompt 53 | output 197 | cache 0 (0.0%) | TTFT 80.7 ms | total 365 ms | prefill 659.6 tok/s | decode 689.8 tok/s | dflash2 accepted 181/240 (75.4%)
+2026-10-11 02:46:54.634  INFO  req#343 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:54.879  INFO  throughput | 5.0s | prefill 125.2 tok/s (626 tok) | decode 423.2 tok/s (2,116 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.9% (46.6 ms)
+2026-10-11 02:46:55.240  INFO  req#343 done | openai-chat | output limit | prompt 88 | output 256 | cache 0 (0.0%) | TTFT 90.3 ms | total 606 ms | prefill 977.7 tok/s | decode 494.7 tok/s | dflash2 accepted 226/422 (53.6%)
+2026-10-11 02:46:55.241  INFO  req#344 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:55.796  INFO  req#344 done | openai-chat | output limit | prompt 125 | output 256 | cache 0 (0.0%) | TTFT 93.8 ms | total 556 ms | prefill 1.34k tok/s | decode 552.3 tok/s | dflash2 accepted 229/381 (60.1%)
+2026-10-11 02:46:55.797  INFO  req#345 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:56.404  INFO  req#345 done | openai-chat | output limit | prompt 94 | output 256 | cache 0 (0.0%) | TTFT 90.7 ms | total 607 ms | prefill 1.04k tok/s | decode 494.0 tok/s | dflash2 accepted 226/425 (53.2%)
+2026-10-11 02:46:56.405  INFO  req#346 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:57.081  INFO  req#346 done | openai-chat | output limit | prompt 90 | output 256 | cache 0 (0.0%) | TTFT 90.6 ms | total 677 ms | prefill 997.8 tok/s | decode 434.9 tok/s | dflash2 accepted 222/473 (46.9%)
+2026-10-11 02:46:57.082  INFO  req#347 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:57.429  INFO  req#347 done | openai-chat | stop token | prompt 53 | output 141 | cache 0 (0.0%) | TTFT 80.8 ms | total 347 ms | prefill 659.2 tok/s | decode 525.6 tok/s | dflash2 accepted 126/225 (56.0%)
+2026-10-11 02:46:57.430  INFO  req#348 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:57.901  INFO  req#348 done | openai-chat | stop token | prompt 54 | output 213 | cache 0 (0.0%) | TTFT 80.7 ms | total 472 ms | prefill 671.7 tok/s | decode 542.7 tok/s | dflash2 accepted 191/330 (57.9%)
+2026-10-11 02:46:57.902  INFO  req#349 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:58.526  INFO  req#349 done | openai-chat | output limit | prompt 95 | output 256 | cache 0 (0.0%) | TTFT 91.7 ms | total 624 ms | prefill 1.04k tok/s | decode 478.7 tok/s | dflash2 accepted 225/428 (52.6%)
+2026-10-11 02:46:58.527  INFO  req#350 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:59.183  INFO  req#350 done | openai-chat | output limit | prompt 76 | output 256 | cache 0 (0.0%) | TTFT 87.9 ms | total 657 ms | prefill 868.3 tok/s | decode 448.4 tok/s | dflash2 accepted 223/452 (49.3%)
+2026-10-11 02:46:59.184  INFO  req#351 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:59.804  INFO  req#351 done | openai-chat | output limit | prompt 70 | output 256 | cache 0 (0.0%) | TTFT 87.8 ms | total 621 ms | prefill 800.6 tok/s | decode 478.7 tok/s | dflash2 accepted 225/439 (51.3%)
+2026-10-11 02:46:59.805  INFO  req#352 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:46:59.879  INFO  throughput | 5.0s | prefill 131.4 tok/s (657 tok) | decode 417.6 tok/s (2,088 tok) | running 1 (prefill 1) | batch 1.00 | host 1.0% (48.6 ms)
+2026-10-11 02:47:00.331  INFO  req#352 done | openai-chat | output limit | prompt 53 | output 256 | cache 0 (0.0%) | TTFT 80.7 ms | total 526 ms | prefill 659.7 tok/s | decode 572.7 tok/s | dflash2 accepted 230/358 (64.2%)
+2026-10-11 02:47:00.331  INFO  req#353 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:00.838  INFO  req#353 done | openai-chat | output limit | prompt 56 | output 256 | cache 0 (0.0%) | TTFT 80.7 ms | total 507 ms | prefill 696.6 tok/s | decode 598.5 tok/s | dflash2 accepted 231/339 (68.1%)
+2026-10-11 02:47:00.839  INFO  req#354 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:01.247  INFO  req#354 done | openai-chat | stop token | prompt 77 | output 190 | cache 0 (0.0%) | TTFT 88.0 ms | total 408 ms | prefill 878.3 tok/s | decode 590.1 tok/s | dflash2 accepted 172/270 (63.7%)
+2026-10-11 02:47:01.248  INFO  req#355 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:01.805  INFO  req#355 done | openai-chat | output limit | prompt 113 | output 256 | cache 0 (0.0%) | TTFT 96.0 ms | total 558 ms | prefill 1.18k tok/s | decode 552.5 tok/s | dflash2 accepted 229/358 (64.0%)
+2026-10-11 02:47:01.806  INFO  req#356 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:02.438  INFO  req#356 done | openai-chat | output limit | prompt 64 | output 256 | cache 0 (0.0%) | TTFT 80.8 ms | total 632 ms | prefill 795.4 tok/s | decode 462.5 tok/s | dflash2 accepted 224/448 (50.0%)
+2026-10-11 02:47:02.439  INFO  req#357 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:02.871  INFO  req#357 done | openai-chat | stop token | prompt 47 | output 193 | cache 0 (0.0%) | TTFT 77.7 ms | total 433 ms | prefill 607.0 tok/s | decode 540.8 tok/s | dflash2 accepted 173/300 (57.7%)
+2026-10-11 02:47:02.872  INFO  req#358 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:03.340  INFO  req#358 done | openai-chat | stop token | prompt 128 | output 176 | cache 0 (0.0%) | TTFT 94.1 ms | total 468 ms | prefill 1.37k tok/s | decode 468.5 tok/s | dflash2 accepted 155/315 (49.2%)
+2026-10-11 02:47:03.340  INFO  req#359 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:04.044  INFO  req#359 done | openai-chat | output limit | prompt 60 | output 256 | cache 0 (0.0%) | TTFT 80.9 ms | total 704 ms | prefill 745.2 tok/s | decode 409.4 tok/s | dflash2 accepted 220/504 (43.7%)
+2026-10-11 02:47:04.045  INFO  req#360 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:04.683  INFO  req#360 done | openai-chat | output limit | prompt 81 | output 256 | cache 0 (0.0%) | TTFT 88.2 ms | total 639 ms | prefill 922.0 tok/s | decode 463.4 tok/s | dflash2 accepted 224/447 (50.1%)
+2026-10-11 02:47:04.684  INFO  req#361 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:04.879  INFO  throughput | 5.0s | prefill 149.6 tok/s (748 tok) | decode 423.2 tok/s (2,116 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.9% (46.8 ms)
+2026-10-11 02:47:05.269  INFO  req#361 done | openai-chat | output limit | prompt 69 | output 256 | cache 0 (0.0%) | TTFT 87.6 ms | total 585 ms | prefill 790.4 tok/s | decode 512.4 tok/s | dflash2 accepted 227/403 (56.3%)
+2026-10-11 02:47:05.270  INFO  req#362 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:05.827  INFO  req#362 done | openai-chat | stop token | prompt 48 | output 247 | cache 0 (0.0%) | TTFT 77.8 ms | total 557 ms | prefill 619.2 tok/s | decode 513.3 tok/s | dflash2 accepted 220/405 (54.3%)
+2026-10-11 02:47:05.828  INFO  req#363 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:06.300  INFO  req#363 done | openai-chat | output limit | prompt 66 | output 256 | cache 0 (0.0%) | TTFT 81.1 ms | total 473 ms | prefill 817.3 tok/s | decode 650.9 tok/s | dflash2 accepted 233/327 (71.3%)
+2026-10-11 02:47:06.301  INFO  req#364 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:06.904  INFO  req#364 done | openai-chat | output limit | prompt 83 | output 256 | cache 0 (0.0%) | TTFT 88.3 ms | total 603 ms | prefill 943.6 tok/s | decode 495.3 tok/s | dflash2 accepted 226/420 (53.8%)
+2026-10-11 02:47:06.905  INFO  req#365 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:07.231  INFO  req#365 done | openai-chat | stop token | prompt 39 | output 143 | cache 0 (0.0%) | TTFT 77.5 ms | total 326 ms | prefill 505.3 tok/s | decode 571.4 tok/s | dflash2 accepted 129/210 (61.4%)
+2026-10-11 02:47:07.232  INFO  req#366 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:07.748  INFO  req#366 done | openai-chat | output limit | prompt 95 | output 256 | cache 0 (0.0%) | TTFT 90.8 ms | total 517 ms | prefill 1.05k tok/s | decode 598.3 tok/s | dflash2 accepted 231/352 (65.6%)
+2026-10-11 02:47:07.749  INFO  req#367 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:08.302  INFO  req#367 done | openai-chat | output limit | prompt 87 | output 256 | cache 0 (0.0%) | TTFT 90.5 ms | total 553 ms | prefill 964.8 tok/s | decode 551.3 tok/s | dflash2 accepted 229/371 (61.7%)
+2026-10-11 02:47:08.303  INFO  req#368 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:08.710  INFO  req#368 done | openai-chat | stop token | prompt 69 | output 173 | cache 0 (0.0%) | TTFT 87.6 ms | total 407 ms | prefill 790.9 tok/s | decode 538.2 tok/s | dflash2 accepted 155/270 (57.4%)
+2026-10-11 02:47:08.711  INFO  req#369 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:09.218  INFO  req#369 done | openai-chat | output limit | prompt 60 | output 256 | cache 0 (0.0%) | TTFT 80.9 ms | total 508 ms | prefill 745.0 tok/s | decode 597.5 tok/s | dflash2 accepted 231/355 (65.1%)
+2026-10-11 02:47:09.219  INFO  req#370 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:09.758  INFO  req#370 done | openai-chat | output limit | prompt 42 | output 256 | cache 0 (0.0%) | TTFT 77.3 ms | total 539 ms | prefill 545.6 tok/s | decode 552.5 tok/s | dflash2 accepted 229/386 (59.3%)
+2026-10-11 02:47:09.758  INFO  req#371 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:09.879  INFO  throughput | 5.0s | prefill 128.0 tok/s (640 tok) | decode 466.0 tok/s (2,330 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.9% (43.8 ms)
+2026-10-11 02:47:10.246  INFO  req#371 done | openai-chat | output limit | prompt 51 | output 256 | cache 0 (0.0%) | TTFT 78.1 ms | total 488 ms | prefill 656.2 tok/s | decode 622.4 tok/s | dflash2 accepted 232/337 (68.8%)
+2026-10-11 02:47:10.247  INFO  req#372 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:10.958  INFO  req#372 done | openai-chat | output limit | prompt 85 | output 256 | cache 0 (0.0%) | TTFT 90.4 ms | total 712 ms | prefill 944.0 tok/s | decode 410.4 tok/s | dflash2 accepted 220/520 (42.3%)
+2026-10-11 02:47:10.959  INFO  req#373 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:11.600  INFO  req#373 done | openai-chat | output limit | prompt 85 | output 256 | cache 0 (0.0%) | TTFT 90.8 ms | total 641 ms | prefill 939.6 tok/s | decode 463.3 tok/s | dflash2 accepted 224/462 (48.5%)
+2026-10-11 02:47:11.601  INFO  req#374 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:12.444  INFO  req#374 done | openai-chat | output limit | prompt 115 | output 256 | cache 0 (0.0%) | TTFT 96.3 ms | total 843 ms | prefill 1.20k tok/s | decode 341.4 tok/s | dflash2 accepted 213/595 (35.8%)
+2026-10-11 02:47:12.445  INFO  req#375 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:13.102  INFO  req#375 done | openai-chat | stop token | prompt 84 | output 245 | cache 0 (0.0%) | TTFT 88.0 ms | total 657 ms | prefill 958.1 tok/s | decode 429.0 tok/s | dflash2 accepted 213/478 (44.6%)
+2026-10-11 02:47:13.102  INFO  req#376 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:13.499  INFO  req#376 done | openai-chat | stop token | prompt 41 | output 144 | cache 0 (0.0%) | TTFT 77.2 ms | total 397 ms | prefill 533.4 tok/s | decode 447.6 tok/s | dflash2 accepted 126/270 (46.7%)
+2026-10-11 02:47:13.500  INFO  req#377 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:14.035  INFO  req#377 done | openai-chat | stop token | prompt 93 | output 253 | cache 0 (0.0%) | TTFT 90.7 ms | total 536 ms | prefill 1.03k tok/s | decode 566.3 tok/s | dflash2 accepted 228/359 (63.5%)
+2026-10-11 02:47:14.036  INFO  req#378 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:14.630  INFO  req#378 done | openai-chat | output limit | prompt 117 | output 256 | cache 0 (0.0%) | TTFT 96.9 ms | total 594 ms | prefill 1.21k tok/s | decode 513.0 tok/s | dflash2 accepted 227/402 (56.5%)
+2026-10-11 02:47:14.631  INFO  req#379 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:14.879  INFO  throughput | 5.0s | prefill 143.8 tok/s (719 tok) | decode 388.6 tok/s (1,943 tok) | running 1 (decode-ready 1) | batch 1.00 | host 1.1% (53.0 ms)
+2026-10-11 02:47:15.326  INFO  req#379 done | openai-chat | output limit | prompt 99 | output 256 | cache 0 (0.0%) | TTFT 91.1 ms | total 696 ms | prefill 1.09k tok/s | decode 422.0 tok/s | dflash2 accepted 221/484 (45.7%)
+2026-10-11 02:47:15.327  INFO  req#380 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:15.724  INFO  req#380 done | openai-chat | stop token | prompt 46 | output 184 | cache 0 (0.0%) | TTFT 77.5 ms | total 397 ms | prefill 595.6 tok/s | decode 572.5 tok/s | dflash2 accepted 165/270 (61.1%)
+2026-10-11 02:47:15.725  INFO  req#381 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:16.233  INFO  req#381 done | openai-chat | output limit | prompt 66 | output 256 | cache 0 (0.0%) | TTFT 81.3 ms | total 509 ms | prefill 816.2 tok/s | decode 596.8 tok/s | dflash2 accepted 231/359 (64.3%)
+2026-10-11 02:47:16.234  INFO  req#382 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:16.766  INFO  req#382 done | openai-chat | output limit | prompt 76 | output 256 | cache 0 (0.0%) | TTFT 87.8 ms | total 532 ms | prefill 868.5 tok/s | decode 574.5 tok/s | dflash2 accepted 230/362 (63.5%)
+2026-10-11 02:47:16.767  INFO  req#383 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:17.370  INFO  req#383 done | openai-chat | output limit | prompt 72 | output 256 | cache 0 (0.0%) | TTFT 87.8 ms | total 603 ms | prefill 823.3 tok/s | decode 494.8 tok/s | dflash2 accepted 226/407 (55.5%)
+2026-10-11 02:47:17.370  INFO  req#384 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:17.948  INFO  req#384 done | openai-chat | output limit | prompt 68 | output 256 | cache 0 (0.0%) | TTFT 80.7 ms | total 578 ms | prefill 846.4 tok/s | decode 513.1 tok/s | dflash2 accepted 227/398 (57.0%)
+2026-10-11 02:47:17.949  INFO  req#385 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:18.421  INFO  req#385 done | openai-chat | output limit | prompt 53 | output 256 | cache 0 (0.0%) | TTFT 81.7 ms | total 472 ms | prefill 651.6 tok/s | decode 652.8 tok/s | dflash2 accepted 233/327 (71.3%)
+2026-10-11 02:47:18.422  INFO  req#386 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:19.050  INFO  req#386 done | openai-chat | output limit | prompt 51 | output 256 | cache 0 (0.0%) | TTFT 78.1 ms | total 629 ms | prefill 655.5 tok/s | decode 463.2 tok/s | dflash2 accepted 224/412 (54.4%)
+2026-10-11 02:47:19.051  INFO  req#387 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:19.713  INFO  req#387 done | openai-chat | output limit | prompt 126 | output 256 | cache 0 (0.0%) | TTFT 94.1 ms | total 662 ms | prefill 1.35k tok/s | decode 448.8 tok/s | dflash2 accepted 223/439 (50.8%)
+2026-10-11 02:47:19.714  INFO  req#388 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:19.879  INFO  throughput | 5.0s | prefill 123.6 tok/s (618 tok) | decode 441.4 tok/s (2,207 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.7% (37.3 ms)
+2026-10-11 02:47:20.080  INFO  req#388 done | openai-chat | stop token | prompt 60 | output 149 | cache 0 (0.0%) | TTFT 80.8 ms | total 366 ms | prefill 745.5 tok/s | decode 518.7 tok/s | dflash2 accepted 133/240 (55.4%)
+2026-10-11 02:47:20.081  INFO  req#389 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:20.577  INFO  req#389 done | openai-chat | output limit | prompt 76 | output 256 | cache 0 (0.0%) | TTFT 87.8 ms | total 496 ms | prefill 868.5 tok/s | decode 624.3 tok/s | dflash2 accepted 232/344 (67.4%)
+2026-10-11 02:47:20.578  INFO  req#390 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:21.014  INFO  req#390 done | openai-chat | stop token | prompt 54 | output 206 | cache 0 (0.0%) | TTFT 80.7 ms | total 436 ms | prefill 672.1 tok/s | decode 576.5 tok/s | dflash2 accepted 186/300 (62.0%)
+2026-10-11 02:47:21.015  INFO  req#391 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:21.412  INFO  req#391 done | openai-chat | stop token | prompt 52 | output 180 | cache 0 (0.0%) | TTFT 78.0 ms | total 398 ms | prefill 669.2 tok/s | decode 560.1 tok/s | dflash2 accepted 162/270 (60.0%)
+2026-10-11 02:47:21.413  INFO  req#392 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:21.998  INFO  req#392 done | openai-chat | output limit | prompt 75 | output 256 | cache 0 (0.0%) | TTFT 88.0 ms | total 586 ms | prefill 855.9 tok/s | decode 512.4 tok/s | dflash2 accepted 227/415 (54.7%)
+2026-10-11 02:47:21.999  INFO  req#393 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:22.255  INFO  req#393 done | openai-chat | stop token | prompt 47 | output 117 | cache 0 (0.0%) | TTFT 78.3 ms | total 256 ms | prefill 602.9 tok/s | decode 653.0 tok/s | dflash2 accepted 107/150 (71.3%)
+2026-10-11 02:47:22.256  INFO  req#394 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:22.912  INFO  req#394 done | openai-chat | output limit | prompt 81 | output 256 | cache 0 (0.0%) | TTFT 88.2 ms | total 656 ms | prefill 921.5 tok/s | decode 448.9 tok/s | dflash2 accepted 223/475 (46.9%)
+2026-10-11 02:47:22.913  INFO  req#395 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:23.488  INFO  req#395 done | openai-chat | output limit | prompt 50 | output 256 | cache 0 (0.0%) | TTFT 78.5 ms | total 576 ms | prefill 639.8 tok/s | decode 512.9 tok/s | dflash2 accepted 227/406 (55.9%)
+2026-10-11 02:47:23.489  INFO  req#396 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:24.121  INFO  req#396 done | openai-chat | output limit | prompt 65 | output 256 | cache 0 (0.0%) | TTFT 81.1 ms | total 633 ms | prefill 804.6 tok/s | decode 462.5 tok/s | dflash2 accepted 224/452 (49.6%)
+2026-10-11 02:47:24.122  INFO  req#397 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:24.735  INFO  req#397 done | openai-chat | output limit | prompt 53 | output 256 | cache 0 (0.0%) | TTFT 80.7 ms | total 613 ms | prefill 660.3 tok/s | decode 478.8 tok/s | dflash2 accepted 225/444 (50.7%)
+2026-10-11 02:47:24.736  INFO  req#398 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:24.879  INFO  throughput | 5.0s | prefill 122.0 tok/s (610 tok) | decode 434.2 tok/s (2,171 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.8% (39.1 ms)
+2026-10-11 02:47:25.332  INFO  req#398 done | openai-chat | output limit | prompt 57 | output 256 | cache 0 (0.0%) | TTFT 80.8 ms | total 596 ms | prefill 708.8 tok/s | decode 494.6 tok/s | dflash2 accepted 226/421 (53.7%)
+2026-10-11 02:47:25.333  INFO  req#399 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:25.837  INFO  req#399 done | openai-chat | stop token | prompt 52 | output 222 | cache 0 (0.0%) | TTFT 78.0 ms | total 504 ms | prefill 669.7 tok/s | decode 518.6 tok/s | dflash2 accepted 198/360 (55.0%)
+2026-10-11 02:47:25.838  INFO  req#400 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:26.284  INFO  req#400 done | openai-chat | output limit | prompt 88 | output 256 | cache 0 (0.0%) | TTFT 90.3 ms | total 447 ms | prefill 978.2 tok/s | decode 715.6 tok/s | dflash2 accepted 235/296 (79.4%)
+2026-10-11 02:47:26.285  INFO  req#401 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:26.859  INFO  req#401 done | openai-chat | output limit | prompt 39 | output 256 | cache 0 (0.0%) | TTFT 77.0 ms | total 574 ms | prefill 508.4 tok/s | decode 512.8 tok/s | dflash2 accepted 227/407 (55.8%)
+2026-10-11 02:47:26.862  INFO  req#402 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:28.132  INFO  req#402 done | openai-chat | output limit | prompt 655 | output 256 | cache 0 (0.0%) | TTFT 341 ms | total 1.3s | prefill 1.93k tok/s | decode 274.5 tok/s | dflash2 accepted 203/756 (26.9%)
+2026-10-11 02:47:28.133  INFO  req#403 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:29.012  INFO  req#403 done | openai-chat | output limit | prompt 726 | output 256 | cache 0 (0.0%) | TTFT 343 ms | total 879 ms | prefill 2.12k tok/s | decode 475.6 tok/s | dflash2 accepted 225/438 (51.4%)
+2026-10-11 02:47:29.013  INFO  req#404 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:29.879  INFO  throughput | 5.0s | prefill 469.8 tok/s (2,349 tok) | decode 328.0 tok/s (1,640 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.4% (21.7 ms)
+2026-10-11 02:47:29.958  INFO  req#404 done | openai-chat | stop token | prompt 789 | output 197 | cache 0 (0.0%) | TTFT 410 ms | total 946 ms | prefill 1.93k tok/s | decode 365.8 tok/s | dflash2 accepted 166/450 (36.9%)
+2026-10-11 02:47:29.959  INFO  req#405 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:31.248  INFO  req#405 done | openai-chat | output limit | prompt 665 | output 256 | cache 0 (0.0%) | TTFT 343 ms | total 1.3s | prefill 1.94k tok/s | decode 269.5 tok/s | dflash2 accepted 202/749 (27.0%)
+2026-10-11 02:47:31.249  INFO  req#406 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:31.982  INFO  req#406 done | openai-chat | stop token | prompt 708 | output 101 | cache 0 (0.0%) | TTFT 341 ms | total 734 ms | prefill 2.08k tok/s | decode 254.6 tok/s | dflash2 accepted 79/330 (23.9%)
+2026-10-11 02:47:31.983  INFO  req#407 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:32.787  INFO  req#407 done | openai-chat | stop token | prompt 762 | output 153 | cache 0 (0.0%) | TTFT 358 ms | total 804 ms | prefill 2.13k tok/s | decode 340.5 tok/s | dflash2 accepted 127/375 (33.9%)
+2026-10-11 02:47:32.788  INFO  req#408 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:33.452  INFO  req#408 done | openai-chat | stop token | prompt 705 | output 107 | cache 0 (0.0%) | TTFT 343 ms | total 665 ms | prefill 2.06k tok/s | decode 329.8 tok/s | dflash2 accepted 88/270 (32.6%)
+2026-10-11 02:47:33.453  INFO  req#409 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:34.689  INFO  req#409 done | openai-chat | output limit | prompt 695 | output 256 | cache 0 (0.0%) | TTFT 343 ms | total 1.2s | prefill 2.03k tok/s | decode 285.4 tok/s | dflash2 accepted 205/707 (29.0%)
+2026-10-11 02:47:34.690  INFO  req#410 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:34.879  INFO  throughput | 5.0s | prefill 707.0 tok/s (3,535 tok) | decode 179.8 tok/s (899 tok) | running 1 (prefill 1) | batch 1.00 | host 0.3% (15.2 ms)
+2026-10-11 02:47:35.717  INFO  req#410 done | openai-chat | output limit | prompt 748 | output 256 | cache 0 (0.0%) | TTFT 349 ms | total 1.0s | prefill 2.15k tok/s | decode 375.9 tok/s | dflash2 accepted 217/539 (40.3%)
+2026-10-11 02:47:35.718  INFO  req#411 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:36.541  INFO  req#411 done | openai-chat | stop token | prompt 793 | output 164 | cache 0 (0.0%) | TTFT 412 ms | total 823 ms | prefill 1.93k tok/s | decode 396.8 tok/s | dflash2 accepted 141/345 (40.9%)
+2026-10-11 02:47:36.542  INFO  req#412 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:37.708  INFO  req#412 done | openai-chat | output limit | prompt 745 | output 256 | cache 0 (0.0%) | TTFT 344 ms | total 1.2s | prefill 2.17k tok/s | decode 310.3 tok/s | dflash2 accepted 209/679 (30.8%)
+2026-10-11 02:47:37.709  INFO  req#413 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:38.167  INFO  req#413 done | openai-chat | stop token | prompt 764 | output 62 | cache 0 (0.0%) | TTFT 351 ms | total 458 ms | prefill 2.18k tok/s | decode 568.4 tok/s | dflash2 accepted 55/90 (61.1%)
+2026-10-11 02:47:38.168  INFO  req#414 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:38.631  INFO  req#414 done | openai-chat | stop token | prompt 776 | output 34 | cache 0 (0.0%) | TTFT 410 ms | total 464 ms | prefill 1.90k tok/s | decode 614.3 tok/s | dflash2 accepted 30/45 (66.7%)
+2026-10-11 02:47:38.632  INFO  req#415 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:39.099  INFO  req#415 done | openai-chat | stop token | prompt 854 | output 33 | cache 0 (0.0%) | TTFT 414 ms | total 467 ms | prefill 2.07k tok/s | decode 595.6 tok/s | dflash2 accepted 30/45 (66.7%)
+2026-10-11 02:47:39.100  INFO  req#416 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:39.879  INFO  throughput | 5.0s | prefill 1.08k tok/s (5,376 tok) | decode 183.8 tok/s (919 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.4% (20.5 ms)
+2026-10-11 02:47:40.392  INFO  req#416 done | openai-chat | output limit | prompt 696 | output 256 | cache 0 (0.0%) | TTFT 345 ms | total 1.3s | prefill 2.02k tok/s | decode 269.2 tok/s | dflash2 accepted 202/784 (25.8%)
+2026-10-11 02:47:40.394  INFO  req#417 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:40.877  INFO  req#417 done | openai-chat | stop token | prompt 649 | output 55 | cache 0 (0.0%) | TTFT 341 ms | total 484 ms | prefill 1.91k tok/s | decode 377.8 tok/s | dflash2 accepted 46/120 (38.3%)
+2026-10-11 02:47:40.878  INFO  req#418 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:42.115  INFO  req#418 done | openai-chat | output limit | prompt 708 | output 256 | cache 0 (0.0%) | TTFT 343 ms | total 1.2s | prefill 2.07k tok/s | decode 285.3 tok/s | dflash2 accepted 205/711 (28.8%)
+2026-10-11 02:47:42.116  INFO  req#419 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:42.748  INFO  req#419 done | openai-chat | stop token | prompt 771 | output 110 | cache 0 (0.0%) | TTFT 346 ms | total 632 ms | prefill 2.23k tok/s | decode 381.3 tok/s | dflash2 accepted 93/240 (38.8%)
+2026-10-11 02:47:42.749  INFO  req#420 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:43.480  INFO  req#420 done | openai-chat | stop token | prompt 792 | output 119 | cache 0 (0.0%) | TTFT 410 ms | total 732 ms | prefill 1.93k tok/s | decode 367.1 tok/s | dflash2 accepted 100/270 (37.0%)
+2026-10-11 02:47:43.481  INFO  req#421 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:43.926  INFO  req#421 done | openai-chat | stop token | prompt 779 | output 16 | cache 0 (0.0%) | TTFT 409 ms | total 445 ms | prefill 1.91k tok/s | decode 418.4 tok/s | dflash2 accepted 14/30 (46.7%)
+2026-10-11 02:47:43.927  INFO  req#422 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:44.808  INFO  req#422 done | openai-chat | stop token | prompt 740 | output 198 | cache 0 (0.0%) | TTFT 345 ms | total 882 ms | prefill 2.15k tok/s | decode 367.6 tok/s | dflash2 accepted 168/450 (37.3%)
+2026-10-11 02:47:44.809  INFO  req#423 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:44.879  INFO  throughput | 5.0s | prefill 887.8 tok/s (4,439 tok) | decode 176.6 tok/s (883 tok) | running 1 (prefill 1) | batch 1.00 | host 0.4% (17.8 ms)
+2026-10-11 02:47:45.667  INFO  req#423 done | openai-chat | stop token | prompt 652 | output 121 | cache 0 (0.0%) | TTFT 341 ms | total 859 ms | prefill 1.92k tok/s | decode 231.8 tok/s | dflash2 accepted 92/435 (21.1%)
+2026-10-11 02:47:45.668  INFO  req#424 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:46.126  INFO  req#424 done | openai-chat | stop token | prompt 630 | output 76 | cache 0 (0.0%) | TTFT 315 ms | total 459 ms | prefill 2.01k tok/s | decode 520.7 tok/s | dflash2 accepted 67/120 (55.8%)
+2026-10-11 02:47:46.127  INFO  req#425 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:46.989  INFO  req#425 done | openai-chat | stop token | prompt 756 | output 210 | cache 0 (0.0%) | TTFT 344 ms | total 862 ms | prefill 2.20k tok/s | decode 403.5 tok/s | dflash2 accepted 180/435 (41.4%)
+2026-10-11 02:47:46.990  INFO  req#426 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:47.659  INFO  req#426 done | openai-chat | stop token | prompt 743 | output 107 | cache 0 (0.0%) | TTFT 347 ms | total 669 ms | prefill 2.14k tok/s | decode 329.8 tok/s | dflash2 accepted 89/270 (33.0%)
+2026-10-11 02:47:47.660  INFO  req#427 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:48.201  INFO  req#427 done | openai-chat | stop token | prompt 724 | output 88 | cache 0 (0.0%) | TTFT 344 ms | total 542 ms | prefill 2.11k tok/s | decode 438.7 tok/s | dflash2 accepted 77/165 (46.7%)
+2026-10-11 02:47:48.202  INFO  req#428 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:48.848  INFO  req#428 done | openai-chat | stop token | prompt 686 | output 88 | cache 0 (0.0%) | TTFT 343 ms | total 646 ms | prefill 2.01k tok/s | decode 286.6 tok/s | dflash2 accepted 70/255 (27.5%)
+2026-10-11 02:47:48.849  INFO  req#429 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:49.337  INFO  req#429 done | openai-chat | stop token | prompt 745 | output 77 | cache 0 (0.0%) | TTFT 345 ms | total 488 ms | prefill 2.16k tok/s | decode 531.6 tok/s | dflash2 accepted 68/120 (56.7%)
+2026-10-11 02:47:49.338  INFO  req#430 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:49.879  INFO  throughput | 5.0s | prefill 1.14k tok/s (5,690 tok) | decode 161.6 tok/s (808 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.8% (41.1 ms)
+2026-10-11 02:47:50.541  INFO  req#430 done | openai-chat | stop token | prompt 754 | output 231 | cache 0 (0.0%) | TTFT 346 ms | total 1.2s | prefill 2.19k tok/s | decode 268.0 tok/s | dflash2 accepted 183/720 (25.4%)
+2026-10-11 02:47:50.542  INFO  req#431 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:51.026  INFO  req#431 done | openai-chat | stop token | prompt 841 | output 35 | cache 0 (0.0%) | TTFT 412 ms | total 485 ms | prefill 2.04k tok/s | decode 470.7 tok/s | dflash2 accepted 30/60 (50.0%)
+2026-10-11 02:47:51.027  INFO  req#432 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:51.715  INFO  req#432 done | openai-chat | stop token | prompt 746 | output 106 | cache 0 (0.0%) | TTFT 349 ms | total 688 ms | prefill 2.14k tok/s | decode 309.4 tok/s | dflash2 accepted 86/285 (30.2%)
+2026-10-11 02:47:51.716  INFO  req#433 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:52.722  INFO  req#433 done | openai-chat | stop token | prompt 733 | output 205 | cache 0 (0.0%) | TTFT 345 ms | total 1.0s | prefill 2.13k tok/s | decode 308.8 tok/s | dflash2 accepted 167/555 (30.1%)
+2026-10-11 02:47:52.723  INFO  req#434 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:53.602  INFO  req#434 done | openai-chat | output limit | prompt 721 | output 256 | cache 0 (0.0%) | TTFT 344 ms | total 880 ms | prefill 2.10k tok/s | decode 475.9 tok/s | dflash2 accepted 225/448 (50.2%)
+2026-10-11 02:47:53.603  INFO  req#435 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:54.037  INFO  req#435 done | openai-chat | stop token | prompt 748 | output 55 | cache 0 (0.0%) | TTFT 345 ms | total 435 ms | prefill 2.17k tok/s | decode 600.3 tok/s | dflash2 accepted 50/75 (66.7%)
+2026-10-11 02:47:54.038  INFO  req#436 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:54.618  INFO  req#436 done | openai-chat | stop token | prompt 755 | output 126 | cache 0 (0.0%) | TTFT 348 ms | total 581 ms | prefill 2.17k tok/s | decode 538.1 tok/s | dflash2 accepted 112/195 (57.4%)
+2026-10-11 02:47:54.620  INFO  req#437 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:54.879  INFO  throughput | 5.0s | prefill 908.8 tok/s (4,544 tok) | decode 191.8 tok/s (959 tok) | running 1 (prefill 1) | batch 1.00 | host 0.4% (18.0 ms)
+2026-10-11 02:47:55.124  INFO  req#437 done | openai-chat | stop token | prompt 703 | output 76 | cache 0 (0.0%) | TTFT 343 ms | total 505 ms | prefill 2.05k tok/s | decode 465.0 tok/s | dflash2 accepted 66/135 (48.9%)
+2026-10-11 02:47:55.125  INFO  req#438 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:55.983  INFO  req#438 done | openai-chat | stop token | prompt 649 | output 170 | cache 0 (0.0%) | TTFT 341 ms | total 858 ms | prefill 1.91k tok/s | decode 326.5 tok/s | dflash2 accepted 141/435 (32.4%)
+2026-10-11 02:47:55.984  INFO  req#439 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:56.543  INFO  req#439 done | openai-chat | stop token | prompt 746 | output 86 | cache 0 (0.0%) | TTFT 345 ms | total 560 ms | prefill 2.16k tok/s | decode 396.5 tok/s | dflash2 accepted 74/180 (41.1%)
+2026-10-11 02:47:56.544  INFO  req#440 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:57.315  INFO  req#440 done | openai-chat | stop token | prompt 852 | output 170 | cache 0 (0.0%) | TTFT 413 ms | total 771 ms | prefill 2.06k tok/s | decode 472.1 tok/s | dflash2 accepted 149/300 (49.7%)
+2026-10-11 02:47:57.316  INFO  req#441 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:58.252  INFO  req#441 done | openai-chat | stop token | prompt 734 | output 147 | cache 0 (0.0%) | TTFT 345 ms | total 936 ms | prefill 2.13k tok/s | decode 247.2 tok/s | dflash2 accepted 114/495 (23.0%)
+2026-10-11 02:47:58.253  INFO  req#442 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:58.793  INFO  req#442 done | openai-chat | stop token | prompt 732 | output 94 | cache 0 (0.0%) | TTFT 344 ms | total 540 ms | prefill 2.13k tok/s | decode 473.2 tok/s | dflash2 accepted 82/165 (49.7%)
+2026-10-11 02:47:58.794  INFO  req#443 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:59.260  INFO  req#443 done | openai-chat | stop token | prompt 835 | output 23 | cache 0 (0.0%) | TTFT 413 ms | total 467 ms | prefill 2.03k tok/s | decode 409.9 tok/s | dflash2 accepted 20/45 (44.4%)
+2026-10-11 02:47:59.261  INFO  req#444 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:47:59.879  INFO  throughput | 5.0s | prefill 1.19k tok/s (5,969 tok) | decode 169.6 tok/s (848 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.5% (22.8 ms)
+2026-10-11 02:48:00.586  INFO  req#444 done | openai-chat | output limit | prompt 718 | output 256 | cache 0 (0.0%) | TTFT 343 ms | total 1.3s | prefill 2.10k tok/s | decode 259.4 tok/s | dflash2 accepted 200/764 (26.2%)
+2026-10-11 02:48:00.587  INFO  req#445 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:01.497  INFO  req#445 done | openai-chat | stop token | prompt 783 | output 177 | cache 0 (0.0%) | TTFT 409 ms | total 910 ms | prefill 1.92k tok/s | decode 351.5 tok/s | dflash2 accepted 149/420 (35.5%)
+2026-10-11 02:48:01.498  INFO  req#446 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:02.301  INFO  req#446 done | openai-chat | stop token | prompt 792 | output 135 | cache 0 (0.0%) | TTFT 410 ms | total 804 ms | prefill 1.94k tok/s | decode 340.1 tok/s | dflash2 accepted 113/330 (34.2%)
+2026-10-11 02:48:02.302  INFO  req#447 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:03.306  INFO  req#447 done | openai-chat | output limit | prompt 709 | output 256 | cache 0 (0.0%) | TTFT 342 ms | total 1.0s | prefill 2.08k tok/s | decode 385.6 tok/s | dflash2 accepted 218/549 (39.7%)
+2026-10-11 02:48:03.307  INFO  req#448 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:04.521  INFO  req#448 done | openai-chat | stop token | prompt 791 | output 226 | cache 0 (0.0%) | TTFT 410 ms | total 1.2s | prefill 1.93k tok/s | decode 279.6 tok/s | dflash2 accepted 180/675 (26.7%)
+2026-10-11 02:48:04.522  INFO  req#449 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:04.879  INFO  throughput | 5.0s | prefill 758.0 tok/s (3,790 tok) | decode 191.2 tok/s (956 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.3% (15.8 ms)
+2026-10-11 02:48:05.221  INFO  req#449 done | openai-chat | stop token | prompt 715 | output 154 | cache 0 (0.0%) | TTFT 342 ms | total 700 ms | prefill 2.09k tok/s | decode 427.7 tok/s | dflash2 accepted 133/300 (44.3%)
+2026-10-11 02:48:05.222  INFO  req#450 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:05.762  INFO  req#450 done | openai-chat | stop token | prompt 734 | output 85 | cache 0 (0.0%) | TTFT 344 ms | total 540 ms | prefill 2.14k tok/s | decode 427.0 tok/s | dflash2 accepted 73/165 (44.2%)
+2026-10-11 02:48:05.763  INFO  req#451 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:06.589  INFO  req#451 done | openai-chat | stop token | prompt 720 | output 179 | cache 0 (0.0%) | TTFT 344 ms | total 826 ms | prefill 2.10k tok/s | decode 369.2 tok/s | dflash2 accepted 151/405 (37.3%)
+2026-10-11 02:48:06.590  INFO  req#452 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:07.262  INFO  req#452 done | openai-chat | stop token | prompt 640 | output 129 | cache 0 (0.0%) | TTFT 315 ms | total 673 ms | prefill 2.04k tok/s | decode 357.9 tok/s | dflash2 accepted 109/300 (36.3%)
+2026-10-11 02:48:07.263  INFO  req#453 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:07.769  INFO  req#453 done | openai-chat | stop token | prompt 758 | output 68 | cache 0 (0.0%) | TTFT 345 ms | total 506 ms | prefill 2.20k tok/s | decode 416.5 tok/s | dflash2 accepted 58/135 (43.0%)
+2026-10-11 02:48:07.770  INFO  req#454 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:08.343  INFO  req#454 done | openai-chat | stop token | prompt 662 | output 92 | cache 0 (0.0%) | TTFT 342 ms | total 574 ms | prefill 1.94k tok/s | decode 391.9 tok/s | dflash2 accepted 79/195 (40.5%)
+2026-10-11 02:48:08.344  INFO  req#455 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:08.838  INFO  req#455 done | openai-chat | stop token | prompt 641 | output 75 | cache 0 (0.0%) | TTFT 315 ms | total 494 ms | prefill 2.04k tok/s | decode 414.5 tok/s | dflash2 accepted 64/150 (42.7%)
+2026-10-11 02:48:08.839  INFO  req#456 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:09.305  INFO  req#456 done | openai-chat | stop token | prompt 674 | output 48 | cache 0 (0.0%) | TTFT 342 ms | total 467 ms | prefill 1.97k tok/s | decode 375.8 tok/s | dflash2 accepted 40/105 (38.1%)
+2026-10-11 02:48:09.306  INFO  req#457 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:09.879  INFO  throughput | 5.0s | prefill 1.11k tok/s (5,538 tok) | decode 184.6 tok/s (923 tok) | running 1 (decode-ready 1) | batch 1.00 | host 1.2% (59.1 ms)
+2026-10-11 02:48:09.934  INFO  req#457 done | openai-chat | stop token | prompt 709 | output 120 | cache 0 (0.0%) | TTFT 343 ms | total 628 ms | prefill 2.07k tok/s | decode 416.5 tok/s | dflash2 accepted 104/240 (43.3%)
+2026-10-11 02:48:09.935  INFO  req#458 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:10.760  INFO  req#458 done | openai-chat | stop token | prompt 697 | output 167 | cache 0 (0.0%) | TTFT 343 ms | total 825 ms | prefill 2.04k tok/s | decode 344.3 tok/s | dflash2 accepted 139/405 (34.3%)
+2026-10-11 02:48:10.761  INFO  req#459 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:11.693  INFO  req#459 done | openai-chat | stop token | prompt 711 | output 236 | cache 0 (0.0%) | TTFT 343 ms | total 933 ms | prefill 2.08k tok/s | decode 398.8 tok/s | dflash2 accepted 202/495 (40.8%)
+2026-10-11 02:48:11.694  INFO  req#460 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:12.233  INFO  req#460 done | openai-chat | stop token | prompt 672 | output 85 | cache 0 (0.0%) | TTFT 341 ms | total 539 ms | prefill 1.97k tok/s | decode 424.7 tok/s | dflash2 accepted 74/165 (44.8%)
+2026-10-11 02:48:12.234  INFO  req#461 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:13.453  INFO  req#461 done | openai-chat | stop token | prompt 749 | output 247 | cache 0 (0.0%) | TTFT 345 ms | total 1.2s | prefill 2.18k tok/s | decode 281.0 tok/s | dflash2 accepted 198/726 (27.3%)
+2026-10-11 02:48:13.455  INFO  req#462 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:13.992  INFO  req#462 done | openai-chat | stop token | prompt 683 | output 97 | cache 0 (0.0%) | TTFT 341 ms | total 538 ms | prefill 2.00k tok/s | decode 488.6 tok/s | dflash2 accepted 86/165 (52.1%)
+2026-10-11 02:48:13.993  INFO  req#463 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:14.462  INFO  req#463 done | openai-chat | stop token | prompt 701 | output 73 | cache 0 (0.0%) | TTFT 344 ms | total 469 ms | prefill 2.04k tok/s | decode 575.6 tok/s | dflash2 accepted 65/105 (61.9%)
+2026-10-11 02:48:14.463  INFO  req#464 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:14.879  INFO  throughput | 5.0s | prefill 987.2 tok/s (4,936 tok) | decode 189.2 tok/s (946 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.4% (20.7 ms)
+2026-10-11 02:48:15.539  INFO  req#464 done | openai-chat | output limit | prompt 723 | output 256 | cache 0 (0.0%) | TTFT 344 ms | total 1.1s | prefill 2.11k tok/s | decode 348.0 tok/s | dflash2 accepted 214/591 (36.2%)
+2026-10-11 02:48:15.540  INFO  req#465 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:16.438  INFO  req#465 done | openai-chat | stop token | prompt 735 | output 157 | cache 0 (0.0%) | TTFT 344 ms | total 899 ms | prefill 2.14k tok/s | decode 281.4 tok/s | dflash2 accepted 125/465 (26.9%)
+2026-10-11 02:48:16.439  INFO  req#466 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:17.440  INFO  req#466 done | openai-chat | stop token | prompt 811 | output 150 | cache 0 (0.0%) | TTFT 411 ms | total 1.0s | prefill 1.97k tok/s | decode 252.6 tok/s | dflash2 accepted 116/495 (23.4%)
+2026-10-11 02:48:17.441  INFO  req#467 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:18.178  INFO  req#467 done | openai-chat | stop token | prompt 735 | output 125 | cache 0 (0.0%) | TTFT 343 ms | total 737 ms | prefill 2.15k tok/s | decode 314.7 tok/s | dflash2 accepted 103/330 (31.2%)
+2026-10-11 02:48:18.181  INFO  req#468 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:18.840  INFO  req#468 done | openai-chat | stop token | prompt 774 | output 125 | cache 0 (0.0%) | TTFT 409 ms | total 659 ms | prefill 1.90k tok/s | decode 495.9 tok/s | dflash2 accepted 111/210 (52.9%)
+2026-10-11 02:48:18.841  INFO  req#469 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:19.558  INFO  req#469 done | openai-chat | stop token | prompt 691 | output 144 | cache 0 (0.0%) | TTFT 342 ms | total 718 ms | prefill 2.02k tok/s | decode 381.3 tok/s | dflash2 accepted 122/315 (38.7%)
+2026-10-11 02:48:19.559  INFO  req#470 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:19.879  INFO  throughput | 5.0s | prefill 749.2 tok/s (3,746 tok) | decode 184.4 tok/s (922 tok) | running 1 (prefill 1) | batch 1.00 | host 0.3% (16.3 ms)
+2026-10-11 02:48:20.184  INFO  req#470 done | openai-chat | stop token | prompt 793 | output 80 | cache 0 (0.0%) | TTFT 410 ms | total 625 ms | prefill 1.94k tok/s | decode 366.7 tok/s | dflash2 accepted 68/180 (37.8%)
+2026-10-11 02:48:20.185  INFO  req#471 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:21.547  INFO  req#471 done | openai-chat | output limit | prompt 740 | output 256 | cache 0 (0.0%) | TTFT 344 ms | total 1.4s | prefill 2.16k tok/s | decode 250.5 tok/s | dflash2 accepted 198/821 (24.1%)
+2026-10-11 02:48:21.548  INFO  req#472 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:22.142  INFO  req#472 done | openai-chat | stop token | prompt 738 | output 89 | cache 0 (0.0%) | TTFT 344 ms | total 595 ms | prefill 2.15k tok/s | decode 350.5 tok/s | dflash2 accepted 74/210 (35.2%)
+2026-10-11 02:48:22.143  INFO  req#473 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:23.466  INFO  req#473 done | openai-chat | output limit | prompt 667 | output 256 | cache 0 (0.0%) | TTFT 341 ms | total 1.3s | prefill 1.96k tok/s | decode 259.6 tok/s | dflash2 accepted 200/794 (25.2%)
+2026-10-11 02:48:23.468  INFO  req#474 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:24.318  INFO  req#474 done | openai-chat | stop token | prompt 632 | output 227 | cache 0 (0.0%) | TTFT 314 ms | total 851 ms | prefill 2.02k tok/s | decode 421.1 tok/s | dflash2 accepted 196/450 (43.6%)
+2026-10-11 02:48:24.319  INFO  req#475 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:24.879  INFO  throughput | 5.0s | prefill 850.8 tok/s (4,254 tok) | decode 198.6 tok/s (993 tok) | running 1 (decode-ready 1) | batch 1.00 | host 0.7% (37.0 ms)
+2026-10-11 02:48:25.321  INFO  req#475 done | openai-chat | output limit | prompt 684 | output 256 | cache 0 (0.0%) | TTFT 341 ms | total 1.0s | prefill 2.01k tok/s | decode 385.8 tok/s | dflash2 accepted 218/523 (41.7%)
+2026-10-11 02:48:25.322  INFO  req#476 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:25.793  INFO  req#476 done | openai-chat | stop token | prompt 757 | output 58 | cache 0 (0.0%) | TTFT 346 ms | total 471 ms | prefill 2.19k tok/s | decode 455.2 tok/s | dflash2 accepted 51/105 (48.6%)
+2026-10-11 02:48:25.794  INFO  req#477 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:26.442  INFO  req#477 done | openai-chat | stop token | prompt 705 | output 130 | cache 0 (0.0%) | TTFT 345 ms | total 649 ms | prefill 2.05k tok/s | decode 424.8 tok/s | dflash2 accepted 113/255 (44.3%)
+2026-10-11 02:48:26.443  INFO  req#478 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:26.941  INFO  req#478 done | openai-chat | stop token | prompt 779 | output 37 | cache 0 (0.0%) | TTFT 409 ms | total 498 ms | prefill 1.91k tok/s | decode 402.8 tok/s | dflash2 accepted 32/75 (42.7%)
+2026-10-11 02:48:26.942  INFO  req#479 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:28.250  INFO  req#479 done | openai-chat | output limit | prompt 684 | output 256 | cache 0 (0.0%) | TTFT 343 ms | total 1.3s | prefill 2.00k tok/s | decode 264.1 tok/s | dflash2 accepted 201/790 (25.4%)
+2026-10-11 02:48:28.251  INFO  req#480 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:28.928  INFO  req#480 done | openai-chat | stop token | prompt 788 | output 114 | cache 0 (0.0%) | TTFT 409 ms | total 677 ms | prefill 1.93k tok/s | decode 421.8 tok/s | dflash2 accepted 98/225 (43.6%)
+2026-10-11 02:48:28.933  INFO  req#481 started | openai-chat stream | 1 message | max output 256 | thinking off
+2026-10-11 02:48:29.437  INFO  req#481 done | openai-chat | stop token | prompt 702 | output 71 | cache 0 (0.0%) | TTFT 343 ms | total 504 ms | prefill 2.05k tok/s | decode 435.1 tok/s | dflash2 accepted 62/135 (45.9%)
+2026-10-11 02:48:29.485  INFO  server stopped

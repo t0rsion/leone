@@ -1,55 +1,39 @@
 use crate::{
     Backend, BackendError, BufferLayout, HostStaging, MemoryAllocation, MemoryCapacity,
-    QuantFormat, QuantMatrix, Tokenizer, TokenizerError,
+    QuantFormat, QuantMatrix, TokenType, Tokenizer, TokenizerError,
 };
 use leone_gguf::model::{ModelConfig as GgufModelConfig, ModelError};
-use leone_gguf::{GgmlType, Gguf, TensorInfo};
-use leone_receipt::TensorClass;
+use leone_gguf::{GgmlType, Gguf, TensorInfo, VerifiedGgufIdentity};
 use std::collections::BTreeMap;
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use thiserror::Error;
 
-/// A dense decoder architecture with an explicit execution contract.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ModelArchitecture {
-    /// Qwen3 with per-head query and key RMS normalization.
-    Qwen3,
-    /// Llama with direct query and key RoPE.
-    Llama,
-}
+pub use crate::backend::architecture::ModelArchitecture;
+
+#[path = "model_hybrid.rs"]
+mod hybrid;
+#[path = "model_hybrid_forward.rs"]
+pub(crate) mod hybrid_forward;
+mod load;
+use load::*;
+pub(crate) use load::{
+    inspected_dense_source, inspected_hybrid_source, DenseMemorySource, HybridMemorySource,
+};
 
 impl ModelArchitecture {
-    fn from_gguf(value: &str) -> Result<Self, ModelLoadError> {
-        if value == "qwen3" {
-            Ok(Self::Qwen3)
-        } else if value.starts_with("llama") {
-            Ok(Self::Llama)
-        } else {
-            Err(ModelError::UnsupportedArchitecture(value.to_owned()).into())
+    /// Returns a text runtime architecture for an exact GGUF architecture name.
+    pub fn from_gguf(value: &str) -> Result<Self, ModelLoadError> {
+        match value {
+            "qwen3" => Ok(Self::Qwen3),
+            "qwen35" => Ok(Self::Qwen35),
+            "llama" | "llama2" | "llama3" => Ok(Self::Llama),
+            _ => Err(ModelLoadError::UnsupportedArchitecture(value.to_owned())),
         }
-    }
-
-    /// Returns the stable GGUF architecture family name.
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Qwen3 => "qwen3",
-            Self::Llama => "llama",
-        }
-    }
-
-    /// Returns true when each attention head has learned Q/K norm weights.
-    pub const fn uses_qk_norm(self) -> bool {
-        matches!(self, Self::Qwen3)
-    }
-
-    /// Returns true when this architecture supports a decode graph.
-    pub const fn decode_graph_supported(self) -> bool {
-        true
     }
 }
 
-/// The checked dense-decoder dimensions used by the runtime.
+/// Common model dimensions used by the runtime.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ModelConfig {
     pub architecture: ModelArchitecture,
@@ -74,9 +58,13 @@ pub enum ModelLoadError {
     #[error(transparent)]
     Metadata(#[from] ModelError),
     #[error(transparent)]
+    HybridMetadata(#[from] leone_gguf::qwen35::Qwen35Error),
+    #[error(transparent)]
     Tokenizer(#[from] TokenizerError),
     #[error(transparent)]
     Backend(#[from] BackendError),
+    #[error("GGUF text runtime architecture {0:?} is unsupported")]
+    UnsupportedArchitecture(String),
     #[error("model dimension {field} does not fit the host size")]
     Dimension { field: &'static str },
     #[error("model dimensions do not satisfy {constraint}")]
@@ -112,15 +100,119 @@ pub enum ModelLoadError {
     },
     #[error("tensor byte accounting overflowed")]
     ByteAccounting,
+    #[error("Qwen3.5 stop tokens share ID {id}")]
+    StopTokenCollision { id: u32 },
+    #[error("Qwen3.5 stop token {token:?} has ID {id} outside vocabulary of {vocabulary} tokens")]
+    StopTokenOutOfRange {
+        token: &'static str,
+        id: u32,
+        vocabulary: usize,
+    },
+    #[error("Qwen3.5 stop token {token:?} has GGUF type {actual:?}, expected Control")]
+    StopTokenType {
+        token: &'static str,
+        actual: TokenType,
+    },
+    #[error("Qwen3.5 GGUF EOS is {actual:?}, expected {expected}")]
+    StopTokenEos { actual: Option<u32>, expected: u32 },
+    #[error("backend does not support Qwen3.5 {operation}")]
+    UnsupportedHybridBackend { operation: &'static str },
+    #[error("backend does not support Qwen3.5 tensor {name:?} with format {format:?}")]
+    UnsupportedHybridFormat { name: String, format: QuantFormat },
 }
 
-/// A dense decoder model whose weights use one backend's opaque buffers.
+/// The complete set of token IDs that ends model output.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StopTokenSet {
+    /// The model declares no EOS token.
+    Disabled,
+    /// A dense model declares one GGUF EOS token.
+    Single(u32),
+    /// A Qwen3.5 model ends on either checked Control token.
+    Pair([u32; 2]),
+}
+
+impl StopTokenSet {
+    fn from_dense_tokenizer(tokenizer: &Tokenizer) -> Self {
+        match tokenizer.eos_token() {
+            Some(id) => Self::Single(id),
+            None => Self::Disabled,
+        }
+    }
+
+    fn from_qwen35_tokenizer(
+        tokenizer: &Tokenizer,
+        vocab_size: usize,
+    ) -> Result<Self, ModelLoadError> {
+        if tokenizer.len() != vocab_size {
+            return Err(ModelLoadError::DimensionRelation {
+                constraint: "hybrid tokenizer vocabulary matches the token embedding",
+            });
+        }
+        let message_end = tokenizer.token_id("<|im_end|>")?;
+        let text_end = tokenizer.token_id("<|endoftext|>")?;
+        if message_end == text_end {
+            return Err(ModelLoadError::StopTokenCollision { id: message_end });
+        }
+        check_stop_token(tokenizer, "<|im_end|>", message_end, vocab_size)?;
+        check_stop_token(tokenizer, "<|endoftext|>", text_end, vocab_size)?;
+        if tokenizer.eos_token() != Some(message_end) {
+            return Err(ModelLoadError::StopTokenEos {
+                actual: tokenizer.eos_token(),
+                expected: message_end,
+            });
+        }
+        Ok(Self::Pair([message_end, text_end]))
+    }
+
+    /// Returns every EOS token ID in model policy order.
+    pub fn as_slice(&self) -> &[u32] {
+        match self {
+            Self::Disabled => &[],
+            Self::Single(id) => std::slice::from_ref(id),
+            Self::Pair(ids) => ids,
+        }
+    }
+
+    /// Returns true when `id` ends output before another decode step.
+    pub fn contains(self, id: u32) -> bool {
+        self.as_slice().contains(&id)
+    }
+}
+
+fn check_stop_token(
+    tokenizer: &Tokenizer,
+    token: &'static str,
+    id: u32,
+    vocabulary: usize,
+) -> Result<(), ModelLoadError> {
+    if usize::try_from(id)
+        .ok()
+        .filter(|index| *index < vocabulary)
+        .is_none()
+    {
+        return Err(ModelLoadError::StopTokenOutOfRange {
+            token,
+            id,
+            vocabulary,
+        });
+    }
+    let actual = tokenizer.token_type(id)?;
+    if actual != TokenType::Control {
+        return Err(ModelLoadError::StopTokenType { token, actual });
+    }
+    Ok(())
+}
+
+/// A loaded decoder model whose weights use one backend's opaque buffers.
 #[derive(Debug)]
 pub struct LoadedModel<B: Backend> {
     pub(crate) config: ModelConfig,
     pub(crate) tokenizer: Tokenizer,
-    pub(crate) weights: DenseWeights<B>,
+    stop_tokens: StopTokenSet,
+    pub(crate) weights: ModelWeights<B>,
     path: PathBuf,
+    verified_identity: Option<VerifiedGgufIdentity>,
     file_bytes: u64,
     tensor_bytes: u64,
     weights_resident_bytes_by_class: BTreeMap<TensorClass, u64>,
@@ -133,13 +225,16 @@ impl<B: Backend> LoadedModel<B> {
     pub(crate) fn from_test_parts(
         config: ModelConfig,
         tokenizer: Tokenizer,
-        weights: DenseWeights<B>,
+        weights: ModelWeights<B>,
     ) -> Self {
+        let stop_tokens = StopTokenSet::from_dense_tokenizer(&tokenizer);
         Self {
             config,
             tokenizer,
+            stop_tokens,
             weights,
             path: PathBuf::new(),
+            verified_identity: None,
             file_bytes: 0,
             tensor_bytes: 0,
             weights_resident_bytes_by_class: BTreeMap::new(),
@@ -148,7 +243,12 @@ impl<B: Backend> LoadedModel<B> {
         }
     }
 
-    /// Opens, validates, accounts, and uploads one supported dense GGUF file.
+    #[cfg(test)]
+    pub(crate) fn set_test_stop_tokens(&mut self, stop_tokens: StopTokenSet) {
+        self.stop_tokens = stop_tokens;
+    }
+
+    /// Opens, validates, accounts, and uploads one supported GGUF file.
     pub fn load(backend: &mut B, path: impl AsRef<Path>) -> Result<Self, ModelLoadError> {
         Self::load_with_host_staging(backend, path, &HostStaging::unlimited())
     }
@@ -159,33 +259,44 @@ impl<B: Backend> LoadedModel<B> {
         path: impl AsRef<Path>,
         staging: &HostStaging,
     ) -> Result<Self, ModelLoadError> {
+        Self::load_with_identity_policy(backend, path, staging, false)
+    }
+
+    /// Opens and uploads one GGUF with a checked host staging ledger and sealed identity.
+    pub fn load_verified_with_host_staging(
+        backend: &mut B,
+        path: impl AsRef<Path>,
+        staging: &HostStaging,
+    ) -> Result<Self, ModelLoadError> {
+        Self::load_with_identity_policy(backend, path, staging, true)
+    }
+
+    fn load_with_identity_policy(
+        backend: &mut B,
+        path: impl AsRef<Path>,
+        staging: &HostStaging,
+        verified: bool,
+    ) -> Result<Self, ModelLoadError> {
         let path = path.as_ref();
-        let (gguf, architecture, staged_config) = open_model_source(path, staging)?;
-        configure_model_backend(backend, &staged_config.config, architecture, staging)?;
-        let tokenizer = Tokenizer::from_metadata_with_host_staging(gguf.metadata(), staging)?;
-        let accounting = account_model_tensors(&gguf, &staged_config.config)?;
-        check_weight_budget(backend, accounting.tensor_bytes)?;
-        let (weights, loaded) =
-            load_weights(backend, &gguf, &staged_config.config, architecture, staging)?;
-        validate_loaded_tensors(&gguf, architecture, &staged_config.config, &loaded)?;
-        let file_bytes = std::fs::metadata(path)
-            .map_err(leone_gguf::Error::from)?
-            .len();
-        let StagedModelConfig {
-            config,
-            host_allocations: _host_allocations,
-        } = staged_config;
-        Ok(Self {
-            config,
-            tokenizer,
-            weights,
-            path: path.to_owned(),
-            file_bytes,
-            tensor_bytes: accounting.tensor_bytes,
-            weights_resident_bytes_by_class: accounting.resident,
-            decode_weight_bytes_by_class: accounting.decode,
-            _host_allocations,
-        })
+        let gguf = if verified {
+            Gguf::open_verified_with_budget(path, staging)?
+        } else {
+            Gguf::open_with_budget(path, staging)?
+        };
+        let mut loaded = if gguf
+            .metadata()
+            .get("general.architecture")
+            .and_then(leone_gguf::MetadataValue::as_str)
+            == Some("qwen35")
+        {
+            load_hybrid_model(backend, path, &gguf, staging)?
+        } else {
+            load_dense_model(backend, path, &gguf, staging)?
+        };
+        if verified {
+            loaded.verified_identity = Some(gguf.verified_identity(staging)?);
+        }
+        Ok(loaded)
     }
 
     pub const fn config(&self) -> &ModelConfig {
@@ -196,8 +307,18 @@ impl<B: Backend> LoadedModel<B> {
         &self.tokenizer
     }
 
+    /// Returns every checked EOS token ID for the loaded model.
+    pub const fn stop_tokens(&self) -> StopTokenSet {
+        self.stop_tokens
+    }
+
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// Returns a digest only after the parser and every loaded tensor match one file scan.
+    pub fn verified_artifact_identity(&self) -> Option<&VerifiedGgufIdentity> {
+        self.verified_identity.as_ref()
     }
 
     /// Returns source file size for artifact accounting, not host residency.
@@ -217,16 +338,6 @@ impl<B: Backend> LoadedModel<B> {
     pub const fn decode_weight_bytes_by_class(&self) -> &BTreeMap<TensorClass, u64> {
         &self.decode_weight_bytes_by_class
     }
-
-    pub const fn output_is_tied(&self) -> bool {
-        matches!(self.weights.output, OutputWeight::Tied)
-    }
-}
-
-struct TensorAccounting {
-    tensor_bytes: u64,
-    resident: BTreeMap<TensorClass, u64>,
-    decode: BTreeMap<TensorClass, u64>,
 }
 
 struct AttentionWeights<B: Backend> {
@@ -242,475 +353,82 @@ struct FfnWeights<B: Backend> {
     down: QuantWeight<B>,
 }
 
-fn open_model_source(
-    path: &Path,
-    staging: &HostStaging,
-) -> Result<(Gguf, ModelArchitecture, StagedModelConfig), ModelLoadError> {
-    let gguf = Gguf::open_with_budget(path, staging)?;
-    let source_config = GgufModelConfig::from_metadata(gguf.metadata())?;
-    let architecture = ModelArchitecture::from_gguf(&source_config.architecture)?;
-    if source_config.rope_scaling.is_some() {
-        return Err(ModelLoadError::UnsupportedField {
-            field: "RoPE scaling",
-        });
+/// A tensor class used for byte accounting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum TensorClass {
+    Attn,
+    Ffn,
+    Embed,
+    Head,
+    Kv,
+    Other,
+}
+
+impl TensorClass {
+    /// Returns all tensor classes in display order.
+    pub const fn all() -> [Self; 6] {
+        [
+            Self::Attn,
+            Self::Ffn,
+            Self::Embed,
+            Self::Head,
+            Self::Kv,
+            Self::Other,
+        ]
     }
-    let mut config = ModelConfig::from_gguf(&source_config, architecture)?;
-    validate_layer_tensor_count(&gguf, &config, architecture)?;
-    let mut host_allocations = Vec::new();
-    if architecture == ModelArchitecture::Llama {
-        if let Some((factors, allocation)) =
-            read_llama_rope_frequency_factors(&gguf, &config, staging)?
-        {
-            config.rope_frequency_factors = Some(factors);
-            host_allocations.push(allocation);
+
+    /// Returns a map containing every tensor class with a zero byte count.
+    pub fn zero_map() -> BTreeMap<Self, u64> {
+        Self::all().into_iter().map(|class| (class, 0)).collect()
+    }
+
+    /// Classifies one canonical GGUF tensor name for byte accounting.
+    ///
+    /// `token_embd.*` and `position_embd.*` are `Embed`. `output.weight` is
+    /// `Head`. Cache tensors are `Kv`. Block names containing `.attn_` or
+    /// `.attn.` are `Attn`. Names containing `.ffn_` or `.ffn.` are `Ffn`.
+    /// All other names are `Other`. The cache rule does not match attention
+    /// weights that contain `kv` in a projection name.
+    pub fn from_gguf_name(name: &str) -> Self {
+        if name.starts_with("token_embd.") || name.starts_with("position_embd.") {
+            Self::Embed
+        } else {
+            Self::from_non_embedding_gguf_name(name)
         }
     }
-    Ok((
-        gguf,
-        architecture,
-        StagedModelConfig {
-            config,
-            host_allocations,
-        },
-    ))
-}
 
-struct StagedModelConfig {
-    config: ModelConfig,
-    host_allocations: Vec<MemoryAllocation>,
-}
-
-fn configure_model_backend<B: Backend>(
-    backend: &mut B,
-    config: &ModelConfig,
-    architecture: ModelArchitecture,
-    staging: &HostStaging,
-) -> Result<(), ModelLoadError> {
-    backend.configure_rope_with_host_staging(
-        config.head_dim,
-        config.rope_theta,
-        config.rope_frequency_factors.as_deref(),
-        rope_pairing(architecture),
-        staging,
-    )?;
-    Ok(())
-}
-
-const fn rope_pairing(architecture: ModelArchitecture) -> crate::RopePairing {
-    match architecture {
-        ModelArchitecture::Qwen3 => crate::RopePairing::HalfSplit,
-        ModelArchitecture::Llama => crate::RopePairing::Adjacent,
-    }
-}
-
-fn account_model_tensors(
-    gguf: &Gguf,
-    config: &ModelConfig,
-) -> Result<TensorAccounting, ModelLoadError> {
-    let (tensor_bytes, resident) = account_tensor_bytes(gguf)?;
-    let token_embedding = require_tensor(gguf, "token_embd.weight")?;
-    let embedding_row_bytes = embedding_row_bytes(token_embedding, config.vocab_size)?;
-    let mut decode = resident.clone();
-    decode.insert(TensorClass::Embed, embedding_row_bytes);
-    if gguf.tensor("output.weight").is_none() {
-        decode.insert(TensorClass::Head, token_embedding.n_bytes);
-    }
-    Ok(TensorAccounting {
-        tensor_bytes,
-        resident,
-        decode,
-    })
-}
-
-fn account_tensor_bytes(gguf: &Gguf) -> Result<(u64, BTreeMap<TensorClass, u64>), ModelLoadError> {
-    let mut resident = TensorClass::zero_map();
-    let mut tensor_bytes = 0_u64;
-    for tensor in gguf.tensors() {
-        tensor_bytes = tensor_bytes
-            .checked_add(tensor.n_bytes)
-            .ok_or(ModelLoadError::ByteAccounting)?;
-        let class = TensorClass::from_gguf_name(&tensor.name);
-        let class_bytes = resident[&class]
-            .checked_add(tensor.n_bytes)
-            .ok_or(ModelLoadError::ByteAccounting)?;
-        resident.insert(class, class_bytes);
-    }
-    Ok((tensor_bytes, resident))
-}
-
-fn embedding_row_bytes(tensor: &TensorInfo, vocab_size: usize) -> Result<u64, ModelLoadError> {
-    let vocab_size = u64::try_from(vocab_size).map_err(|_| ModelLoadError::ByteAccounting)?;
-    tensor
-        .n_bytes
-        .checked_div(vocab_size)
-        .filter(|_| tensor.n_bytes.is_multiple_of(vocab_size))
-        .ok_or(ModelLoadError::ByteAccounting)
-}
-
-fn check_weight_budget<B: Backend>(
-    backend: &mut B,
-    tensor_bytes: u64,
-) -> Result<(), ModelLoadError> {
-    if let MemoryCapacity::Limited {
-        available_bytes, ..
-    } = backend.memory_capacity()?
-    {
-        if tensor_bytes > available_bytes {
-            return Err(ModelLoadError::WeightBudget {
-                required_bytes: tensor_bytes,
-                available_bytes,
-            });
+    fn from_non_embedding_gguf_name(name: &str) -> Self {
+        if name == "output.weight" {
+            Self::Head
+        } else if is_kv_name(name) {
+            Self::Kv
+        } else if name.contains(".attn_") || name.contains(".attn.") {
+            Self::Attn
+        } else if name.contains(".ffn_") || name.contains(".ffn.") {
+            Self::Ffn
+        } else {
+            Self::Other
         }
     }
-    Ok(())
-}
 
-fn validate_layer_tensor_count(
-    gguf: &Gguf,
-    config: &ModelConfig,
-    architecture: ModelArchitecture,
-) -> Result<(), ModelLoadError> {
-    let per_layer = match architecture {
-        ModelArchitecture::Qwen3 => 11,
-        ModelArchitecture::Llama => 9,
-    };
-    let required = config
-        .n_layer
-        .checked_mul(per_layer)
-        .and_then(|count| count.checked_add(2))
-        .ok_or(ModelLoadError::ByteAccounting)?;
-    if required > gguf.tensors().len() {
-        return Err(ModelLoadError::DimensionRelation {
-            constraint: "model layer tensor count fits GGUF",
-        });
-    }
-    Ok(())
-}
-
-fn mark_loaded(
-    gguf: &Gguf,
-    tensor: &TensorInfo,
-    loaded: &mut LoadedTensorSet,
-) -> Result<(), ModelLoadError> {
-    let index = gguf
-        .tensors()
-        .iter()
-        .position(|candidate| candidate.name == tensor.name)
-        .ok_or_else(|| ModelLoadError::MissingTensor(tensor.name.clone()))?;
-    loaded.insert(index);
-    Ok(())
-}
-
-fn staged_vector_bytes<T>(count: usize) -> Result<u64, ModelLoadError> {
-    let count = u64::try_from(count).map_err(|_| ModelLoadError::ByteAccounting)?;
-    let element_bytes =
-        u64::try_from(std::mem::size_of::<T>()).map_err(|_| ModelLoadError::ByteAccounting)?;
-    let payload = count
-        .checked_mul(element_bytes)
-        .ok_or(ModelLoadError::ByteAccounting)?;
-    Ok(payload)
-}
-
-fn load_weights<B: Backend>(
-    backend: &mut B,
-    gguf: &Gguf,
-    config: &ModelConfig,
-    architecture: ModelArchitecture,
-    staging: &HostStaging,
-) -> Result<(DenseWeights<B>, LoadedTensorSet), ModelLoadError> {
-    let mut loaded = LoadedTensorSet::new(gguf.tensors().len(), staging)?;
-    let token_embedding = load_quant(
-        backend,
-        gguf,
-        "token_embd.weight",
-        config.vocab_size,
-        config.n_embd,
-        &mut loaded,
-        staging,
-    )?;
-    let output_norm = load_f32(
-        backend,
-        gguf,
-        "output_norm.weight",
-        config.n_embd,
-        &mut loaded,
-        staging,
-    )?;
-    let output = load_output_weight(backend, gguf, config, &mut loaded, staging)?;
-    let layers = load_layers(backend, gguf, config, architecture, &mut loaded, staging)?;
-    Ok((
-        DenseWeights {
-            token_embedding,
-            output_norm,
-            output,
-            layers,
-        },
-        loaded,
-    ))
-}
-
-fn load_output_weight<B: Backend>(
-    backend: &mut B,
-    gguf: &Gguf,
-    config: &ModelConfig,
-    loaded: &mut LoadedTensorSet,
-    staging: &HostStaging,
-) -> Result<OutputWeight<B>, ModelLoadError> {
-    match gguf.tensor("output.weight") {
-        Some(_) => Ok(OutputWeight::Separate(load_quant(
-            backend,
-            gguf,
-            "output.weight",
-            config.vocab_size,
-            config.n_embd,
-            loaded,
-            staging,
-        )?)),
-        None => Ok(OutputWeight::Tied),
+    /// Returns the lowercase name printed for this class.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Attn => "attn",
+            Self::Ffn => "ffn",
+            Self::Embed => "embed",
+            Self::Head => "head",
+            Self::Kv => "kv",
+            Self::Other => "other",
+        }
     }
 }
 
-fn load_layers<B: Backend>(
-    backend: &mut B,
-    gguf: &Gguf,
-    config: &ModelConfig,
-    architecture: ModelArchitecture,
-    loaded: &mut LoadedTensorSet,
-    staging: &HostStaging,
-) -> Result<StagedVec<DenseLayer<B>>, ModelLoadError> {
-    let bytes = staged_vector_bytes::<DenseLayer<B>>(config.n_layer)?;
-    let reservation = if bytes == 0 {
-        None
-    } else {
-        Some(staging.reserve(bytes).map_err(BackendError::from)?)
-    };
-    let mut layers = Vec::new();
-    layers
-        .try_reserve_exact(config.n_layer)
-        .map_err(|error| BackendError::operation("allocate model layers", error))?;
-    let mut layers = StagedVec {
-        values: layers,
-        _allocation: reservation
-            .map(|reservation| reservation.commit())
-            .transpose()
-            .map_err(BackendError::from)?,
-    };
-    for layer in 0..config.n_layer {
-        layers.values.push(load_layer(
-            backend,
-            gguf,
-            config,
-            architecture,
-            layer,
-            loaded,
-            staging,
-        )?);
-    }
-    Ok(layers)
-}
-
-#[allow(clippy::too_many_arguments)]
-fn load_layer<B: Backend>(
-    backend: &mut B,
-    gguf: &Gguf,
-    config: &ModelConfig,
-    architecture: ModelArchitecture,
-    layer: usize,
-    loaded: &mut LoadedTensorSet,
-    staging: &HostStaging,
-) -> Result<DenseLayer<B>, ModelLoadError> {
-    let attention_norm = load_f32(
-        backend,
-        gguf,
-        &name(layer, "attn_norm"),
-        config.n_embd,
-        loaded,
-        staging,
-    )?;
-    let AttentionWeights { query, key, value } =
-        load_attention_weights(backend, gguf, config, layer, loaded, staging)?;
-    let qk_norm = load_qk_norm(backend, gguf, config, architecture, layer, loaded, staging)?;
-    let attention_output = load_quant(
-        backend,
-        gguf,
-        &name(layer, "attn_output"),
-        config.n_embd,
-        config.n_embd,
-        loaded,
-        staging,
-    )?;
-    let FfnWeights {
-        norm: ffn_norm,
-        gate: ffn_gate,
-        up: ffn_up,
-        down: ffn_down,
-    } = load_ffn_weights(backend, gguf, config, layer, loaded, staging)?;
-    Ok(DenseLayer {
-        attention_norm,
-        query,
-        key,
-        value,
-        qk_norm,
-        attention_output,
-        ffn_norm,
-        ffn_gate,
-        ffn_up,
-        ffn_down,
-    })
-}
-
-fn load_attention_weights<B: Backend>(
-    backend: &mut B,
-    gguf: &Gguf,
-    config: &ModelConfig,
-    layer: usize,
-    loaded: &mut LoadedTensorSet,
-    staging: &HostStaging,
-) -> Result<AttentionWeights<B>, ModelLoadError> {
-    let query = load_quant(
-        backend,
-        gguf,
-        &name(layer, "attn_q"),
-        config.n_embd,
-        config.n_embd,
-        loaded,
-        staging,
-    )?;
-    let key = load_quant(
-        backend,
-        gguf,
-        &name(layer, "attn_k"),
-        config.n_head_kv * config.head_dim,
-        config.n_embd,
-        loaded,
-        staging,
-    )?;
-    let value = load_quant(
-        backend,
-        gguf,
-        &name(layer, "attn_v"),
-        config.n_head_kv * config.head_dim,
-        config.n_embd,
-        loaded,
-        staging,
-    )?;
-    Ok(AttentionWeights { query, key, value })
-}
-
-#[allow(clippy::too_many_arguments)]
-fn load_qk_norm<B: Backend>(
-    backend: &mut B,
-    gguf: &Gguf,
-    config: &ModelConfig,
-    architecture: ModelArchitecture,
-    layer: usize,
-    loaded: &mut LoadedTensorSet,
-    staging: &HostStaging,
-) -> Result<QkNorm<B>, ModelLoadError> {
-    match architecture {
-        ModelArchitecture::Qwen3 => Ok(QkNorm::Rms {
-            query: load_f32(
-                backend,
-                gguf,
-                &name(layer, "attn_q_norm"),
-                config.head_dim,
-                loaded,
-                staging,
-            )?,
-            key: load_f32(
-                backend,
-                gguf,
-                &name(layer, "attn_k_norm"),
-                config.head_dim,
-                loaded,
-                staging,
-            )?,
-        }),
-        ModelArchitecture::Llama => Ok(QkNorm::Identity),
-    }
-}
-
-fn load_ffn_weights<B: Backend>(
-    backend: &mut B,
-    gguf: &Gguf,
-    config: &ModelConfig,
-    layer: usize,
-    loaded: &mut LoadedTensorSet,
-    staging: &HostStaging,
-) -> Result<FfnWeights<B>, ModelLoadError> {
-    let ffn_norm = load_f32(
-        backend,
-        gguf,
-        &name(layer, "ffn_norm"),
-        config.n_embd,
-        loaded,
-        staging,
-    )?;
-    let ffn_gate = load_quant(
-        backend,
-        gguf,
-        &name(layer, "ffn_gate"),
-        config.n_ff,
-        config.n_embd,
-        loaded,
-        staging,
-    )?;
-    let ffn_up = load_quant(
-        backend,
-        gguf,
-        &name(layer, "ffn_up"),
-        config.n_ff,
-        config.n_embd,
-        loaded,
-        staging,
-    )?;
-    let ffn_down = load_quant(
-        backend,
-        gguf,
-        &name(layer, "ffn_down"),
-        config.n_embd,
-        config.n_ff,
-        loaded,
-        staging,
-    )?;
-    Ok(FfnWeights {
-        norm: ffn_norm,
-        gate: ffn_gate,
-        up: ffn_up,
-        down: ffn_down,
-    })
-}
-
-fn validate_loaded_tensors(
-    gguf: &Gguf,
-    architecture: ModelArchitecture,
-    config: &ModelConfig,
-    loaded: &LoadedTensorSet,
-) -> Result<(), ModelLoadError> {
-    if architecture == ModelArchitecture::Llama && config.rope_frequency_factors.is_some() {
-        // The frequency tensor is represented by metadata and is not uploaded.
-        return validate_unexpected_tensors(gguf, loaded, Some("rope_freqs.weight"));
-    }
-    validate_unexpected_tensors(gguf, loaded, None)
-}
-
-fn validate_unexpected_tensors(
-    gguf: &Gguf,
-    loaded: &LoadedTensorSet,
-    metadata_tensor: Option<&str>,
-) -> Result<(), ModelLoadError> {
-    let unexpected = gguf
-        .tensors()
-        .iter()
-        .enumerate()
-        .find_map(|(index, tensor)| {
-            (Some(tensor.name.as_str()) != metadata_tensor && !loaded.contains(index))
-                .then_some(tensor)
-        });
-    if let Some(tensor) = unexpected {
-        return Err(ModelLoadError::UnexpectedTensor(tensor.name.clone()));
-    }
-    Ok(())
+fn is_kv_name(name: &str) -> bool {
+    name.starts_with("kv.")
+        || name.starts_with("cache_k.")
+        || name.starts_with("cache_v.")
+        || name.contains(".kv_cache.")
 }
 
 impl ModelConfig {
@@ -736,6 +454,32 @@ impl ModelConfig {
             rope_theta,
             rope_frequency_factors: None,
             rms_epsilon,
+        })
+    }
+
+    pub(crate) fn from_qwen35(
+        source: &leone_gguf::qwen35::Qwen35Config,
+        vocab_size: usize,
+    ) -> Result<Self, ModelLoadError> {
+        let dimensions = source.dimensions();
+        if vocab_size == 0 {
+            return Err(ModelLoadError::DimensionRelation {
+                constraint: "hybrid vocabulary is nonempty",
+            });
+        }
+        Ok(Self {
+            architecture: ModelArchitecture::Qwen35,
+            n_layer: source.slots().len(),
+            n_head: dimensions.attention_heads,
+            n_head_kv: dimensions.attention_kv_heads,
+            n_embd: dimensions.hidden,
+            n_ff: dimensions.feed_forward,
+            head_dim: dimensions.attention_head_dim,
+            vocab_size,
+            context_length: dimensions.context_length,
+            rope_theta: checked_f32(dimensions.rope_theta, "hybrid rope_theta")?,
+            rope_frequency_factors: None,
+            rms_epsilon: checked_f32(dimensions.rms_epsilon, "hybrid rms_epsilon")?,
         })
     }
 }
@@ -781,11 +525,153 @@ impl ModelDimensions {
 }
 
 #[derive(Debug)]
-pub(crate) struct DenseWeights<B: Backend> {
+pub(crate) struct ModelWeights<B: Backend> {
     pub(crate) token_embedding: QuantWeight<B>,
     pub(crate) output_norm: B::Buffer,
     pub(crate) output: OutputWeight<B>,
-    pub(crate) layers: StagedVec<DenseLayer<B>>,
+    pub(crate) layers: LayerSet<B>,
+}
+
+#[derive(Debug)]
+pub(crate) enum LayerSet<B: Backend> {
+    Dense(StagedVec<DenseLayer<B>>),
+    Hybrid {
+        config: Box<HybridModelConfig>,
+        layers: StagedVec<hybrid::HybridLayer<B>>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HybridLayerSlot {
+    FullAttention { kv_index: usize },
+    Recurrent { state_index: usize },
+}
+
+impl From<leone_gguf::qwen35::LayerSlot> for HybridLayerSlot {
+    fn from(value: leone_gguf::qwen35::LayerSlot) -> Self {
+        match value {
+            leone_gguf::qwen35::LayerSlot::FullAttention { kv_index } => {
+                Self::FullAttention { kv_index }
+            }
+            leone_gguf::qwen35::LayerSlot::Recurrent { state_index } => {
+                Self::Recurrent { state_index }
+            }
+        }
+    }
+}
+
+/// Owns checked hybrid dimensions and backend-neutral layer slots.
+#[derive(Debug)]
+pub(crate) struct HybridModelConfig {
+    source: leone_gguf::qwen35::Qwen35Config,
+    slots: StagedVec<HybridLayerSlot>,
+    _source_metadata: MemoryAllocation,
+    _container: MemoryAllocation,
+}
+
+impl HybridModelConfig {
+    pub(crate) fn new(
+        source: leone_gguf::qwen35::Qwen35Config,
+        staging: &HostStaging,
+    ) -> Result<Box<Self>, ModelLoadError> {
+        let slots = staged_hybrid_slots(&source, staging)?;
+        let source_allocation = reserve_hybrid_source(&source, staging)?;
+        let container_allocation = reserve_hybrid_container(staging)?;
+        Ok(Box::new(Self {
+            source,
+            slots,
+            _source_metadata: source_allocation,
+            _container: container_allocation,
+        }))
+    }
+
+    pub(crate) fn slots(&self) -> &[HybridLayerSlot] {
+        &self.slots
+    }
+
+    pub(crate) fn descriptor(&self) -> &leone_gguf::qwen35::Qwen35Config {
+        &self.source
+    }
+
+    pub(crate) fn attention_shape(&self) -> Result<crate::AttentionShape, BackendError> {
+        let dimensions = self.source.dimensions();
+        crate::AttentionShape::new(
+            dimensions.attention_heads,
+            dimensions.attention_kv_heads,
+            dimensions.attention_head_dim,
+            dimensions.context_length,
+        )
+    }
+
+    pub(crate) fn recurrent_shape(&self) -> Result<crate::RecurrentShape, BackendError> {
+        let dimensions = self.source.dimensions();
+        let delta = crate::GatedDeltaShape::new(
+            dimensions.recurrent_key_heads,
+            dimensions.recurrent_value_heads,
+            dimensions.recurrent_state_dim,
+            dimensions.recurrent_state_dim,
+        )?;
+        crate::RecurrentShape::new(delta, dimensions.convolution_kernel)
+    }
+}
+
+fn staged_hybrid_slots(
+    source: &leone_gguf::qwen35::Qwen35Config,
+    staging: &HostStaging,
+) -> Result<StagedVec<HybridLayerSlot>, ModelLoadError> {
+    let slot_bytes = staged_vector_bytes::<HybridLayerSlot>(source.slots().len())?;
+    let slot_reservation = staging.reserve(slot_bytes).map_err(BackendError::from)?;
+    let mut slots = Vec::new();
+    slots
+        .try_reserve_exact(source.slots().len())
+        .map_err(|error| BackendError::operation("allocate hybrid layer slots", error))?;
+    slots.extend(source.slots().iter().copied().map(HybridLayerSlot::from));
+    Ok(StagedVec {
+        values: slots,
+        _allocation: Some(slot_reservation.commit().map_err(BackendError::from)?),
+    })
+}
+
+fn reserve_hybrid_source(
+    source: &leone_gguf::qwen35::Qwen35Config,
+    staging: &HostStaging,
+) -> Result<MemoryAllocation, ModelLoadError> {
+    let bytes = hybrid_source_metadata_bytes(source)?;
+    let reservation = staging.reserve(bytes).map_err(BackendError::from)?;
+    Ok(reservation.commit().map_err(BackendError::from)?)
+}
+
+fn reserve_hybrid_container(staging: &HostStaging) -> Result<MemoryAllocation, ModelLoadError> {
+    let bytes = u64::try_from(std::mem::size_of::<HybridModelConfig>())
+        .map_err(|_| ModelLoadError::ByteAccounting)?;
+    let reservation = staging.reserve(bytes).map_err(BackendError::from)?;
+    Ok(reservation.commit().map_err(BackendError::from)?)
+}
+
+fn hybrid_source_metadata_bytes(
+    source: &leone_gguf::qwen35::Qwen35Config,
+) -> Result<u64, ModelLoadError> {
+    let slots = staged_vector_bytes::<leone_gguf::qwen35::LayerSlot>(source.slots().len())?;
+    let sections = staged_vector_bytes::<usize>(source.rotary_sections().len())?;
+    slots
+        .checked_add(sections)
+        .ok_or(ModelLoadError::ByteAccounting)
+}
+
+impl<B: Backend> ModelWeights<B> {
+    pub(crate) fn dense_layers(&self) -> Option<&[DenseLayer<B>]> {
+        match &self.layers {
+            LayerSet::Dense(layers) => Some(layers),
+            LayerSet::Hybrid { .. } => None,
+        }
+    }
+
+    pub(crate) fn hybrid_layers(&self) -> Option<(&HybridModelConfig, &[hybrid::HybridLayer<B>])> {
+        match &self.layers {
+            LayerSet::Dense(_) => None,
+            LayerSet::Hybrid { config, layers } => Some((config.as_ref(), layers)),
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -813,44 +699,6 @@ impl<T> Deref for StagedVec<T> {
 
     fn deref(&self) -> &Self::Target {
         &self.values
-    }
-}
-
-#[derive(Debug)]
-struct LoadedTensorSet {
-    values: Vec<u8>,
-    _allocation: Option<MemoryAllocation>,
-}
-
-impl LoadedTensorSet {
-    fn new(count: usize, staging: &HostStaging) -> Result<Self, ModelLoadError> {
-        let bytes = u64::try_from(count).map_err(|_| ModelLoadError::ByteAccounting)?;
-        let reservation = if bytes == 0 {
-            None
-        } else {
-            Some(staging.reserve(bytes).map_err(BackendError::from)?)
-        };
-        let mut values = Vec::new();
-        values
-            .try_reserve_exact(count)
-            .map_err(|error| BackendError::operation("allocate loaded tensor set", error))?;
-        let allocation = reservation
-            .map(|reservation| reservation.commit())
-            .transpose()
-            .map_err(BackendError::from)?;
-        values.resize(count, 0);
-        Ok(Self {
-            values,
-            _allocation: allocation,
-        })
-    }
-
-    fn insert(&mut self, index: usize) {
-        self.values[index] = 1;
-    }
-
-    fn contains(&self, index: usize) -> bool {
-        self.values[index] != 0
     }
 }
 
@@ -886,255 +734,5 @@ pub(crate) enum OutputWeight<B: Backend> {
     Tied,
 }
 
-fn load_quant<B: Backend>(
-    backend: &mut B,
-    gguf: &Gguf,
-    name: &str,
-    rows: usize,
-    columns: usize,
-    loaded: &mut LoadedTensorSet,
-    staging: &HostStaging,
-) -> Result<QuantWeight<B>, ModelLoadError> {
-    let tensor = require_tensor(gguf, name)?;
-    let format = quant_format(tensor.dtype, name)?;
-    let (shape, layout) = validate_quant_tensor(tensor, name, rows, columns, format)?;
-    let staged = staged_tensor_data(gguf, tensor, staging)?;
-    let buffer = backend.upload_with_host_staging(layout, staged.as_slice(), staging)?;
-    mark_loaded(gguf, tensor, loaded)?;
-    Ok(QuantWeight { buffer, shape })
-}
-
-fn quant_format(dtype: GgmlType, name: &str) -> Result<QuantFormat, ModelLoadError> {
-    match dtype {
-        GgmlType::Q4_K => Ok(QuantFormat::Q4K),
-        GgmlType::Q6_K => Ok(QuantFormat::Q6K),
-        dtype => Err(ModelLoadError::UnsupportedTensorType {
-            name: name.to_owned(),
-            dtype,
-        }),
-    }
-}
-
-fn validate_quant_tensor(
-    tensor: &TensorInfo,
-    name: &str,
-    rows: usize,
-    columns: usize,
-    format: QuantFormat,
-) -> Result<(QuantMatrix, BufferLayout), ModelLoadError> {
-    let expected_columns = host_u64(columns, "tensor columns")?;
-    let expected_rows = host_u64(rows, "tensor rows")?;
-    check_shape(tensor, &[expected_columns, expected_rows])?;
-    let shape = QuantMatrix::new(rows, columns, format)?;
-    let layout = shape.layout()?;
-    let expected_bytes = host_u64(layout.bytes(), "tensor bytes")?;
-    if tensor.n_bytes != expected_bytes {
-        return Err(ModelLoadError::TensorShape {
-            name: name.to_owned(),
-            expected: vec![expected_bytes],
-            actual: vec![tensor.n_bytes],
-        });
-    }
-    Ok((shape, layout))
-}
-
-fn load_f32<B: Backend>(
-    backend: &mut B,
-    gguf: &Gguf,
-    name: &str,
-    elements: usize,
-    loaded: &mut LoadedTensorSet,
-    staging: &HostStaging,
-) -> Result<B::Buffer, ModelLoadError> {
-    let tensor = require_tensor(gguf, name)?;
-    check_shape(tensor, &[host_u64(elements, "tensor elements")?])?;
-    if tensor.dtype != GgmlType::F32 {
-        return Err(ModelLoadError::TensorType {
-            name: name.to_owned(),
-            expected: "F32",
-            actual: tensor.dtype,
-        });
-    }
-    let layout = BufferLayout::f32(elements)?;
-    let staged = staged_tensor_data(gguf, tensor, staging)?;
-    let buffer = backend.upload_with_host_staging(layout, staged.as_slice(), staging)?;
-    mark_loaded(gguf, tensor, loaded)?;
-    Ok(buffer)
-}
-
-fn read_llama_rope_frequency_factors(
-    gguf: &Gguf,
-    config: &ModelConfig,
-    staging: &HostStaging,
-) -> Result<Option<(Vec<f32>, MemoryAllocation)>, ModelLoadError> {
-    const NAME: &str = "rope_freqs.weight";
-    let Some(tensor) = gguf.tensor(NAME) else {
-        return Ok(None);
-    };
-    let frequencies = config.head_dim / 2;
-    validate_rope_tensor(tensor, frequencies, NAME)?;
-    let factor_bytes = frequencies
-        .checked_mul(std::mem::size_of::<f32>())
-        .and_then(|bytes| u64::try_from(bytes).ok())
-        .ok_or(ModelLoadError::ByteAccounting)?;
-    let reservation = staging.reserve(factor_bytes).map_err(BackendError::from)?;
-    let staged = staged_tensor_data(gguf, tensor, staging)?;
-    let factors = parse_rope_factors(staged.as_slice(), frequencies)?;
-    let allocation = reservation.commit().map_err(BackendError::from)?;
-    Ok(Some((factors, allocation)))
-}
-
-fn validate_rope_tensor(
-    tensor: &TensorInfo,
-    frequencies: usize,
-    name: &str,
-) -> Result<(), ModelLoadError> {
-    check_shape(tensor, &[host_u64(frequencies, "RoPE frequencies")?])?;
-    if tensor.dtype != GgmlType::F32 {
-        return Err(ModelLoadError::TensorType {
-            name: name.to_owned(),
-            expected: "F32",
-            actual: tensor.dtype,
-        });
-    }
-    Ok(())
-}
-
-fn parse_rope_factors(bytes: &[u8], frequencies: usize) -> Result<Vec<f32>, ModelLoadError> {
-    let mut factors = Vec::new();
-    factors
-        .try_reserve_exact(frequencies)
-        .map_err(|error| BackendError::operation("allocate RoPE frequencies", error))?;
-    for (index, chunk) in bytes.chunks_exact(4).enumerate() {
-        let value = f32::from_le_bytes(
-            chunk
-                .try_into()
-                .expect("chunks_exact returns four-byte frequency values"),
-        );
-        validate_rope_factor(index, value)?;
-        factors.push(value);
-    }
-    Ok(factors)
-}
-
-fn validate_rope_factor(index: usize, value: f32) -> Result<(), ModelLoadError> {
-    if !value.is_finite() || value <= 0.0 {
-        return Err(ModelLoadError::InvalidRopeFrequencyFactor { index, value });
-    }
-    Ok(())
-}
-
-fn staged_tensor_data(
-    gguf: &Gguf,
-    tensor: &TensorInfo,
-    staging: &HostStaging,
-) -> Result<StagedBytes, ModelLoadError> {
-    let reservation = staging
-        .reserve(tensor.n_bytes)
-        .map_err(BackendError::from)?;
-    let data = gguf.tensor_data(&tensor.name)?;
-    let allocation = match reservation.commit() {
-        Ok(allocation) => allocation,
-        Err(error) => {
-            drop(data);
-            return Err(BackendError::from(error).into());
-        }
-    };
-    Ok(StagedBytes {
-        data,
-        _allocation: allocation,
-    })
-}
-
-struct StagedBytes {
-    data: Vec<u8>,
-    _allocation: MemoryAllocation,
-}
-
-impl StagedBytes {
-    fn as_slice(&self) -> &[u8] {
-        &self.data
-    }
-}
-
-fn require_tensor<'a>(gguf: &'a Gguf, name: &str) -> Result<&'a TensorInfo, ModelLoadError> {
-    gguf.tensor(name)
-        .ok_or_else(|| ModelLoadError::MissingTensor(name.to_owned()))
-}
-
-fn check_shape(tensor: &TensorInfo, expected: &[u64]) -> Result<(), ModelLoadError> {
-    if tensor.shape == expected {
-        Ok(())
-    } else {
-        Err(ModelLoadError::TensorShape {
-            name: tensor.name.clone(),
-            expected: expected.to_vec(),
-            actual: tensor.shape.clone(),
-        })
-    }
-}
-
-fn name(layer: usize, suffix: &str) -> String {
-    format!("blk.{layer}.{suffix}.weight")
-}
-
-fn dimension(value: u64, field: &'static str) -> Result<usize, ModelLoadError> {
-    usize::try_from(value).map_err(|_| ModelLoadError::Dimension { field })
-}
-
-fn host_u64(value: usize, field: &'static str) -> Result<u64, ModelLoadError> {
-    u64::try_from(value).map_err(|_| ModelLoadError::Dimension { field })
-}
-
-fn checked_f32(value: f64, field: &'static str) -> Result<f32, ModelLoadError> {
-    let narrowed = value as f32;
-    if narrowed.is_finite() && narrowed > 0.0 {
-        Ok(narrowed)
-    } else {
-        Err(ModelLoadError::FloatRange { field })
-    }
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{MemoryBudget, MemoryError};
-
-    #[test]
-    fn loaded_tensor_set_holds_exact_marker_storage() {
-        let staging = HostStaging::new(MemoryBudget::limited(1).unwrap());
-        let loaded = LoadedTensorSet::new(1, &staging).unwrap();
-        let snapshot = staging.snapshot();
-        assert_eq!(snapshot.live_bytes, 1);
-        assert_eq!(snapshot.reserved_bytes, 0);
-        drop(loaded);
-        assert_eq!(staging.snapshot().live_bytes, 0);
-    }
-
-    #[test]
-    fn loaded_tensor_set_denial_precedes_marker_storage() {
-        let staging = HostStaging::new(MemoryBudget::limited(1).unwrap());
-        assert!(matches!(
-            LoadedTensorSet::new(2, &staging),
-            Err(ModelLoadError::Backend(BackendError::Memory(
-                MemoryError::BudgetExceeded { .. }
-            )))
-        ));
-        assert_eq!(staging.snapshot().reserved_bytes, 0);
-        assert_eq!(staging.snapshot().live_bytes, 0);
-    }
-
-    #[test]
-    fn staged_vector_releases_storage_after_values_drop() {
-        let staging = HostStaging::new(MemoryBudget::limited(8).unwrap());
-        let reservation = staging.reserve(8).unwrap();
-        let values = vec![0_u8; 8];
-        let staged = StagedVec {
-            values,
-            _allocation: Some(reservation.commit().unwrap()),
-        };
-        assert_eq!(staging.snapshot().live_bytes, 8);
-        drop(staged);
-        assert_eq!(staging.snapshot().live_bytes, 0);
-    }
-}
+mod tests;

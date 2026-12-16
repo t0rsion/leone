@@ -2,19 +2,28 @@
 
 Leone acquires registry models with `pull` and stores each verified artifact in
 the Leone data directory. `run` combines acquisition with `chat` or `serve`.
-`models` lists the entries in the selected registry.
+`models` lists the targets and drafters in the selected registry.
 
 ## List the registry
 
-The built-in registry contains the release model entries. List it with:
+The built-in registry contains pinned artifact entries. List them with:
 
 ```sh
 leone models
 ```
 
-Each output row contains the model ID, artifact file name, and lowercase
-SHA-256 digest, separated by tabs. A custom registry can replace the built-in
-registry:
+Target rows contain the ID, artifact file name, SHA-256 digest, and source.
+`https` and `http` download a file. `local` reads from `LEONE_MODEL_SOURCE_DIR`.
+`file` reads a path from the registry. Drafter rows start with `draft` and
+end with the target ID. Fields are tab-separated.
+
+Use `leone models --local` to check the cache without downloading or hashing
+files. Each row shows the ID, state, byte count, and path. A file can be
+`present`, `partial`, or `missing`. If both the final file and a partial
+download exist, they get separate rows. Run `leone pull <id>` to verify
+the digest or resume a download.
+
+A custom registry can replace the built-in registry:
 
 ```sh
 leone models --registry <registry.toml>
@@ -33,9 +42,24 @@ url = "https://example.invalid/my-model.gguf"
 sha256 = "<64 lowercase hexadecimal digits>"
 ```
 
-Each model ID and alias is nonempty and unique. `artifact` contains one file
-name. `url` starts with `https://`, `http://`, or `file://`. The digest must
-contain 64 lowercase hexadecimal digits.
+Each ID and alias is nonempty and unique. `artifact` contains one file name.
+`url` starts with `https://`, `http://`, `file://`, or `local://`. The digest
+contains 64 lowercase hexadecimal digits. Targets may include `size_bytes`.
+Drafters require `target`, `target_sha256`, and `size_bytes`:
+
+```toml
+[[drafts]]
+id = "my-drafter"
+aliases = []
+target = "my-model"
+target_sha256 = "<target SHA-256>"
+artifact = "model.safetensors"
+url = "https://example.invalid/model.safetensors"
+sha256 = "<draft SHA-256>"
+size_bytes = <exact artifact byte count>
+```
+
+The target ID and digest must match a target in the same registry.
 
 ## Pull a model
 
@@ -46,15 +70,36 @@ leone pull qwen3:8b
 leone pull qwen3-8b
 ```
 
+Pull a target and its listed drafter with `--drafter`:
+
+```sh
+leone pull qwen3:8b --drafter qwen3:8b-dflash
+```
+
 Use a custom registry with `--registry <toml>`:
 
 ```sh
 leone pull my-model --registry <registry.toml>
 ```
 
-`pull` accepts one model name and an optional `--registry <toml>`. Other
-arguments produce an error. The command prints the model ID, artifact path,
-SHA-256 digest, source URL, and a final `ready` path after verification.
+`pull` accepts one target, an optional drafter, and an optional registry.
+It rejects a drafter listed for another target before downloading either artifact.
+Remote pulls and local copies resume a SHA-bound partial file. A pair pull
+prints `ready target` and `ready drafter` paths after verification.
+
+To download Qwen3.5-9B, run `leone pull qwen3.5:9b-atomicchat`. This entry
+pins [AtomicChat's Q4_K_M conversion](https://huggingface.co/AtomicChat/Qwen3.5-9B-GGUF/tree/3635572b484af90311b3e44e2d2fecb6760b46ab).
+AtomicChat uses an importance matrix during quantization. The registry pairs
+the Qwen3.5 drafter only with the local conversion.
+
+The `qwen3.5:9b` entry uses a pinned local conversion. Set
+`LEONE_MODEL_SOURCE_DIR` to the directory containing
+`Qwen3.5-9B-official-c2022362-Q4_K_M.gguf` before pulling that target. The
+conversion identity is recorded in `research/model_quality/qwen35-conversion-manifest.json`.
+The Qwen3.8-27B target and all three drafters use pinned remote artifact
+digests. A local source is copied into the same content-addressed cache.
+Registry pairing binds acquisition identities. Runtime pairing also requires
+trusted conversion lineage and device admission.
 
 ## Run a model
 
@@ -75,6 +120,56 @@ leone run qwen3:8b --serve --backend cuda --bind 127.0.0.1:8080
 `--serve` has no value. `--registry <toml>` and `--serve` are removed before
 the selected parser receives the remaining arguments. `run` supplies the
 verified `-m` path. Passing `-m` or `--model` to `run` returns an error.
+
+`run --drafter <name>` validates the pair and then returns an execution
+unavailable error. `run` does not execute trained drafters. Use `pull` to cache
+the verified pair.
+
+## Inspect pair memory
+
+`fit` reports the draft allocation plan without loading a target:
+
+```sh
+leone fit qwen3.5:9b --drafter qwen3.5:9b-dflash \
+  --context 8192 --json
+```
+
+The feature chunk and verify width default to the smallest of eight tokens,
+the checkpoint block size, and the context. Set `--feature-chunk` or
+`--verify-width` to study another policy.
+`--budget-bytes <bytes>` compares the device budget with the draft
+resident plan. If a SHA-verified target is already in the cache, `fit`
+also inspects its GGUF metadata. Hybrid targets report compact attention KV,
+recurrent state, and target scratch for the default `f16` policy. The official
+Qwen3-8B artifact reports dense attention KV and ordinary activation bytes.
+It does not download a missing target. Target uploaded weight bytes, complete
+load peak, backend workspace, and device headroom remain unknown. The JSON
+result has `scope: "metadata_plan_only"` and `runtime_admitted: false`.
+`unresolved` does not establish fit. `insufficient_drafter_bound` means the
+draft plan alone exceeds the stated budget.
+
+## Check load memory
+
+Use `--probe` to load a local model and print tracked backend bytes:
+
+```sh
+leone doctor -m <model.gguf> --backend cuda --probe
+```
+
+The output separates resident model weights, live bytes after load, and the
+load peak. It counts external backend objects without assigning byte sizes.
+The probe creates no session or drafter. It does not establish service memory fit.
+
+## Select a CUDA execution plan
+
+For `generate`, `chat`, and `serve`, `--plan` takes precedence over
+`LEONE_PLAN`. A CUDA build checks the model hash, backend, and compute
+capability before applying the plan. The command writes the selected plan
+to stderr.
+
+If `--kv` conflicts with the plan, the command fails. A graph plan also
+rejects `--eager-decode` in `generate` and `chat`. To disable the plan,
+omit `--plan` and unset `LEONE_PLAN`.
 
 ## Chat options
 
@@ -134,7 +229,8 @@ Speculation flags are:
 
 ## Serve options through `run`
 
-When `run` receives `--serve`, the server parser accepts these flags:
+Use `--serve` to pass server flags through `run`. On shared hosts, check the
+[memory limits](memory-accounting.md) before keeping large snapshots.
 
 | Flag | Value or default |
 | --- | --- |
@@ -144,12 +240,16 @@ When `run` receives `--serve`, the server parser accepts these flags:
 | `--context-limit` | Per-session context bound. Default is the model context. |
 | `--prefill-chunk` | Prompt tokens per scheduler chunk. Default is the plan or `4096`. |
 | `--batch-size` | Maximum requests per decode pass. Default `min(8, backend maximum)`. |
+| `--memory-budget-bytes` | Backend allocation limit in bytes. Default `auto`. |
+| `--host-memory-budget-bytes` | Tracked host allocation limit in bytes. Default `auto`. |
+| `--kv-reservation-budget-bytes` | Logical KV reservation limit in bytes. Default `auto`. |
 | `--hibernated-sessions` | Maximum host sessions. Default `8`. |
 | `--backend` | `cuda`, `cpu`, or `metal`. Default follows the build. |
 | `--kv` | `q8`, `f16`, or `f32`. Default `f16`. |
 | `--plan` | JSON execution plan path. |
-| `--receipt-dir` | Signed response receipt directory. Default `receipts`. |
-| `--signing-key` | 32-byte Ed25519 key file. Default `$HOME/.config/leone/response.key`. |
+| `--receipt-dir` | Signed response receipt directory. Enables receipts. Default off; with `--signing-key` alone, `receipts`. |
+| `--audit-digests` | Per-token logit digests for signed replay. Requires receipts. |
+| `--signing-key` | 32-byte Ed25519 key file. Enables receipts. Default off; with `--receipt-dir` alone, `$HOME/.config/leone/response.key`. |
 | `--session-store` | Model-bound session replay directory. |
 | `--allow-remote` | Permit a non-loopback listen address. |
 | `--max-connections` | Maximum socket workers. Default `64`. |
@@ -184,10 +284,11 @@ HTTP downloads resume with `curl --continue-at -` after an interrupted run. A
 sidecar records hashes of the URL and expected SHA-256. Leone resumes a partial
 only when that identity matches the selected registry entry. A partial with
 another or invalid identity starts again. If the server rejects the resume,
-Leone retries once from an empty partial. A local `file://` source copies from
-the start unless the partial already has the expected digest. For an artifact
-named `model` without an extension, the partial path is `model.model.part`; the
-lock remains in the digest lock namespace.
+Leone retries once from an empty partial. A local `file://` or `local://`
+source checks the source size and compares the partial prefix byte for byte.
+It resumes from that prefix, or restarts at byte zero if the prefix differs.
+For an artifact named `model` without an extension, the partial path is
+`model.model.part`; the lock remains in the digest lock namespace.
 
 The completed partial is hashed before installation. A mismatch moves it to
 `<artifact>.part.invalid-<12-hex-digits>` and returns an error. Leone never

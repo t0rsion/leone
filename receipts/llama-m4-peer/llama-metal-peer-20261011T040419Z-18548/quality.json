@@ -1,0 +1,10 @@
+{
+  "schema_version": "leone.peer-quality.v1",
+  "receipt_id": "llama-metal-peer-20261011T040419Z-18548-quality",
+  "runtime_receipt_id": "llama-metal-peer-20261011T040419Z-18548",
+  "status": "unverified",
+  "oracle": null,
+  "model_sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+  "prompt_sha256": "57d8f0973e00e35cf4befbc5d618ad5d08fc92589ddb627d6e2c508bf7e4997f",
+  "reason": "No matching independent BF16 quality receipt was linked at benchmark time."
+}

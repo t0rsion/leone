@@ -1,0 +1,12 @@
+swift complexity passed: files=1 tool=SwiftLint version=0.65.1 maximum=10 cases=counted swift_syntax=unvalidated native_build_required=1
+source category=rust files=393 functions=16788 sloc=252619
+source category=python files=196 functions=5485 sloc=83275
+source category=c files=6 functions=106 sloc=1290
+source category=cpp files=4 functions=140 sloc=2654
+source category=cuda files=16 functions=685 sloc=14152
+source category=metal files=5 functions=183 sloc=3964
+functions=23387 low_1_5=19364 watch_6_10=4023 refactor_11_15=0 split_16_plus=0
+shell coverage=manual listed_files=53 parser=unavailable
+coverage=parsed rust,python,c,cpp,cuda,metal(cpp),swift(SwiftLint); swift_syntax=unvalidated; external/llama.cpp excluded; shell manual
+coverage counts: listed=1576 parsed=621 shell=53 other=902 excluded_external=0
+cyclomatic complexity checks passed (maximum=10; Swift syntax unvalidated; native build required)

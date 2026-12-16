@@ -1,0 +1,129 @@
+{
+  "schema_version": "leone.release-protocol.v2",
+  "release_line": "v0.5",
+  "status": "prospective",
+  "scope": "Bounds for the kept release gates. Release protocol v1 stays hash-pinned and unchanged.",
+  "evidence_layout": {
+    "root": "receipts/v0.5",
+    "correctness": "receipts/v0.5/correctness",
+    "single-stream-baseline": "receipts/v0.5/single-stream/baseline",
+    "single-stream-candidate": "receipts/v0.5/single-stream/candidate",
+    "code": "receipts/v0.5/code",
+    "parallel": "receipts/v0.5/parallel",
+    "m4-client": "receipts/v0.5/m4-client"
+  },
+  "branch_ratio": {
+    "gate": 1,
+    "model": {
+      "filename": "Qwen3.5-9B-official-c2022362-Q4_K_M.gguf",
+      "sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9"
+    },
+    "contexts": [
+      8192,
+      32768,
+      131072
+    ],
+    "branches": 5,
+    "decode_tokens": 1024,
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "temperature": 0.8,
+    "top_p": 0.95,
+    "eos_ignored": true,
+    "kv_dtype": "f16",
+    "sampler_definition": "leone-sampler-2",
+    "timing_region": "decode_only",
+    "repetitions_min": 5,
+    "ratio_limit": 1.5,
+    "corpus_sha256": "a4f81b97182b0fb2f48c1e58c14e9ffee8f8e4472aa2742ecf39dd84ac8d95b8"
+  },
+  "cold_prefill": {
+    "gate": 3,
+    "context_tokens": 131072,
+    "cold_prefill_max_ms": 120000,
+    "reported_separately": [
+      "cold_prefill_ms",
+      "warm_prefill_ms"
+    ]
+  },
+  "correctness": {
+    "gate": 4,
+    "scheduler_verify": {
+      "model_filename": "Qwen3.5-9B-official-c2022362-Q4_K_M.gguf",
+      "model_sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+      "mismatches_max": 0
+    },
+    "n4": {
+      "contexts": [
+        8192,
+        32768,
+        131072
+      ],
+      "tail_rows": 512,
+      "positions": "heldout-v1",
+      "kl_ratio_max": 0.1,
+      "top1_rule": "near-tie-v1",
+      "top1_agreement_min": 0.99,
+      "pending_allowed": false
+    }
+  },
+  "single_stream": {
+    "gate": 5,
+    "baseline": {
+      "branch": "v0.5.0-local",
+      "commit": "af2caa6aefcde7d66bd4937c4e4f471292a97652"
+    },
+    "model": {
+      "filename": "Qwen3.5-9B-official-c2022362-Q4_K_M.gguf",
+      "sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9"
+    },
+    "command": "leone generate -m <model> -p \"$(cat <prompt_file>)\" -n <decode_tokens> --receipt, run from an arm run directory",
+    "metrics": [
+      "decode_tok_s",
+      "prefill_tok_s"
+    ],
+    "tolerance_rule": "candidate median is at least the baseline median minus the larger of the two recorded rep ranges (maximum minus minimum of reps)",
+    "runs": 5,
+    "prompt_file": "benchmarks/single-stream-qwen35-prompt.txt",
+    "prompt_tokens": 8197,
+    "prompt_sha256": "953cbe0715237d389ac8f0558007d07eb258c0f92eec87faefae36a2d51aa275",
+    "decode_tokens": 128,
+    "batch": 1,
+    "sampler": "greedy",
+    "quality": {
+      "oracle_files": [
+        "oracle.f32",
+        "oracle.json",
+        "tokens.u32le"
+      ],
+      "corpus": "receipts/model-quality/qwen35-short-cuda-bound/corpus.txt",
+      "tokens": "receipts/model-quality/qwen35-short-cuda-bound/tokens.u32le",
+      "window": 512
+    }
+  },
+  "quality_records": {
+    "gate": 7,
+    "variability_fields": [
+      "one_branch_decode_ms",
+      "branches_decode_ms",
+      "cold_prefill_ms",
+      "warm_prefill_ms"
+    ],
+    "runtime_repetitions_min": 2
+  },
+  "code": {
+    "gate": 8,
+    "complexity_max": 10,
+    "workspace_gates": [
+      "test",
+      "clippy",
+      "fmt",
+      "doc"
+    ]
+  }
+}

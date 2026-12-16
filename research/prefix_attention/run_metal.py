@@ -12,8 +12,14 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-from common_oracle import PROVENANCE_SCOPE, canonicalize_receipt, case_digests
-from runner_support import SOURCE_LAYOUT, public_command, publish_json
+from common_oracle import PROVENANCE_SCOPE, canonicalize_receipt
+from runner_support import (
+    SOURCE_LAYOUT,
+    bind_common_case_digests,
+    public_command,
+    publish_json,
+    validate_run_options,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 RESEARCH_ROOT = ROOT / "research/prefix_attention"
@@ -131,30 +137,13 @@ def finish_receipt(raw: Path, output: Path, metallib: Path, binary: Path,
                    criteria: Path | None) -> None:
     receipt = json.loads(raw.read_text())
     canonicalize_receipt(receipt)
-    for case in receipt["cases"]:
-        expected_input, expected_oracle = case_digests(case["spec"])
-        if case["input_digest"] != expected_input:
-            raise SystemExit(f"{case['name']}: backend input digest differs from common oracle")
-        case["backend_oracle_digest"] = case["oracle_digest"]
-        case["oracle_digest"] = expected_oracle
+    bind_common_case_digests(receipt)
     receipt["provenance"] = make_provenance(
         raw, metallib, binary, build_command, run_command, sources, artifact_hashes
     )
     if criteria is not None:
         receipt["criteria_sha256"] = sha256(criteria)
     publish_json(output, receipt)
-
-
-def validate_run_options(args: argparse.Namespace, manifest: dict) -> tuple[int, int]:
-    warmups = args.warmups if args.warmups is not None else manifest["warmup_runs"]
-    repetitions = args.repetitions if args.repetitions is not None else manifest["measured_runs"]
-    if warmups < 0 or repetitions <= 0:
-        raise SystemExit("warmups must be nonnegative and repetitions must be positive")
-    if args.phase == "evaluation" and args.criteria is None:
-        raise SystemExit("evaluation requires --criteria")
-    if args.criteria is not None and not args.criteria.exists():
-        raise SystemExit(f"criteria file does not exist: {args.criteria}")
-    return warmups, repetitions
 
 
 def run_phase(args: argparse.Namespace, output: Path, warmups: int, repetitions: int) -> None:

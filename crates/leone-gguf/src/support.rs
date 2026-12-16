@@ -1,4 +1,4 @@
-//! Reports import and execution support without treating metadata as runtime support.
+//! Reports metadata structure and scalar block import support.
 
 use crate::{ref_dequant, GgmlType};
 use thiserror::Error;
@@ -25,17 +25,15 @@ impl ArchitectureClass {
     }
 }
 
-/// Support levels for one architecture name.
+/// Metadata structure known for one architecture name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArchitectureSupport {
     pub architecture: String,
     pub class: ArchitectureClass,
     pub metadata_probe: bool,
-    pub text_runtime: bool,
-    pub vision_runtime: bool,
 }
 
-/// Returns the capability record for a GGUF architecture name.
+/// Returns the metadata structure known for a GGUF architecture name.
 pub fn architecture_support(architecture: &str) -> ArchitectureSupport {
     let class = match architecture {
         "qwen3" | "qwen2" | "llama" | "llama2" | "llama3" | "mistral" => {
@@ -43,26 +41,22 @@ pub fn architecture_support(architecture: &str) -> ArchitectureSupport {
         }
         "qwen3moe" | "mixtral" | "deepseek2" => ArchitectureClass::MixtureOfExperts,
         "qwen3vl" | "llava" | "gemma3" => ArchitectureClass::VisionLanguage,
-        "qwen3next" | "mamba" => ArchitectureClass::HybridState,
+        "qwen35" | "qwen3next" | "mamba" => ArchitectureClass::HybridState,
         _ => ArchitectureClass::Unknown,
     };
     ArchitectureSupport {
         architecture: architecture.to_owned(),
         class,
         metadata_probe: class != ArchitectureClass::Unknown,
-        text_runtime: matches!(architecture, "qwen3" | "llama" | "llama2" | "llama3"),
-        vision_runtime: false,
     }
 }
 
-/// Import and runtime support for one quantized tensor format.
+/// Scalar import support for one quantized tensor format.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct QuantizationSupport {
     pub block_values: u64,
     pub block_bytes: u64,
     pub scalar_oracle: bool,
-    pub cpu_runtime: bool,
-    pub cuda_runtime: bool,
 }
 
 /// Returns support for one quantized type that has a scalar decoder.
@@ -76,8 +70,6 @@ pub fn quantization_support(dtype: GgmlType) -> Option<QuantizationSupport> {
         block_values,
         block_bytes,
         scalar_oracle,
-        cpu_runtime: matches!(dtype, GgmlType::Q4_K | GgmlType::Q6_K),
-        cuda_runtime: matches!(dtype, GgmlType::Q4_K | GgmlType::Q6_K),
     })
 }
 
@@ -152,17 +144,20 @@ mod tests {
     }
 
     #[test]
-    fn support_distinguishes_probe_and_runtime_architectures() {
+    fn support_classifies_known_metadata_architectures() {
         let qwen = architecture_support("qwen3");
-        assert!(qwen.metadata_probe && qwen.text_runtime);
+        assert_eq!(qwen.class, ArchitectureClass::DenseGqa);
+        assert!(qwen.metadata_probe);
         let llama = architecture_support("llama3");
-        assert!(llama.metadata_probe && llama.text_runtime);
+        assert!(llama.metadata_probe);
         let moe = architecture_support("qwen3moe");
         assert_eq!(moe.class, ArchitectureClass::MixtureOfExperts);
-        assert!(moe.metadata_probe && !moe.text_runtime);
+        assert!(moe.metadata_probe);
+        let hybrid = architecture_support("qwen35");
+        assert_eq!(hybrid.class, ArchitectureClass::HybridState);
+        assert!(hybrid.metadata_probe);
         let vision = architecture_support("qwen3vl");
         assert_eq!(vision.class, ArchitectureClass::VisionLanguage);
-        assert!(!vision.vision_runtime);
         assert!(!architecture_support("future-unknown").metadata_probe);
     }
 
@@ -180,14 +175,6 @@ mod tests {
             assert_eq!(
                 expected.metadata_probe,
                 entry["metadata_probe"].as_bool().expect("metadata probe")
-            );
-            assert_eq!(
-                expected.text_runtime,
-                entry["text_runtime"].as_bool().expect("text runtime")
-            );
-            assert_eq!(
-                expected.vision_runtime,
-                entry["vision_runtime"].as_bool().expect("vision runtime")
             );
         }
         for entry in fixture["quantizations"].as_array().expect("quantizations") {
@@ -211,14 +198,6 @@ mod tests {
             assert_eq!(
                 expected.scalar_oracle,
                 entry["scalar_oracle"].as_bool().expect("scalar oracle")
-            );
-            assert_eq!(
-                expected.cpu_runtime,
-                entry["cpu_runtime"].as_bool().expect("CPU runtime")
-            );
-            assert_eq!(
-                expected.cuda_runtime,
-                entry["cuda_runtime"].as_bool().expect("CUDA runtime")
             );
         }
     }

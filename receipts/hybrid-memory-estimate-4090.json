@@ -1,0 +1,122 @@
+{
+  "assumptions": {
+    "budget_basis": "Plan input capacity, not measured free memory or admission headroom.",
+    "checkpoint_rule": "Each verified candidate retains one recurrent and convolution state copy. Extra copies may cover retained snapshots. The live committed state remains until commit or rollback.",
+    "drafter_kv_rule": "One proposed sliding-window KV cache per session. DFlash2 runtime behavior and extra state remain unmeasured.",
+    "layout": {
+      "drafter_kv_element_bytes": 2,
+      "target_conv_element_bytes": 2,
+      "target_kv_element_bytes": 2,
+      "target_recurrent_element_bytes": 4
+    },
+    "nominal_device_budget_bytes": 25769803776,
+    "sessions": [
+      {
+        "context_tokens": 8192,
+        "recurrent_checkpoint_copies": 8,
+        "verification_tokens": 8
+      }
+    ],
+    "shared_prefix_rule": "Target attention KV for the common prefix is counted once. Each session has private recurrent and convolution state.",
+    "shared_prefix_tokens": 0
+  },
+  "classification": "analytical_estimate",
+  "derived": {
+    "drafter_sliding_kv_bytes_per_token": 20480,
+    "drafter_sliding_kv_tokens": 2048,
+    "recurrent_checkpoint_copies": 8,
+    "target_attention_kv_bytes_per_token": 65536,
+    "target_attention_kv_tokens": 8200,
+    "target_convolution_bytes_per_state": 3932160,
+    "target_recurrent_bytes_per_state": 150994944
+  },
+  "estimated_components": {
+    "proposed_drafter_sliding_kv_bytes": 41943040,
+    "target_attention_kv_bytes": 537395200,
+    "target_convolution_checkpoint_bytes": 31457280,
+    "target_convolution_live_bytes": 3932160,
+    "target_recurrent_checkpoint_bytes": 1207959552,
+    "target_recurrent_live_bytes": 150994944
+  },
+  "fit_status": "unresolved",
+  "inputs": {
+    "plan_path": "research/model_configs/qwen3.8-27b-4090-plan.json",
+    "plan_sha256": "da88b480c2fdbd95a66971cce97f754fe2769b406e585d346809e51b03785be6",
+    "script_path": "scripts/estimate-hybrid-memory.py",
+    "script_sha256": "71e118a438fb637d5e266a6c3ac3dad175c0b8d6e56e07cc9108d44f8bd08c7d"
+  },
+  "known_tensor_bytes": 1973682176,
+  "limit": "Tensor arithmetic does not measure resident weights, scratch, copies, load peaks, driver use, or available device memory. Disk artifact size cannot replace resident weight bytes.",
+  "model_dimensions": {
+    "drafter": {
+      "block_size": 8,
+      "head_dim": 128,
+      "max_position_embeddings": 262144,
+      "num_attention_heads": 32,
+      "num_key_value_heads": 8,
+      "sliding_layers": 5,
+      "sliding_window": 2048
+    },
+    "target": {
+      "full_layers": 16,
+      "head_dim": 256,
+      "linear_conv_kernel_dim": 4,
+      "linear_key_head_dim": 128,
+      "linear_layers": 48,
+      "linear_num_key_heads": 16,
+      "linear_num_value_heads": 48,
+      "linear_value_head_dim": 128,
+      "max_position_embeddings": 262144,
+      "num_attention_heads": 24,
+      "num_key_value_heads": 4
+    }
+  },
+  "models": {
+    "drafter": {
+      "config_path": "research/model_configs/qwen3.8-27b-dflash2-config.json",
+      "config_sha256": "873e3556509b0da06e29654ba00d4944888d4b5e8a33afde25f7eb27d321e980",
+      "repo": "incoai/Qwen3.8-27B-DFlash2",
+      "revision": "015e795645c74b1a0eeef3b570031fb62e769bc5",
+      "source_url": "https://huggingface.co/incoai/Qwen3.8-27B-DFlash2/resolve/015e795645c74b1a0eeef3b570031fb62e769bc5/config.json"
+    },
+    "target": {
+      "config_path": "research/model_configs/qwen3.8-27b-config.json",
+      "config_sha256": "191e0af232104ed8b65258cf3fb2b842e288008baca7633c11b82a1ac7203aab",
+      "repo": "Qwen/Qwen3.8-27B",
+      "revision": "1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
+      "source_url": "https://huggingface.co/Qwen/Qwen3.8-27B/resolve/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0/config.json"
+    }
+  },
+  "remaining_nominal_bytes_for_unknowns": 23796121600,
+  "schema_version": "leone.hybrid-memory-estimate.v1",
+  "steady_budget_constraint": {
+    "known_tensor_bytes": 1973682176,
+    "nominal_device_budget_bytes": 25769803776,
+    "unknown_addends": [
+      "target_resident_weight_bytes",
+      "drafter_resident_weight_bytes",
+      "prefill_and_verification_scratch_bytes",
+      "drafter_non_kv_state_bytes",
+      "graph_repacked_and_retained_buffer_bytes",
+      "allocator_driver_and_other_device_bytes",
+      "required_free_headroom_bytes"
+    ]
+  },
+  "unknown_load_peak_device_bytes": [
+    "target_weight_load_peak_extra_bytes",
+    "drafter_weight_load_peak_extra_bytes"
+  ],
+  "unknown_steady_device_bytes": [
+    "target_resident_weight_bytes",
+    "drafter_resident_weight_bytes",
+    "prefill_and_verification_scratch_bytes",
+    "drafter_non_kv_state_bytes",
+    "graph_repacked_and_retained_buffer_bytes",
+    "allocator_driver_and_other_device_bytes",
+    "required_free_headroom_bytes"
+  ],
+  "upstream_layout_sources": {
+    "cache": "https://github.com/huggingface/transformers/blob/536ecc007387a50e77603bb5d92100e9b07514cc/src/transformers/cache_utils.py",
+    "gdn": "https://github.com/huggingface/transformers/blob/536ecc007387a50e77603bb5d92100e9b07514cc/src/transformers/models/qwen3_5/modeling_qwen3_5.py"
+  }
+}

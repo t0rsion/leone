@@ -1,7 +1,7 @@
 mod backend_adapter;
-mod build_info;
 
-use backend_adapter::{BatchPath, BatchStats, DriverBackend, DriverRuntime};
+use backend_adapter::{parse_path, DriverBackend, DriverRuntime};
+use leone::backend::{AttentionBatchPath, AttentionBatchStats};
 use leone::{
     Backend, BatchSession, DecodeExecution, GenerateOptions, GenerationSession, PrefillProgress,
 };
@@ -512,7 +512,7 @@ impl CaseSamples {
 #[derive(Debug)]
 struct Options {
     phase: String,
-    path: BatchPath,
+    path: AttentionBatchPath,
     manifest: PathBuf,
     model: PathBuf,
     output: PathBuf,
@@ -523,7 +523,7 @@ struct Options {
 #[derive(Default)]
 struct RawOptions {
     phase: Option<String>,
-    path: Option<BatchPath>,
+    path: Option<AttentionBatchPath>,
     manifest: Option<PathBuf>,
     model: Option<PathBuf>,
     output: Option<PathBuf>,
@@ -696,14 +696,6 @@ fn apply_secondary_option(raw: &mut RawOptions, flag: &str, value: String) -> Dr
         _ => return Err(format!("unknown option {flag}").into()),
     }
     Ok(())
-}
-
-fn parse_path(value: &str) -> DriverResult<BatchPath> {
-    backend_adapter::parse_path(value).map_err(Into::into)
-}
-
-fn path_name(path: BatchPath) -> &'static str {
-    backend_adapter::path_name(path)
 }
 
 fn load_manifest(path: &Path) -> DriverResult<Manifest> {
@@ -3265,7 +3257,7 @@ fn dispatch_batch(
     Ok(tokens)
 }
 
-fn stats_delta(before: BatchStats, after: BatchStats) -> StatsRecord {
+fn stats_delta(before: AttentionBatchStats, after: AttentionBatchStats) -> StatsRecord {
     StatsRecord {
         dispatches: after.dispatches.saturating_sub(before.dispatches),
         rows: after.rows.saturating_sub(before.rows),
@@ -3643,12 +3635,12 @@ fn run_once(
     let writes_sidecar = sidecar.is_some();
     let memory_before = memory_record(runtime);
     let setup_start = Instant::now();
-    let setup_before = backend_adapter::batch_stats(runtime.backend());
+    let setup_before = runtime.backend().attention_batch_stats();
     let mut branches = make_branches(runtime, case, fixture, options, &mut trace, &mut sidecar)?;
-    let setup_after = backend_adapter::batch_stats(runtime.backend());
+    let setup_after = runtime.backend().attention_batch_stats();
     let memory_after_setup = memory_record(runtime);
     let setup_ms = setup_start.elapsed().as_secs_f64() * 1_000.0;
-    let before = backend_adapter::batch_stats(runtime.backend());
+    let before = runtime.backend().attention_batch_stats();
     let (decode_ms, logits, positions, tokens) = run_steps(
         runtime,
         &mut branches,
@@ -3658,7 +3650,7 @@ fn run_once(
         sidecar,
         &mut trace,
     )?;
-    let after = backend_adapter::batch_stats(runtime.backend());
+    let after = runtime.backend().attention_batch_stats();
     let memory_after_decode = memory_record(runtime);
     validate_trace_rows(case, &trace, writes_sidecar)?;
     for branch in &mut branches {
@@ -3717,7 +3709,7 @@ fn collect_repetitions(
     fixture: &[u32],
     options: &GenerateOptions,
     output_dir: &Path,
-    path: BatchPath,
+    path: AttentionBatchPath,
     repetitions: usize,
 ) -> DriverResult<CaseSamples> {
     let mut samples = CaseSamples::with_capacity(repetitions);
@@ -3737,7 +3729,7 @@ fn run_case(
     fixture: &[u32],
     options: &GenerateOptions,
     output_dir: &Path,
-    path: BatchPath,
+    path: AttentionBatchPath,
     repetitions: usize,
     warmups: usize,
 ) -> DriverResult<CaseRecord> {
@@ -3821,7 +3813,7 @@ fn run_repetition(
     fixture: &[u32],
     options: &GenerateOptions,
     output_dir: &Path,
-    path: BatchPath,
+    path: AttentionBatchPath,
     repetition: usize,
 ) -> DriverResult<RepetitionResult> {
     let sidecar_path = sidecar_path(output_dir, &case.name, path, repetition)?;
@@ -3860,13 +3852,13 @@ fn validate_case_name(name: &str) -> DriverResult<()> {
 fn sidecar_path(
     output_dir: &Path,
     case_name: &str,
-    path: BatchPath,
+    path: AttentionBatchPath,
     repetition: usize,
 ) -> DriverResult<PathBuf> {
     validate_case_name(case_name)?;
     Ok(output_dir.join(format!(
         "{case_name}-{}.{repetition}.logits.bin",
-        path_name(path)
+        path.name()
     )))
 }
 
@@ -4082,7 +4074,7 @@ fn build_receipt(
     Ok(Receipt {
         schema: RECEIPT_SCHEMA,
         phase: options.phase.clone(),
-        path: path_name(options.path).to_owned(),
+        path: options.path.name().to_owned(),
         device,
         quality: "unverified",
         claim_scope: "opt-in Runtime batch-path differential",
@@ -4099,10 +4091,6 @@ fn build_receipt(
 }
 
 fn main() -> DriverResult<()> {
-    if env::args().skip(1).eq(["--build-info"]) {
-        println!("{}", serde_json::to_string(&build_info::value())?);
-        return Ok(());
-    }
     let options = parse_options()?;
     run(options)
 }
@@ -4164,7 +4152,7 @@ mod tests {
     fn sidecar_paths_cannot_leave_the_run_directory() {
         let directory = env::temp_dir().join(format!("leone-runtime-names-{}", std::process::id()));
         fs::create_dir_all(&directory).expect("create directory");
-        let path = BatchPath::PerRow;
+        let path = AttentionBatchPath::PerRow;
         for name in ["../escape", "/tmp/escape", "nested/name"] {
             assert!(sidecar_path(&directory, name, path, 0).is_err(), "{name}");
         }

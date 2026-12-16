@@ -1,0 +1,1 @@
+{"candidates":{"max":1949,"median":1177,"min":1024},"corpus_sha256":"e2f41ab6701801c18187ee3ec2e9fadcaa03f9495d222abd57248efaa9b5ebd7","definition":"leone-sampler-2","first_five_candidates":[1489,1198,1233,1095,1081],"first_five_kept":[1205,688,1,3,10],"initial_target":1024,"kept":{"max":1205,"median":1,"min":1},"key_shift":20,"rows":8191,"temperature":0.8,"top_p":0.95}

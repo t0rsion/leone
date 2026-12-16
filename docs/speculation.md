@@ -30,7 +30,7 @@ or target distribution. Cancellation commits no partial proposal.
 
 ## Evidence
 
-The FP64 oracle checks reconstruction and deterministic verdicts. Runtime gates
+The FP64 oracle checks reconstruction and deterministic verdicts. Runtime tests
 compare plain and speculative token streams for identical seeds. A speed claim
-requires an idle-GPU study and a generated receipt. Exactness alone does not
-imply a speedup.
+names the benchmark command, commit, model hash, and hardware that produced it,
+measured with the GPU otherwise idle. Exactness alone does not imply a speedup.

@@ -1,0 +1,5629 @@
+{
+  "schema_version": "leone.metal-profile.v1",
+  "receipt_id": "metal-profile-20261011T013443Z-4576",
+  "created_utc": "2026-10-11T01:34:44.869778000Z",
+  "runtime_receipt_id": "metal-profile-20261011T013443Z-4576",
+  "quality_receipt_id": "metal-profile-20261011T013443Z-4576-quality",
+  "input_sha256": "8920a1029134262e5060a4a5fe146d8693682f7e6e36a2277e5e786ac60a0988",
+  "source": {
+    "git_commit": "c38a2065419fa260bcec21cdf980b1203e53424b",
+    "source_tree_sha256": "4453ae26e6063cccbabf2dd3edf1a59e6aabb6e2cb1f6b283408b9f4c460fd82",
+    "source_tree_dirty": false,
+    "source_paths": [
+      "Cargo.toml",
+      "Cargo.lock",
+      "crates",
+      "fixtures",
+      ".cargo",
+      "rust-toolchain",
+      "rust-toolchain.toml",
+      "build-support"
+    ]
+  },
+  "build": {
+    "profile": "release",
+    "target": "aarch64-apple-darwin",
+    "host": "aarch64-apple-darwin",
+    "package_version": "0.4.0",
+    "executable_sha256": "e3a346e388c9c464f9bcf76ef67fe1012756f03418edcd9f9751bd0a52cf5796",
+    "rustc": "rustc 1.92.0 (ded5c06cf 2025-12-08) binary: rustc commit-hash: ded5c06cf21d2b93bffd5d884aa6e96934ee4234 commit-date: 2025-12-08 host: aarch64-apple-darwin release: 1.92.0 LLVM version: 21.1.3",
+    "rustc_sha256": "12cab30aa9890d54445e29149a1e82d18fbe457de12801bd11bbe7e5e7fe33a0",
+    "toolchain_sha256": "7ccd037cfe3bb3261bece05114ddb861b1c79be5d10db08d1ab1557dfe8820f6",
+    "tool_versions": "rustc=rustc 1.92.0 (ded5c06cf 2025-12-08) binary: rustc commit-hash: ded5c06cf21d2b93bffd5d884aa6e96934ee4234 commit-date: 2025-12-08 host: aarch64-apple-darwin release: 1.92.0 LLVM version: 21.1.3;rustc-wrapper=not-selected;rustc-workspace-wrapper=not-selected;linker=not-selected",
+    "features": "none",
+    "build_flags": "",
+    "build_flags_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "build_flags_raw_sha256": "777f81de2c1eca7c44701e667dc911d16a68ccc2bdbd5f0aa379c6c42979cb17",
+    "build_flags_redacted": false,
+    "build_flags_redaction_count": 0,
+    "profile_inputs": "none",
+    "profile_inputs_sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+    "linker_inputs": "AR,ARFLAGS,CC,CFLAGS,CPPFLAGS,CXX,CXXFLAGS,DYLD_LIBRARY_PATH,LD,LDFLAGS,LD_LIBRARY_PATH,LIBRARY_PATH,OBJCFLAGS,RANLIB,RUSTC_LINKER,SDKROOT",
+    "linker_inputs_sha256": "19daa5c54c4a21021d4a046a7cad9a7fccddc037ec5c22d3b6aeaeb701651eec",
+    "native_provenance": "complete",
+    "native_tools_sha256": "b1e48f831422eab3c02ab61fbe7edb7b6ba6009cf8514a2a9a93a2311cdd841f",
+    "native_tool_versions": "compiler-source=default=cc;cc=Apple clang version 21.0.0 (clang-2100.3.34.2) Target: arm64-apple-darwin27.0.0 Thread model: posix InstalledDir: <redacted>;xcrun=xcrun version 72.;sdk=27.0",
+    "build_config_sha256": "d67069805aa271668fbaad24182b7c59f181a8613f27ab0f493a0b34eb7d3783",
+    "provenance_unknown": false
+  },
+  "invocation": {
+    "argv_sha256": "48068b4b87c1365c02508943bcfae9b11629ec92e85118b62be45b258170956d",
+    "argument_count": 11
+  },
+  "backend": "metal",
+  "device": {
+    "max_buffer_length": 9534832640,
+    "recommended_working_set": 12713115648,
+    "driver_current_allocated_at_init": 737280,
+    "registry_id": 4294968489,
+    "device_name": "Apple M4",
+    "architecture_name": "applegpu_g16g",
+    "os_version": "Version 27.0 (Build 26A428)",
+    "compiler_version": null,
+    "shader_source_hash": "0d3b3c830b6c15b4e6b44dbbbada7ccd4f94469a26a3d6b7440f3fcfd1ef7987",
+    "fast_math_enabled": false,
+    "capacity": "MTLDevice limits and initialization currentAllocatedSize"
+  },
+  "fixture": {
+    "kind": "synthetic_deterministic",
+    "scopes": [
+      "synthetic_deterministic"
+    ],
+    "model_derived": false,
+    "seed": 5495886117865476148,
+    "independent_validation": "crates/leone-metal/tests/backend.rs, ops_oracle.rs, and rms_oracle.rs; quality remains unverified"
+  },
+  "memory": {
+    "before": {
+      "scope": "leone_owned_tracked_allocations",
+      "live_bytes": 0,
+      "reserved_bytes": 0,
+      "peak_live_bytes": 0,
+      "peak_owned_and_reserved_bytes": 0,
+      "live_allocations": 0,
+      "peak_live_allocations": 0,
+      "allocations": 0,
+      "frees": 0,
+      "untracked_objects": 1,
+      "budget": "bytes:12713115648",
+      "classes": {
+        "activation": {
+          "live_bytes": 0,
+          "peak_live_bytes": 0,
+          "live_allocations": 0,
+          "peak_live_allocations": 0,
+          "allocations": 0,
+          "frees": 0
+        },
+        "backend_scratch": {
+          "live_bytes": 0,
+          "peak_live_bytes": 0,
+          "live_allocations": 0,
+          "peak_live_allocations": 0,
+          "allocations": 0,
+          "frees": 0
+        },
+        "contract_buffer": {
+          "live_bytes": 0,
+          "peak_live_bytes": 0,
+          "live_allocations": 0,
+          "peak_live_allocations": 0,
+          "allocations": 0,
+          "frees": 0
+        },
+        "graph_buffer": {
+          "live_bytes": 0,
+          "peak_live_bytes": 0,
+          "live_allocations": 0,
+          "peak_live_allocations": 0,
+          "allocations": 0,
+          "frees": 0
+        },
+        "kv_cache": {
+          "live_bytes": 0,
+          "peak_live_bytes": 0,
+          "live_allocations": 0,
+          "peak_live_allocations": 0,
+          "allocations": 0,
+          "frees": 0
+        },
+        "model_weight": {
+          "live_bytes": 0,
+          "peak_live_bytes": 0,
+          "live_allocations": 0,
+          "peak_live_allocations": 0,
+          "allocations": 0,
+          "frees": 0
+        },
+        "prefill_scratch": {
+          "live_bytes": 0,
+          "peak_live_bytes": 0,
+          "live_allocations": 0,
+          "peak_live_allocations": 0,
+          "allocations": 0,
+          "frees": 0
+        },
+        "recurrent_state": {
+          "live_bytes": 0,
+          "peak_live_bytes": 0,
+          "live_allocations": 0,
+          "peak_live_allocations": 0,
+          "allocations": 0,
+          "frees": 0
+        },
+        "repacked_weight": {
+          "live_bytes": 0,
+          "peak_live_bytes": 0,
+          "live_allocations": 0,
+          "peak_live_allocations": 0,
+          "allocations": 0,
+          "frees": 0
+        }
+      }
+    },
+    "after": {
+      "scope": "leone_owned_tracked_allocations",
+      "live_bytes": 0,
+      "reserved_bytes": 0,
+      "peak_live_bytes": 41353216,
+      "peak_owned_and_reserved_bytes": 41353216,
+      "live_allocations": 0,
+      "peak_live_allocations": 7,
+      "allocations": 59,
+      "frees": 59,
+      "untracked_objects": 1,
+      "budget": "bytes:12713115648",
+      "classes": {
+        "activation": {
+          "live_bytes": 0,
+          "peak_live_bytes": 0,
+          "live_allocations": 0,
+          "peak_live_allocations": 0,
+          "allocations": 0,
+          "frees": 0
+        },
+        "backend_scratch": {
+          "live_bytes": 0,
+          "peak_live_bytes": 0,
+          "live_allocations": 0,
+          "peak_live_allocations": 0,
+          "allocations": 0,
+          "frees": 0
+        },
+        "contract_buffer": {
+          "live_bytes": 0,
+          "peak_live_bytes": 2097152,
+          "live_allocations": 0,
+          "peak_live_allocations": 3,
+          "allocations": 21,
+          "frees": 21
+        },
+        "graph_buffer": {
+          "live_bytes": 0,
+          "peak_live_bytes": 0,
+          "live_allocations": 0,
+          "peak_live_allocations": 0,
+          "allocations": 0,
+          "frees": 0
+        },
+        "kv_cache": {
+          "live_bytes": 0,
+          "peak_live_bytes": 0,
+          "live_allocations": 0,
+          "peak_live_allocations": 0,
+          "allocations": 0,
+          "frees": 0
+        },
+        "model_weight": {
+          "live_bytes": 0,
+          "peak_live_bytes": 41304064,
+          "live_allocations": 0,
+          "peak_live_allocations": 4,
+          "allocations": 38,
+          "frees": 38
+        },
+        "prefill_scratch": {
+          "live_bytes": 0,
+          "peak_live_bytes": 0,
+          "live_allocations": 0,
+          "peak_live_allocations": 0,
+          "allocations": 0,
+          "frees": 0
+        },
+        "recurrent_state": {
+          "live_bytes": 0,
+          "peak_live_bytes": 0,
+          "live_allocations": 0,
+          "peak_live_allocations": 0,
+          "allocations": 0,
+          "frees": 0
+        },
+        "repacked_weight": {
+          "live_bytes": 0,
+          "peak_live_bytes": 0,
+          "live_allocations": 0,
+          "peak_live_allocations": 0,
+          "allocations": 0,
+          "frees": 0
+        }
+      }
+    },
+    "peak": {
+      "scope": "leone_owned_tracked_allocations",
+      "live_bytes": 0,
+      "reserved_bytes": 0,
+      "peak_live_bytes": 41353216,
+      "peak_owned_and_reserved_bytes": 41353216,
+      "live_allocations": 0,
+      "peak_live_allocations": 7,
+      "allocations": 59,
+      "frees": 59,
+      "untracked_objects": 1,
+      "budget": "bytes:12713115648",
+      "classes": {
+        "activation": {
+          "live_bytes": 0,
+          "peak_live_bytes": 0,
+          "live_allocations": 0,
+          "peak_live_allocations": 0,
+          "allocations": 0,
+          "frees": 0
+        },
+        "backend_scratch": {
+          "live_bytes": 0,
+          "peak_live_bytes": 0,
+          "live_allocations": 0,
+          "peak_live_allocations": 0,
+          "allocations": 0,
+          "frees": 0
+        },
+        "contract_buffer": {
+          "live_bytes": 0,
+          "peak_live_bytes": 2097152,
+          "live_allocations": 0,
+          "peak_live_allocations": 3,
+          "allocations": 21,
+          "frees": 21
+        },
+        "graph_buffer": {
+          "live_bytes": 0,
+          "peak_live_bytes": 0,
+          "live_allocations": 0,
+          "peak_live_allocations": 0,
+          "allocations": 0,
+          "frees": 0
+        },
+        "kv_cache": {
+          "live_bytes": 0,
+          "peak_live_bytes": 0,
+          "live_allocations": 0,
+          "peak_live_allocations": 0,
+          "allocations": 0,
+          "frees": 0
+        },
+        "model_weight": {
+          "live_bytes": 0,
+          "peak_live_bytes": 41304064,
+          "live_allocations": 0,
+          "peak_live_allocations": 4,
+          "allocations": 38,
+          "frees": 38
+        },
+        "prefill_scratch": {
+          "live_bytes": 0,
+          "peak_live_bytes": 0,
+          "live_allocations": 0,
+          "peak_live_allocations": 0,
+          "allocations": 0,
+          "frees": 0
+        },
+        "recurrent_state": {
+          "live_bytes": 0,
+          "peak_live_bytes": 0,
+          "live_allocations": 0,
+          "peak_live_allocations": 0,
+          "allocations": 0,
+          "frees": 0
+        },
+        "repacked_weight": {
+          "live_bytes": 0,
+          "peak_live_bytes": 0,
+          "live_allocations": 0,
+          "peak_live_allocations": 0,
+          "allocations": 0,
+          "frees": 0
+        }
+      }
+    },
+    "scope": "Leone-owned tracked allocations; after includes live runtime resources"
+  },
+  "operations": [
+    {
+      "name": "gemv",
+      "phase": "decode",
+      "fixture": "synthetic_deterministic",
+      "shape": {
+        "rows": 1,
+        "columns": 4096,
+        "tokens": 1,
+        "n_head": null,
+        "n_head_kv": null,
+        "head_dim": null,
+        "context_tokens": null,
+        "format": "q4_k"
+      },
+      "repetitions": 15,
+      "setup_wall_time_ns": 43208,
+      "warmup_wall_time_ns": 1617000,
+      "wall_time_ns": [
+        232875,
+        203250,
+        200209,
+        196667,
+        196458,
+        204416,
+        195292,
+        203583,
+        201916,
+        208584,
+        205000,
+        200583,
+        197458,
+        196208,
+        193917
+      ],
+      "wall_time_ns_median": 200583,
+      "wall_time_ns_min": 193917,
+      "wall_time_ns_max": 232875,
+      "wall_cost": "host dispatch plus backend wait",
+      "dispatches_per_sample": 1,
+      "estimated_bytes": {
+        "weight_bytes": 2304,
+        "input_read_bytes": 16384,
+        "auxiliary_read_bytes": 0,
+        "output_write_bytes": 4,
+        "total_bytes": 18692,
+        "provenance": "logical operation estimate"
+      },
+      "measured_device_bytes": null,
+      "memory_before_setup": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 0,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 0,
+        "peak_owned_and_reserved_bytes": 0,
+        "live_allocations": 0,
+        "peak_live_allocations": 0,
+        "allocations": 0,
+        "frees": 0,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_before": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 18692,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 18692,
+        "peak_owned_and_reserved_bytes": 18692,
+        "live_allocations": 3,
+        "peak_live_allocations": 3,
+        "allocations": 3,
+        "frees": 0,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 4,
+            "peak_live_bytes": 4,
+            "live_allocations": 1,
+            "peak_live_allocations": 1,
+            "allocations": 1,
+            "frees": 0
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 18688,
+            "peak_live_bytes": 18688,
+            "live_allocations": 2,
+            "peak_live_allocations": 2,
+            "allocations": 2,
+            "frees": 0
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_after": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 18692,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 18692,
+        "peak_owned_and_reserved_bytes": 18692,
+        "live_allocations": 3,
+        "peak_live_allocations": 3,
+        "allocations": 3,
+        "frees": 0,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 4,
+            "peak_live_bytes": 4,
+            "live_allocations": 1,
+            "peak_live_allocations": 1,
+            "allocations": 1,
+            "frees": 0
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 18688,
+            "peak_live_bytes": 18688,
+            "live_allocations": 2,
+            "peak_live_allocations": 2,
+            "allocations": 2,
+            "frees": 0
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "gemv",
+      "phase": "decode",
+      "fixture": "synthetic_deterministic",
+      "shape": {
+        "rows": 4096,
+        "columns": 4096,
+        "tokens": 1,
+        "n_head": null,
+        "n_head_kv": null,
+        "head_dim": null,
+        "context_tokens": null,
+        "format": "q4_k"
+      },
+      "repetitions": 15,
+      "setup_wall_time_ns": 14048917,
+      "warmup_wall_time_ns": 2179416,
+      "wall_time_ns": [
+        1691500,
+        1673542,
+        1652709,
+        1696875,
+        1670333,
+        1652667,
+        1658792,
+        1670208,
+        1599959,
+        1671708,
+        1737417,
+        1688834,
+        1701500,
+        1660833,
+        1779083
+      ],
+      "wall_time_ns_median": 1671708,
+      "wall_time_ns_min": 1599959,
+      "wall_time_ns_max": 1779083,
+      "wall_cost": "host dispatch plus backend wait",
+      "dispatches_per_sample": 1,
+      "estimated_bytes": {
+        "weight_bytes": 9437184,
+        "input_read_bytes": 16384,
+        "auxiliary_read_bytes": 0,
+        "output_write_bytes": 16384,
+        "total_bytes": 9469952,
+        "provenance": "logical operation estimate"
+      },
+      "measured_device_bytes": null,
+      "memory_before_setup": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 0,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 18692,
+        "peak_owned_and_reserved_bytes": 18692,
+        "live_allocations": 0,
+        "peak_live_allocations": 3,
+        "allocations": 3,
+        "frees": 3,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 4,
+            "live_allocations": 0,
+            "peak_live_allocations": 1,
+            "allocations": 1,
+            "frees": 1
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 18688,
+            "live_allocations": 0,
+            "peak_live_allocations": 2,
+            "allocations": 2,
+            "frees": 2
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_before": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 9469952,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 9469952,
+        "peak_owned_and_reserved_bytes": 9469952,
+        "live_allocations": 3,
+        "peak_live_allocations": 3,
+        "allocations": 6,
+        "frees": 3,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 16384,
+            "peak_live_bytes": 16384,
+            "live_allocations": 1,
+            "peak_live_allocations": 1,
+            "allocations": 2,
+            "frees": 1
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 9453568,
+            "peak_live_bytes": 9453568,
+            "live_allocations": 2,
+            "peak_live_allocations": 2,
+            "allocations": 4,
+            "frees": 2
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_after": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 9469952,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 9469952,
+        "peak_owned_and_reserved_bytes": 9469952,
+        "live_allocations": 3,
+        "peak_live_allocations": 3,
+        "allocations": 6,
+        "frees": 3,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 16384,
+            "peak_live_bytes": 16384,
+            "live_allocations": 1,
+            "peak_live_allocations": 1,
+            "allocations": 2,
+            "frees": 1
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 9453568,
+            "peak_live_bytes": 9453568,
+            "live_allocations": 2,
+            "peak_live_allocations": 2,
+            "allocations": 4,
+            "frees": 2
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "gemv",
+      "phase": "decode",
+      "fixture": "synthetic_deterministic",
+      "shape": {
+        "rows": 12288,
+        "columns": 4096,
+        "tokens": 1,
+        "n_head": null,
+        "n_head_kv": null,
+        "head_dim": null,
+        "context_tokens": null,
+        "format": "q4_k"
+      },
+      "repetitions": 15,
+      "setup_wall_time_ns": 42303250,
+      "warmup_wall_time_ns": 3377125,
+      "wall_time_ns": [
+        3145834,
+        2721333,
+        2836291,
+        2945417,
+        2965542,
+        2960208,
+        2789416,
+        2375792,
+        2212791,
+        2265458,
+        2258584,
+        2264458,
+        2364125,
+        2287625,
+        2271500
+      ],
+      "wall_time_ns_median": 2375792,
+      "wall_time_ns_min": 2212791,
+      "wall_time_ns_max": 3145834,
+      "wall_cost": "host dispatch plus backend wait",
+      "dispatches_per_sample": 1,
+      "estimated_bytes": {
+        "weight_bytes": 28311552,
+        "input_read_bytes": 16384,
+        "auxiliary_read_bytes": 0,
+        "output_write_bytes": 49152,
+        "total_bytes": 28377088,
+        "provenance": "logical operation estimate"
+      },
+      "measured_device_bytes": null,
+      "memory_before_setup": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 0,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 9469952,
+        "peak_owned_and_reserved_bytes": 9469952,
+        "live_allocations": 0,
+        "peak_live_allocations": 3,
+        "allocations": 6,
+        "frees": 6,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 16384,
+            "live_allocations": 0,
+            "peak_live_allocations": 1,
+            "allocations": 2,
+            "frees": 2
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 9453568,
+            "live_allocations": 0,
+            "peak_live_allocations": 2,
+            "allocations": 4,
+            "frees": 4
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_before": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 28377088,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 28377088,
+        "peak_owned_and_reserved_bytes": 28377088,
+        "live_allocations": 3,
+        "peak_live_allocations": 3,
+        "allocations": 9,
+        "frees": 6,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 49152,
+            "peak_live_bytes": 49152,
+            "live_allocations": 1,
+            "peak_live_allocations": 1,
+            "allocations": 3,
+            "frees": 2
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 28327936,
+            "peak_live_bytes": 28327936,
+            "live_allocations": 2,
+            "peak_live_allocations": 2,
+            "allocations": 6,
+            "frees": 4
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_after": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 28377088,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 28377088,
+        "peak_owned_and_reserved_bytes": 28377088,
+        "live_allocations": 3,
+        "peak_live_allocations": 3,
+        "allocations": 9,
+        "frees": 6,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 49152,
+            "peak_live_bytes": 49152,
+            "live_allocations": 1,
+            "peak_live_allocations": 1,
+            "allocations": 3,
+            "frees": 2
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 28327936,
+            "peak_live_bytes": 28327936,
+            "live_allocations": 2,
+            "peak_live_allocations": 2,
+            "allocations": 6,
+            "frees": 4
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "qkv_gemv",
+      "phase": "decode",
+      "fixture": "synthetic_deterministic",
+      "shape": {
+        "rows": 4096,
+        "columns": 4096,
+        "tokens": 1,
+        "n_head": 32,
+        "n_head_kv": 8,
+        "head_dim": 128,
+        "context_tokens": null,
+        "format": "q4_k"
+      },
+      "repetitions": 15,
+      "setup_wall_time_ns": 20476041,
+      "warmup_wall_time_ns": 1626000,
+      "wall_time_ns": [
+        1282333,
+        1330625,
+        1283416,
+        1368500,
+        1287000,
+        1280541,
+        1283792,
+        1282125,
+        1377166,
+        1403041,
+        1272167,
+        1283584,
+        1296292,
+        1366916,
+        1299375
+      ],
+      "wall_time_ns_median": 1287000,
+      "wall_time_ns_min": 1272167,
+      "wall_time_ns_max": 1403041,
+      "wall_cost": "host dispatch plus backend wait",
+      "dispatches_per_sample": 3,
+      "estimated_bytes": {
+        "weight_bytes": 14155776,
+        "input_read_bytes": 49152,
+        "auxiliary_read_bytes": 0,
+        "output_write_bytes": 24576,
+        "total_bytes": 14229504,
+        "provenance": "logical operation estimate"
+      },
+      "measured_device_bytes": null,
+      "memory_before_setup": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 0,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 28377088,
+        "peak_owned_and_reserved_bytes": 28377088,
+        "live_allocations": 0,
+        "peak_live_allocations": 3,
+        "allocations": 9,
+        "frees": 9,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 49152,
+            "live_allocations": 0,
+            "peak_live_allocations": 1,
+            "allocations": 3,
+            "frees": 3
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 28327936,
+            "live_allocations": 0,
+            "peak_live_allocations": 2,
+            "allocations": 6,
+            "frees": 6
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_before": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 14196736,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 28377088,
+        "peak_owned_and_reserved_bytes": 28377088,
+        "live_allocations": 7,
+        "peak_live_allocations": 7,
+        "allocations": 16,
+        "frees": 9,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 24576,
+            "peak_live_bytes": 49152,
+            "live_allocations": 3,
+            "peak_live_allocations": 3,
+            "allocations": 6,
+            "frees": 3
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 14172160,
+            "peak_live_bytes": 28327936,
+            "live_allocations": 4,
+            "peak_live_allocations": 4,
+            "allocations": 10,
+            "frees": 6
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_after": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 14196736,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 28377088,
+        "peak_owned_and_reserved_bytes": 28377088,
+        "live_allocations": 7,
+        "peak_live_allocations": 7,
+        "allocations": 16,
+        "frees": 9,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 24576,
+            "peak_live_bytes": 49152,
+            "live_allocations": 3,
+            "peak_live_allocations": 3,
+            "allocations": 6,
+            "frees": 3
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 14172160,
+            "peak_live_bytes": 28327936,
+            "live_allocations": 4,
+            "peak_live_allocations": 4,
+            "allocations": 10,
+            "frees": 6
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "gemv_command_sequence",
+      "phase": "decode",
+      "fixture": "synthetic_deterministic",
+      "shape": {
+        "rows": 1,
+        "columns": 4096,
+        "tokens": 4,
+        "n_head": null,
+        "n_head_kv": null,
+        "head_dim": null,
+        "context_tokens": null,
+        "format": "q4_k"
+      },
+      "repetitions": 15,
+      "setup_wall_time_ns": 54209,
+      "warmup_wall_time_ns": 265708,
+      "wall_time_ns": [
+        221209,
+        231500,
+        242958,
+        239667,
+        232458,
+        235292,
+        241000,
+        237875,
+        229375,
+        231291,
+        219458,
+        219333,
+        232584,
+        237875,
+        239833
+      ],
+      "wall_time_ns_median": 232584,
+      "wall_time_ns_min": 219333,
+      "wall_time_ns_max": 242958,
+      "wall_cost": "host dispatch plus backend wait",
+      "dispatches_per_sample": 4,
+      "estimated_bytes": {
+        "weight_bytes": 9216,
+        "input_read_bytes": 65536,
+        "auxiliary_read_bytes": 0,
+        "output_write_bytes": 16,
+        "total_bytes": 74768,
+        "provenance": "logical operation estimate"
+      },
+      "measured_device_bytes": null,
+      "memory_before_setup": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 0,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 28377088,
+        "peak_owned_and_reserved_bytes": 28377088,
+        "live_allocations": 0,
+        "peak_live_allocations": 7,
+        "allocations": 16,
+        "frees": 16,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 49152,
+            "live_allocations": 0,
+            "peak_live_allocations": 3,
+            "allocations": 6,
+            "frees": 6
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 28327936,
+            "live_allocations": 0,
+            "peak_live_allocations": 4,
+            "allocations": 10,
+            "frees": 10
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_before": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 18692,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 28377088,
+        "peak_owned_and_reserved_bytes": 28377088,
+        "live_allocations": 3,
+        "peak_live_allocations": 7,
+        "allocations": 19,
+        "frees": 16,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 4,
+            "peak_live_bytes": 49152,
+            "live_allocations": 1,
+            "peak_live_allocations": 3,
+            "allocations": 7,
+            "frees": 6
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 18688,
+            "peak_live_bytes": 28327936,
+            "live_allocations": 2,
+            "peak_live_allocations": 4,
+            "allocations": 12,
+            "frees": 10
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_after": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 18692,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 28377088,
+        "peak_owned_and_reserved_bytes": 28377088,
+        "live_allocations": 3,
+        "peak_live_allocations": 7,
+        "allocations": 19,
+        "frees": 16,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 4,
+            "peak_live_bytes": 49152,
+            "live_allocations": 1,
+            "peak_live_allocations": 3,
+            "allocations": 7,
+            "frees": 6
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 18688,
+            "peak_live_bytes": 28327936,
+            "live_allocations": 2,
+            "peak_live_allocations": 4,
+            "allocations": 12,
+            "frees": 10
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "prefill_gemm",
+      "phase": "prefill",
+      "fixture": "synthetic_deterministic",
+      "shape": {
+        "rows": 4096,
+        "columns": 4096,
+        "tokens": 128,
+        "n_head": null,
+        "n_head_kv": null,
+        "head_dim": null,
+        "context_tokens": null,
+        "format": "q4_k"
+      },
+      "repetitions": 15,
+      "setup_wall_time_ns": 24425375,
+      "warmup_wall_time_ns": 10708292,
+      "wall_time_ns": [
+        10399500,
+        10355750,
+        10394041,
+        10385000,
+        10388375,
+        10382125,
+        10380375,
+        10387167,
+        10388250,
+        10382250,
+        10374333,
+        10507125,
+        10381084,
+        10377458,
+        10379792
+      ],
+      "wall_time_ns_median": 10382250,
+      "wall_time_ns_min": 10355750,
+      "wall_time_ns_max": 10507125,
+      "wall_cost": "host dispatch plus backend wait",
+      "dispatches_per_sample": 1,
+      "estimated_bytes": {
+        "weight_bytes": 9437184,
+        "input_read_bytes": 2097152,
+        "auxiliary_read_bytes": 0,
+        "output_write_bytes": 2097152,
+        "total_bytes": 13631488,
+        "provenance": "logical operation estimate"
+      },
+      "measured_device_bytes": null,
+      "memory_before_setup": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 0,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 28377088,
+        "peak_owned_and_reserved_bytes": 28377088,
+        "live_allocations": 0,
+        "peak_live_allocations": 7,
+        "allocations": 19,
+        "frees": 19,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 49152,
+            "live_allocations": 0,
+            "peak_live_allocations": 3,
+            "allocations": 7,
+            "frees": 7
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 28327936,
+            "live_allocations": 0,
+            "peak_live_allocations": 4,
+            "allocations": 12,
+            "frees": 12
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_before": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 13631488,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 28377088,
+        "peak_owned_and_reserved_bytes": 28377088,
+        "live_allocations": 3,
+        "peak_live_allocations": 7,
+        "allocations": 22,
+        "frees": 19,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 2097152,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 1,
+            "peak_live_allocations": 3,
+            "allocations": 8,
+            "frees": 7
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 11534336,
+            "peak_live_bytes": 28327936,
+            "live_allocations": 2,
+            "peak_live_allocations": 4,
+            "allocations": 14,
+            "frees": 12
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_after": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 13631488,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 28377088,
+        "peak_owned_and_reserved_bytes": 28377088,
+        "live_allocations": 3,
+        "peak_live_allocations": 7,
+        "allocations": 22,
+        "frees": 19,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 2097152,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 1,
+            "peak_live_allocations": 3,
+            "allocations": 8,
+            "frees": 7
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 11534336,
+            "peak_live_bytes": 28327936,
+            "live_allocations": 2,
+            "peak_live_allocations": 4,
+            "allocations": 14,
+            "frees": 12
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "gemv",
+      "phase": "decode",
+      "fixture": "synthetic_deterministic",
+      "shape": {
+        "rows": 1,
+        "columns": 4096,
+        "tokens": 1,
+        "n_head": null,
+        "n_head_kv": null,
+        "head_dim": null,
+        "context_tokens": null,
+        "format": "q6_k"
+      },
+      "repetitions": 15,
+      "setup_wall_time_ns": 66292,
+      "warmup_wall_time_ns": 227666,
+      "wall_time_ns": [
+        182042,
+        185333,
+        208542,
+        190667,
+        196958,
+        208625,
+        206834,
+        205417,
+        208541,
+        204917,
+        210792,
+        207750,
+        208250,
+        206958,
+        206750
+      ],
+      "wall_time_ns_median": 206834,
+      "wall_time_ns_min": 182042,
+      "wall_time_ns_max": 210792,
+      "wall_cost": "host dispatch plus backend wait",
+      "dispatches_per_sample": 1,
+      "estimated_bytes": {
+        "weight_bytes": 3360,
+        "input_read_bytes": 16384,
+        "auxiliary_read_bytes": 0,
+        "output_write_bytes": 4,
+        "total_bytes": 19748,
+        "provenance": "logical operation estimate"
+      },
+      "measured_device_bytes": null,
+      "memory_before_setup": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 0,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 28377088,
+        "peak_owned_and_reserved_bytes": 28377088,
+        "live_allocations": 0,
+        "peak_live_allocations": 7,
+        "allocations": 22,
+        "frees": 22,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 0,
+            "peak_live_allocations": 3,
+            "allocations": 8,
+            "frees": 8
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 28327936,
+            "live_allocations": 0,
+            "peak_live_allocations": 4,
+            "allocations": 14,
+            "frees": 14
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_before": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 19748,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 28377088,
+        "peak_owned_and_reserved_bytes": 28377088,
+        "live_allocations": 3,
+        "peak_live_allocations": 7,
+        "allocations": 25,
+        "frees": 22,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 4,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 1,
+            "peak_live_allocations": 3,
+            "allocations": 9,
+            "frees": 8
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 19744,
+            "peak_live_bytes": 28327936,
+            "live_allocations": 2,
+            "peak_live_allocations": 4,
+            "allocations": 16,
+            "frees": 14
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_after": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 19748,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 28377088,
+        "peak_owned_and_reserved_bytes": 28377088,
+        "live_allocations": 3,
+        "peak_live_allocations": 7,
+        "allocations": 25,
+        "frees": 22,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 4,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 1,
+            "peak_live_allocations": 3,
+            "allocations": 9,
+            "frees": 8
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 19744,
+            "peak_live_bytes": 28327936,
+            "live_allocations": 2,
+            "peak_live_allocations": 4,
+            "allocations": 16,
+            "frees": 14
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "gemv",
+      "phase": "decode",
+      "fixture": "synthetic_deterministic",
+      "shape": {
+        "rows": 4096,
+        "columns": 4096,
+        "tokens": 1,
+        "n_head": null,
+        "n_head_kv": null,
+        "head_dim": null,
+        "context_tokens": null,
+        "format": "q6_k"
+      },
+      "repetitions": 15,
+      "setup_wall_time_ns": 20658458,
+      "warmup_wall_time_ns": 1122792,
+      "wall_time_ns": [
+        796208,
+        829833,
+        873541,
+        808958,
+        870375,
+        783417,
+        800375,
+        789208,
+        757167,
+        822750,
+        874834,
+        801042,
+        869416,
+        873250,
+        781875
+      ],
+      "wall_time_ns_median": 808958,
+      "wall_time_ns_min": 757167,
+      "wall_time_ns_max": 874834,
+      "wall_cost": "host dispatch plus backend wait",
+      "dispatches_per_sample": 1,
+      "estimated_bytes": {
+        "weight_bytes": 13762560,
+        "input_read_bytes": 16384,
+        "auxiliary_read_bytes": 0,
+        "output_write_bytes": 16384,
+        "total_bytes": 13795328,
+        "provenance": "logical operation estimate"
+      },
+      "measured_device_bytes": null,
+      "memory_before_setup": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 0,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 28377088,
+        "peak_owned_and_reserved_bytes": 28377088,
+        "live_allocations": 0,
+        "peak_live_allocations": 7,
+        "allocations": 25,
+        "frees": 25,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 0,
+            "peak_live_allocations": 3,
+            "allocations": 9,
+            "frees": 9
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 28327936,
+            "live_allocations": 0,
+            "peak_live_allocations": 4,
+            "allocations": 16,
+            "frees": 16
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_before": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 13795328,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 28377088,
+        "peak_owned_and_reserved_bytes": 28377088,
+        "live_allocations": 3,
+        "peak_live_allocations": 7,
+        "allocations": 28,
+        "frees": 25,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 16384,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 1,
+            "peak_live_allocations": 3,
+            "allocations": 10,
+            "frees": 9
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 13778944,
+            "peak_live_bytes": 28327936,
+            "live_allocations": 2,
+            "peak_live_allocations": 4,
+            "allocations": 18,
+            "frees": 16
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_after": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 13795328,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 28377088,
+        "peak_owned_and_reserved_bytes": 28377088,
+        "live_allocations": 3,
+        "peak_live_allocations": 7,
+        "allocations": 28,
+        "frees": 25,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 16384,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 1,
+            "peak_live_allocations": 3,
+            "allocations": 10,
+            "frees": 9
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 13778944,
+            "peak_live_bytes": 28327936,
+            "live_allocations": 2,
+            "peak_live_allocations": 4,
+            "allocations": 18,
+            "frees": 16
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "gemv",
+      "phase": "decode",
+      "fixture": "synthetic_deterministic",
+      "shape": {
+        "rows": 12288,
+        "columns": 4096,
+        "tokens": 1,
+        "n_head": null,
+        "n_head_kv": null,
+        "head_dim": null,
+        "context_tokens": null,
+        "format": "q6_k"
+      },
+      "repetitions": 15,
+      "setup_wall_time_ns": 61688375,
+      "warmup_wall_time_ns": 2406416,
+      "wall_time_ns": [
+        2212167,
+        2230834,
+        2180083,
+        2182083,
+        2208750,
+        1771459,
+        1779208,
+        1776042,
+        2191708,
+        2184208,
+        2166500,
+        1804458,
+        1795250,
+        1790709,
+        1772958
+      ],
+      "wall_time_ns_median": 2166500,
+      "wall_time_ns_min": 1771459,
+      "wall_time_ns_max": 2230834,
+      "wall_cost": "host dispatch plus backend wait",
+      "dispatches_per_sample": 1,
+      "estimated_bytes": {
+        "weight_bytes": 41287680,
+        "input_read_bytes": 16384,
+        "auxiliary_read_bytes": 0,
+        "output_write_bytes": 49152,
+        "total_bytes": 41353216,
+        "provenance": "logical operation estimate"
+      },
+      "measured_device_bytes": null,
+      "memory_before_setup": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 0,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 28377088,
+        "peak_owned_and_reserved_bytes": 28377088,
+        "live_allocations": 0,
+        "peak_live_allocations": 7,
+        "allocations": 28,
+        "frees": 28,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 0,
+            "peak_live_allocations": 3,
+            "allocations": 10,
+            "frees": 10
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 28327936,
+            "live_allocations": 0,
+            "peak_live_allocations": 4,
+            "allocations": 18,
+            "frees": 18
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_before": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 41353216,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 3,
+        "peak_live_allocations": 7,
+        "allocations": 31,
+        "frees": 28,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 49152,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 1,
+            "peak_live_allocations": 3,
+            "allocations": 11,
+            "frees": 10
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 41304064,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 2,
+            "peak_live_allocations": 4,
+            "allocations": 20,
+            "frees": 18
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_after": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 41353216,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 3,
+        "peak_live_allocations": 7,
+        "allocations": 31,
+        "frees": 28,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 49152,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 1,
+            "peak_live_allocations": 3,
+            "allocations": 11,
+            "frees": 10
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 41304064,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 2,
+            "peak_live_allocations": 4,
+            "allocations": 20,
+            "frees": 18
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "qkv_gemv",
+      "phase": "decode",
+      "fixture": "synthetic_deterministic",
+      "shape": {
+        "rows": 4096,
+        "columns": 4096,
+        "tokens": 1,
+        "n_head": 32,
+        "n_head_kv": 8,
+        "head_dim": 128,
+        "context_tokens": null,
+        "format": "q6_k"
+      },
+      "repetitions": 15,
+      "setup_wall_time_ns": 29949917,
+      "warmup_wall_time_ns": 1420417,
+      "wall_time_ns": [
+        1420459,
+        1466541,
+        1538959,
+        1067167,
+        1144250,
+        1074708,
+        1491625,
+        1540750,
+        1339375,
+        1516209,
+        1140250,
+        1047041,
+        1101125,
+        1074667,
+        1062666
+      ],
+      "wall_time_ns_median": 1144250,
+      "wall_time_ns_min": 1047041,
+      "wall_time_ns_max": 1540750,
+      "wall_cost": "host dispatch plus backend wait",
+      "dispatches_per_sample": 3,
+      "estimated_bytes": {
+        "weight_bytes": 20643840,
+        "input_read_bytes": 49152,
+        "auxiliary_read_bytes": 0,
+        "output_write_bytes": 24576,
+        "total_bytes": 20717568,
+        "provenance": "logical operation estimate"
+      },
+      "measured_device_bytes": null,
+      "memory_before_setup": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 0,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 0,
+        "peak_live_allocations": 7,
+        "allocations": 31,
+        "frees": 31,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 0,
+            "peak_live_allocations": 3,
+            "allocations": 11,
+            "frees": 11
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 0,
+            "peak_live_allocations": 4,
+            "allocations": 20,
+            "frees": 20
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_before": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 20684800,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 7,
+        "peak_live_allocations": 7,
+        "allocations": 38,
+        "frees": 31,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 24576,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 3,
+            "peak_live_allocations": 3,
+            "allocations": 14,
+            "frees": 11
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 20660224,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 4,
+            "peak_live_allocations": 4,
+            "allocations": 24,
+            "frees": 20
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_after": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 20684800,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 7,
+        "peak_live_allocations": 7,
+        "allocations": 38,
+        "frees": 31,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 24576,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 3,
+            "peak_live_allocations": 3,
+            "allocations": 14,
+            "frees": 11
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 20660224,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 4,
+            "peak_live_allocations": 4,
+            "allocations": 24,
+            "frees": 20
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "gemv_command_sequence",
+      "phase": "decode",
+      "fixture": "synthetic_deterministic",
+      "shape": {
+        "rows": 1,
+        "columns": 4096,
+        "tokens": 4,
+        "n_head": null,
+        "n_head_kv": null,
+        "head_dim": null,
+        "context_tokens": null,
+        "format": "q6_k"
+      },
+      "repetitions": 15,
+      "setup_wall_time_ns": 56416,
+      "warmup_wall_time_ns": 277666,
+      "wall_time_ns": [
+        216250,
+        217083,
+        233792,
+        237750,
+        233083,
+        239875,
+        241083,
+        239083,
+        237959,
+        252959,
+        640916,
+        235209,
+        233375,
+        241042,
+        238083
+      ],
+      "wall_time_ns_median": 237959,
+      "wall_time_ns_min": 216250,
+      "wall_time_ns_max": 640916,
+      "wall_cost": "host dispatch plus backend wait",
+      "dispatches_per_sample": 4,
+      "estimated_bytes": {
+        "weight_bytes": 13440,
+        "input_read_bytes": 65536,
+        "auxiliary_read_bytes": 0,
+        "output_write_bytes": 16,
+        "total_bytes": 78992,
+        "provenance": "logical operation estimate"
+      },
+      "measured_device_bytes": null,
+      "memory_before_setup": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 0,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 0,
+        "peak_live_allocations": 7,
+        "allocations": 38,
+        "frees": 38,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 0,
+            "peak_live_allocations": 3,
+            "allocations": 14,
+            "frees": 14
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 0,
+            "peak_live_allocations": 4,
+            "allocations": 24,
+            "frees": 24
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_before": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 19748,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 3,
+        "peak_live_allocations": 7,
+        "allocations": 41,
+        "frees": 38,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 4,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 1,
+            "peak_live_allocations": 3,
+            "allocations": 15,
+            "frees": 14
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 19744,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 2,
+            "peak_live_allocations": 4,
+            "allocations": 26,
+            "frees": 24
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_after": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 19748,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 3,
+        "peak_live_allocations": 7,
+        "allocations": 41,
+        "frees": 38,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 4,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 1,
+            "peak_live_allocations": 3,
+            "allocations": 15,
+            "frees": 14
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 19744,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 2,
+            "peak_live_allocations": 4,
+            "allocations": 26,
+            "frees": 24
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "prefill_gemm",
+      "phase": "prefill",
+      "fixture": "synthetic_deterministic",
+      "shape": {
+        "rows": 4096,
+        "columns": 4096,
+        "tokens": 128,
+        "n_head": null,
+        "n_head_kv": null,
+        "head_dim": null,
+        "context_tokens": null,
+        "format": "q6_k"
+      },
+      "repetitions": 15,
+      "setup_wall_time_ns": 34157667,
+      "warmup_wall_time_ns": 9508209,
+      "wall_time_ns": [
+        9419250,
+        9027792,
+        9043708,
+        9025125,
+        9030417,
+        9028375,
+        9032333,
+        9039041,
+        9049333,
+        9045000,
+        9049667,
+        9045042,
+        9044625,
+        9020667,
+        9044625
+      ],
+      "wall_time_ns_median": 9043708,
+      "wall_time_ns_min": 9020667,
+      "wall_time_ns_max": 9419250,
+      "wall_cost": "host dispatch plus backend wait",
+      "dispatches_per_sample": 1,
+      "estimated_bytes": {
+        "weight_bytes": 13762560,
+        "input_read_bytes": 2097152,
+        "auxiliary_read_bytes": 0,
+        "output_write_bytes": 2097152,
+        "total_bytes": 17956864,
+        "provenance": "logical operation estimate"
+      },
+      "measured_device_bytes": null,
+      "memory_before_setup": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 0,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 0,
+        "peak_live_allocations": 7,
+        "allocations": 41,
+        "frees": 41,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 0,
+            "peak_live_allocations": 3,
+            "allocations": 15,
+            "frees": 15
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 0,
+            "peak_live_allocations": 4,
+            "allocations": 26,
+            "frees": 26
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_before": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 17956864,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 3,
+        "peak_live_allocations": 7,
+        "allocations": 44,
+        "frees": 41,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 2097152,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 1,
+            "peak_live_allocations": 3,
+            "allocations": 16,
+            "frees": 15
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 15859712,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 2,
+            "peak_live_allocations": 4,
+            "allocations": 28,
+            "frees": 26
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_after": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 17956864,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 3,
+        "peak_live_allocations": 7,
+        "allocations": 44,
+        "frees": 41,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 2097152,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 1,
+            "peak_live_allocations": 3,
+            "allocations": 16,
+            "frees": 15
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 15859712,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 2,
+            "peak_live_allocations": 4,
+            "allocations": 28,
+            "frees": 26
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "rms_norm",
+      "phase": "prefill",
+      "fixture": "synthetic_deterministic",
+      "shape": {
+        "rows": 1,
+        "columns": 4096,
+        "tokens": 1,
+        "n_head": null,
+        "n_head_kv": null,
+        "head_dim": null,
+        "context_tokens": null,
+        "format": "f32"
+      },
+      "repetitions": 15,
+      "setup_wall_time_ns": 82000,
+      "warmup_wall_time_ns": 230541,
+      "wall_time_ns": [
+        181667,
+        182708,
+        192916,
+        197375,
+        196250,
+        197625,
+        196083,
+        187125,
+        183084,
+        199209,
+        197500,
+        199708,
+        197375,
+        197250,
+        195959
+      ],
+      "wall_time_ns_median": 196250,
+      "wall_time_ns_min": 181667,
+      "wall_time_ns_max": 199708,
+      "wall_cost": "host dispatch plus backend wait",
+      "dispatches_per_sample": 1,
+      "estimated_bytes": {
+        "weight_bytes": 16384,
+        "input_read_bytes": 16384,
+        "auxiliary_read_bytes": 0,
+        "output_write_bytes": 16384,
+        "total_bytes": 49152,
+        "provenance": "logical operation estimate"
+      },
+      "measured_device_bytes": null,
+      "memory_before_setup": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 0,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 0,
+        "peak_live_allocations": 7,
+        "allocations": 44,
+        "frees": 44,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 0,
+            "peak_live_allocations": 3,
+            "allocations": 16,
+            "frees": 16
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 0,
+            "peak_live_allocations": 4,
+            "allocations": 28,
+            "frees": 28
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_before": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 49152,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 3,
+        "peak_live_allocations": 7,
+        "allocations": 47,
+        "frees": 44,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 16384,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 1,
+            "peak_live_allocations": 3,
+            "allocations": 17,
+            "frees": 16
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 32768,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 2,
+            "peak_live_allocations": 4,
+            "allocations": 30,
+            "frees": 28
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_after": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 49152,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 3,
+        "peak_live_allocations": 7,
+        "allocations": 47,
+        "frees": 44,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 16384,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 1,
+            "peak_live_allocations": 3,
+            "allocations": 17,
+            "frees": 16
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 32768,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 2,
+            "peak_live_allocations": 4,
+            "allocations": 30,
+            "frees": 28
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "rms_norm",
+      "phase": "prefill",
+      "fixture": "synthetic_deterministic",
+      "shape": {
+        "rows": 8,
+        "columns": 4096,
+        "tokens": 8,
+        "n_head": null,
+        "n_head_kv": null,
+        "head_dim": null,
+        "context_tokens": null,
+        "format": "f32"
+      },
+      "repetitions": 15,
+      "setup_wall_time_ns": 243666,
+      "warmup_wall_time_ns": 204750,
+      "wall_time_ns": [
+        196625,
+        185667,
+        197375,
+        198458,
+        199625,
+        198167,
+        196459,
+        196459,
+        181708,
+        195875,
+        303625,
+        194834,
+        193834,
+        194625,
+        197875
+      ],
+      "wall_time_ns_median": 196459,
+      "wall_time_ns_min": 181708,
+      "wall_time_ns_max": 303625,
+      "wall_cost": "host dispatch plus backend wait",
+      "dispatches_per_sample": 1,
+      "estimated_bytes": {
+        "weight_bytes": 16384,
+        "input_read_bytes": 131072,
+        "auxiliary_read_bytes": 0,
+        "output_write_bytes": 131072,
+        "total_bytes": 278528,
+        "provenance": "logical operation estimate"
+      },
+      "measured_device_bytes": null,
+      "memory_before_setup": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 0,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 0,
+        "peak_live_allocations": 7,
+        "allocations": 47,
+        "frees": 47,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 0,
+            "peak_live_allocations": 3,
+            "allocations": 17,
+            "frees": 17
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 0,
+            "peak_live_allocations": 4,
+            "allocations": 30,
+            "frees": 30
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_before": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 278528,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 3,
+        "peak_live_allocations": 7,
+        "allocations": 50,
+        "frees": 47,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 131072,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 1,
+            "peak_live_allocations": 3,
+            "allocations": 18,
+            "frees": 17
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 147456,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 2,
+            "peak_live_allocations": 4,
+            "allocations": 32,
+            "frees": 30
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_after": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 278528,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 3,
+        "peak_live_allocations": 7,
+        "allocations": 50,
+        "frees": 47,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 131072,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 1,
+            "peak_live_allocations": 3,
+            "allocations": 18,
+            "frees": 17
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 147456,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 2,
+            "peak_live_allocations": 4,
+            "allocations": 32,
+            "frees": 30
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "rms_norm",
+      "phase": "prefill",
+      "fixture": "synthetic_deterministic",
+      "shape": {
+        "rows": 128,
+        "columns": 4096,
+        "tokens": 128,
+        "n_head": null,
+        "n_head_kv": null,
+        "head_dim": null,
+        "context_tokens": null,
+        "format": "f32"
+      },
+      "repetitions": 15,
+      "setup_wall_time_ns": 3293541,
+      "warmup_wall_time_ns": 770375,
+      "wall_time_ns": [
+        281375,
+        244125,
+        265542,
+        252416,
+        244917,
+        261708,
+        259167,
+        260709,
+        261542,
+        261250,
+        256875,
+        255083,
+        261208,
+        258042,
+        260459
+      ],
+      "wall_time_ns_median": 260459,
+      "wall_time_ns_min": 244125,
+      "wall_time_ns_max": 281375,
+      "wall_cost": "host dispatch plus backend wait",
+      "dispatches_per_sample": 1,
+      "estimated_bytes": {
+        "weight_bytes": 16384,
+        "input_read_bytes": 2097152,
+        "auxiliary_read_bytes": 0,
+        "output_write_bytes": 2097152,
+        "total_bytes": 4210688,
+        "provenance": "logical operation estimate"
+      },
+      "measured_device_bytes": null,
+      "memory_before_setup": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 0,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 0,
+        "peak_live_allocations": 7,
+        "allocations": 50,
+        "frees": 50,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 0,
+            "peak_live_allocations": 3,
+            "allocations": 18,
+            "frees": 18
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 0,
+            "peak_live_allocations": 4,
+            "allocations": 32,
+            "frees": 32
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_before": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 4210688,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 3,
+        "peak_live_allocations": 7,
+        "allocations": 53,
+        "frees": 50,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 2097152,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 1,
+            "peak_live_allocations": 3,
+            "allocations": 19,
+            "frees": 18
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 2113536,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 2,
+            "peak_live_allocations": 4,
+            "allocations": 34,
+            "frees": 32
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_after": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 4210688,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 3,
+        "peak_live_allocations": 7,
+        "allocations": 53,
+        "frees": 50,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 2097152,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 1,
+            "peak_live_allocations": 3,
+            "allocations": 19,
+            "frees": 18
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 2113536,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 2,
+            "peak_live_allocations": 4,
+            "allocations": 34,
+            "frees": 32
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "attention",
+      "phase": "decode",
+      "fixture": "synthetic_deterministic",
+      "shape": {
+        "rows": null,
+        "columns": null,
+        "tokens": 1,
+        "n_head": 32,
+        "n_head_kv": 8,
+        "head_dim": 128,
+        "context_tokens": 256,
+        "format": "q_f32_kv_f16"
+      },
+      "repetitions": 15,
+      "setup_wall_time_ns": 1668708,
+      "warmup_wall_time_ns": 1013208,
+      "wall_time_ns": [
+        698209,
+        703792,
+        697083,
+        703917,
+        703042,
+        613167,
+        571875,
+        666458,
+        702208,
+        614417,
+        672250,
+        684292,
+        661542,
+        585583,
+        646792
+      ],
+      "wall_time_ns_median": 672250,
+      "wall_time_ns_min": 571875,
+      "wall_time_ns_max": 703917,
+      "wall_cost": "host dispatch plus backend wait",
+      "dispatches_per_sample": 1,
+      "estimated_bytes": {
+        "weight_bytes": 0,
+        "input_read_bytes": 16384,
+        "auxiliary_read_bytes": 1048576,
+        "output_write_bytes": 16384,
+        "total_bytes": 1081344,
+        "provenance": "logical operation estimate"
+      },
+      "measured_device_bytes": null,
+      "memory_before_setup": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 0,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 0,
+        "peak_live_allocations": 7,
+        "allocations": 53,
+        "frees": 53,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 0,
+            "peak_live_allocations": 3,
+            "allocations": 19,
+            "frees": 19
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 0,
+            "peak_live_allocations": 4,
+            "allocations": 34,
+            "frees": 34
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_before": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 1081344,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 4,
+        "peak_live_allocations": 7,
+        "allocations": 57,
+        "frees": 53,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 16384,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 1,
+            "peak_live_allocations": 3,
+            "allocations": 20,
+            "frees": 19
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 1064960,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 3,
+            "peak_live_allocations": 4,
+            "allocations": 37,
+            "frees": 34
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_after": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 1081344,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 4,
+        "peak_live_allocations": 7,
+        "allocations": 57,
+        "frees": 53,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 16384,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 1,
+            "peak_live_allocations": 3,
+            "allocations": 20,
+            "frees": 19
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 1064960,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 3,
+            "peak_live_allocations": 4,
+            "allocations": 37,
+            "frees": 34
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "attention",
+      "phase": "prefill",
+      "fixture": "synthetic_deterministic",
+      "shape": {
+        "rows": null,
+        "columns": null,
+        "tokens": 128,
+        "n_head": 32,
+        "n_head_kv": 8,
+        "head_dim": 128,
+        "context_tokens": 256,
+        "format": "q_f32_kv_f16"
+      },
+      "repetitions": 15,
+      "setup_wall_time_ns": 3127667,
+      "warmup_wall_time_ns": 6020208,
+      "wall_time_ns": [
+        5772666,
+        5785708,
+        5765250,
+        5772041,
+        5756750,
+        5764125,
+        5768959,
+        5768750,
+        5777458,
+        5771875,
+        5761000,
+        5757500,
+        5767625,
+        5773625,
+        5777041
+      ],
+      "wall_time_ns_median": 5768959,
+      "wall_time_ns_min": 5756750,
+      "wall_time_ns_max": 5785708,
+      "wall_cost": "host dispatch plus backend wait",
+      "dispatches_per_sample": 1,
+      "estimated_bytes": {
+        "weight_bytes": 0,
+        "input_read_bytes": 2097152,
+        "auxiliary_read_bytes": 33816576,
+        "output_write_bytes": 2097152,
+        "total_bytes": 38010880,
+        "provenance": "logical operation estimate"
+      },
+      "measured_device_bytes": null,
+      "memory_before_setup": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 1048576,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 2,
+        "peak_live_allocations": 7,
+        "allocations": 57,
+        "frees": 55,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 0,
+            "peak_live_allocations": 3,
+            "allocations": 20,
+            "frees": 20
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 1048576,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 2,
+            "peak_live_allocations": 4,
+            "allocations": 37,
+            "frees": 35
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_before": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 5242880,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 4,
+        "peak_live_allocations": 7,
+        "allocations": 59,
+        "frees": 55,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 2097152,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 1,
+            "peak_live_allocations": 3,
+            "allocations": 21,
+            "frees": 20
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 3145728,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 3,
+            "peak_live_allocations": 4,
+            "allocations": 38,
+            "frees": 35
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      },
+      "memory_after": {
+        "scope": "leone_owned_tracked_allocations",
+        "live_bytes": 5242880,
+        "reserved_bytes": 0,
+        "peak_live_bytes": 41353216,
+        "peak_owned_and_reserved_bytes": 41353216,
+        "live_allocations": 4,
+        "peak_live_allocations": 7,
+        "allocations": 59,
+        "frees": 55,
+        "untracked_objects": 1,
+        "budget": "bytes:12713115648",
+        "classes": {
+          "activation": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "backend_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "contract_buffer": {
+            "live_bytes": 2097152,
+            "peak_live_bytes": 2097152,
+            "live_allocations": 1,
+            "peak_live_allocations": 3,
+            "allocations": 21,
+            "frees": 20
+          },
+          "graph_buffer": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "kv_cache": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "model_weight": {
+            "live_bytes": 3145728,
+            "peak_live_bytes": 41304064,
+            "live_allocations": 3,
+            "peak_live_allocations": 4,
+            "allocations": 38,
+            "frees": 35
+          },
+          "prefill_scratch": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "recurrent_state": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          },
+          "repacked_weight": {
+            "live_bytes": 0,
+            "peak_live_bytes": 0,
+            "live_allocations": 0,
+            "peak_live_allocations": 0,
+            "allocations": 0,
+            "frees": 0
+          }
+        }
+      }
+    }
+  ],
+  "model_run": null,
+  "quality": {
+    "status": "unverified",
+    "receipt": "metal-profile-20261011T013443Z-4576-quality.json"
+  },
+  "notes": [
+    "Operation wall time includes synchronous dispatch and backend wait.",
+    "The command sequence measures four synchronous GEMV dispatch and backend wait pairs per sample.",
+    "Estimated operation bytes are logical reads and writes, not measured device traffic.",
+    "Metal does not expose measured device traffic through this harness.",
+    "Metal shader_source_hash identifies source compiled at runtime by MTLDevice::newLibraryWithSource; it is not an offline metal compiler or metallib hash.",
+    "Memory peaks are Leone-owned tracked high-water marks, including admitted reservations, not physical Metal peaks.",
+    "Model prefill records the benchmark's typed method; quality remains unverified.",
+    "Model setup fields are residual host preparation and allocation time around each benchmark.",
+    "Model-shaped operation buffers use deterministic fixture bytes, not GGUF tensor payloads.",
+    "Quality remains unverified until an independent oracle is linked."
+  ]
+}

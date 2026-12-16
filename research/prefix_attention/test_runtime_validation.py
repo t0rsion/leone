@@ -5,7 +5,6 @@ from __future__ import annotations
 import array
 import ast
 import hashlib
-import importlib.util
 import json
 import math
 import random
@@ -334,12 +333,17 @@ class SidecarTests(ScratchTests):
 
 class MetricTests(unittest.TestCase):
     def test_kld_matches_the_quality_stage_definition(self) -> None:
-        spec = importlib.util.spec_from_file_location("quality_stage", V.ROOT / "scripts/validate-quality-stage.py")
-        stage = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(stage)
+        def probabilities(logits: list[float]) -> list[float]:
+            # The fixture bounds logits to [-3, 3], so direct exponentiation is safe.
+            weights = [math.exp(x) for x in logits]
+            total = math.fsum(weights)
+            return [w / total for w in weights]
+
         for seed in range(5):
             reference, other = values(seed), values(seed + 50)
-            expected, top1 = stage.row_stats(tuple(reference), tuple(other), "row")
+            left, right = probabilities(reference), probabilities(other)
+            expected = math.fsum(p * math.log(p / q) for p, q in zip(left, right))
+            top1 = left.index(max(left)) == right.index(max(right))
             kld, largest, agree = V.row_metrics(array.array("f", reference), array.array("f", other))
             self.assertAlmostEqual(kld, expected, places=12)
             self.assertEqual(agree, top1)

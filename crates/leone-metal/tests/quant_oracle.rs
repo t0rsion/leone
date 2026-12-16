@@ -1,4 +1,5 @@
 mod oracle_support;
+mod warm_prefill_support;
 
 use leone::{Backend, BackendError, BufferLayout, CpuBackend, QuantFormat, QuantMatrix};
 #[cfg(target_os = "macos")]
@@ -7,8 +8,8 @@ use leone_gguf::{GgmlType, Gguf};
 use std::path::PathBuf;
 
 use oracle_support::{
-    assert_close, decode_rows, matrix_dot, matrix_gemm, metal_backend, read_f32, seeded_values,
-    set_f16, upload_f32, upload_u32,
+    assert_close, bits_equal, decode_rows, matrix_dot, matrix_gemm, metal_backend, q8_zero_matrix,
+    read_f32, seeded_values, set_f16, upload_f32, upload_u32,
 };
 
 const ROWS: usize = 3;
@@ -22,6 +23,326 @@ const MODEL_KV_ROWS: usize = 1_024;
 const REDUCTION_LANES: usize = 256;
 const SIMDGROUP_MATRIX_DIM: usize = 8;
 const FP32_UNIT_ROUND: f64 = 5.960_464_477_539_063e-8;
+
+#[test]
+fn gemv_one_hot_columns_equal_scalar_decoder_bits() {
+    let Some(mut metal) = metal_backend() else {
+        return;
+    };
+    for format in [QuantFormat::Q4K, QuantFormat::Q6K, QuantFormat::Q8Zero] {
+        assert_one_hot_decoder(&mut metal, format, 512);
+    }
+    assert_one_hot_decoder(&mut metal, QuantFormat::Q8Zero, 288);
+}
+
+fn assert_one_hot_decoder(
+    metal: &mut leone_metal::MetalBackend,
+    format: QuantFormat,
+    columns: usize,
+) {
+    let shape = QuantMatrix::new(33, columns, format).unwrap();
+    let bytes = seeded_quantized_matrix(shape);
+    let decoded = decode_rows(format, &bytes, shape.rows(), columns);
+    let weights = metal.upload(shape.layout().unwrap(), &bytes).unwrap();
+    let residual = upload_f32(metal, &vec![0.0; shape.rows()]);
+    let mut output = upload_f32(metal, &vec![91.0; shape.rows()]);
+    for column in 0..columns {
+        let mut values = vec![0.0; columns];
+        values[column] = 1.0;
+        let input = upload_f32(metal, &values);
+        let expected: Vec<_> = decoded
+            .chunks_exact(columns)
+            .map(|row| row[column])
+            .collect();
+        metal.gemv(&weights, &input, &mut output, shape).unwrap();
+        assert_decoder_bits(&read_f32(metal, &output, shape.rows()), &expected);
+        metal
+            .gemv_residual(&weights, &input, &residual, &mut output, shape)
+            .unwrap();
+        assert_decoder_bits(&read_f32(metal, &output, shape.rows()), &expected);
+    }
+}
+
+fn assert_decoder_bits(actual: &[f32], expected: &[f32]) {
+    assert_eq!(actual.len(), expected.len());
+    for (&actual, &expected) in actual.iter().zip(expected) {
+        if actual == 0.0 && expected == 0.0 {
+            continue;
+        }
+        assert_eq!(
+            actual.to_bits(),
+            expected.to_bits(),
+            "scalar decoder mismatch"
+        );
+    }
+}
+
+fn next_random(state: &mut u32) -> u32 {
+    *state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+    *state
+}
+
+fn seeded_quantized_matrix(shape: QuantMatrix) -> Vec<u8> {
+    let mut state = 0x514e_5453;
+    let mut bytes = vec![0; shape.layout().unwrap().bytes()];
+    for byte in &mut bytes {
+        *byte = (next_random(&mut state) >> 24) as u8;
+    }
+    for (index, block) in bytes
+        .chunks_exact_mut(shape.format().block_bytes())
+        .enumerate()
+    {
+        set_seeded_scales(block, shape.format(), index, &mut state);
+    }
+    bytes
+}
+
+fn set_seeded_scales(block: &mut [u8], format: QuantFormat, index: usize, state: &mut u32) {
+    // A nonzero mantissa excludes powers of two; these exponents keep every weight finite.
+    let bits = 0x2800 | (1 + next_random(state) % 1023) as u16;
+    let signed_bits = bits | (((index % 2) as u16) << 15);
+    match format {
+        QuantFormat::Q4K => {
+            block[..2].copy_from_slice(&bits.to_le_bytes());
+            let minimum = 0x2400 | (1 + next_random(state) % 1023) as u16;
+            block[2..4].copy_from_slice(&minimum.to_le_bytes());
+        }
+        QuantFormat::Q6K => {
+            block[208..].copy_from_slice(&bits.to_le_bytes());
+            block[192] = 0x81;
+            block[193] = 0x7f;
+        }
+        QuantFormat::Q8Zero => block[..2].copy_from_slice(&signed_bits.to_le_bytes()),
+    }
+}
+
+#[test]
+fn gemv_q8_zero_row_tails_match_fp64_oracle() {
+    let Some(mut metal) = metal_backend() else {
+        return;
+    };
+    for rows in [1, 7, 9, 257] {
+        for columns in [32, 288, 4_096, 4_128] {
+            let shape = QuantMatrix::new(rows, columns, QuantFormat::Q8Zero).unwrap();
+            let bytes = seeded_quantized_matrix(shape);
+            let decoded = decode_rows(shape.format(), &bytes, rows, columns);
+            let weights = metal.upload(shape.layout().unwrap(), &bytes).unwrap();
+            let input = cancellation_input(&decoded[..columns]);
+            assert_model_width_gemv(&mut metal, &weights, shape, &decoded, &input);
+            assert_model_width_residual(&mut metal, &weights, shape, &decoded, &input);
+        }
+    }
+}
+
+#[test]
+fn gemv_rows_are_bitwise_independent_of_batch() {
+    let Some(mut metal) = metal_backend() else {
+        return;
+    };
+    metal.set_research_batch_size();
+    for format in [QuantFormat::Q4K, QuantFormat::Q6K, QuantFormat::Q8Zero] {
+        for (rows, columns) in [(1, 256), (13, 512), (37, 4_096), (1_024, 512), (1_031, 512)] {
+            assert_batch_independence(&mut metal, QuantMatrix::new(rows, columns, format).unwrap());
+        }
+    }
+    assert_batch_independence(
+        &mut metal,
+        QuantMatrix::new(13, 4_128, QuantFormat::Q8Zero).unwrap(),
+    );
+}
+
+fn random_permutation(tokens: usize, state: &mut u32) -> Vec<usize> {
+    let mut order: Vec<_> = (0..tokens).collect();
+    for index in (1..tokens).rev() {
+        order.swap(index, next_random(state) as usize % (index + 1));
+    }
+    order
+}
+
+fn permuted_rows(values: &[f32], width: usize, order: &[usize]) -> Vec<f32> {
+    order
+        .iter()
+        .flat_map(|&row| values[row * width..(row + 1) * width].iter().copied())
+        .collect()
+}
+
+fn assert_batch_independence(metal: &mut leone_metal::MetalBackend, shape: QuantMatrix) {
+    let weights = metal
+        .upload(shape.layout().unwrap(), &seeded_quantized_matrix(shape))
+        .unwrap();
+    let inputs = seeded_values(23 * shape.columns(), 0x494e_4450);
+    let residuals = seeded_values(23 * shape.rows(), 0x5245_5344);
+    let mut state = 0x5045_524d;
+    for tokens in 1..=8 {
+        for _ in 0..2 {
+            let order = random_permutation(tokens, &mut state);
+            let input = permuted_rows(&inputs, shape.columns(), &order);
+            let residual = permuted_rows(&residuals, shape.rows(), &order);
+            assert_verify_independence(metal, &weights, shape, &input, &residual);
+        }
+    }
+    for tokens in [1, 7, 8, 9, 17, 23] {
+        assert_prefill_independence(metal, &weights, shape, &inputs[..tokens * shape.columns()]);
+    }
+}
+
+fn assert_verify_independence(
+    metal: &mut leone_metal::MetalBackend,
+    weights: &<leone_metal::MetalBackend as Backend>::Buffer,
+    shape: QuantMatrix,
+    inputs: &[f32],
+    residuals: &[f32],
+) {
+    let tokens = inputs.len() / shape.columns();
+    let input = upload_f32(metal, inputs);
+    let residual = upload_f32(metal, residuals);
+    let mut output = upload_f32(metal, &vec![91.0; tokens * shape.rows()]);
+    metal
+        .gemm_rows(weights, &input, &mut output, shape, tokens)
+        .unwrap();
+    let actual = read_f32(metal, &output, tokens * shape.rows());
+    metal
+        .gemm_rows_residual(weights, &input, &residual, &mut output, shape, tokens)
+        .unwrap();
+    let actual_residual = read_f32(metal, &output, tokens * shape.rows());
+    for (token, input) in inputs.chunks_exact(shape.columns()).enumerate() {
+        let range = token * shape.rows()..(token + 1) * shape.rows();
+        assert_research_row_decode(
+            metal,
+            weights,
+            shape,
+            input,
+            &residuals[range.clone()],
+            &actual[range.clone()],
+            &actual_residual[range],
+        );
+    }
+}
+
+fn assert_prefill_independence(
+    metal: &mut leone_metal::MetalBackend,
+    weights: &<leone_metal::MetalBackend as Backend>::Buffer,
+    shape: QuantMatrix,
+    inputs: &[f32],
+) {
+    let tokens = inputs.len() / shape.columns();
+    let head_dim = if shape.columns().is_multiple_of(64) {
+        64
+    } else {
+        32
+    };
+    let heads = shape.columns() / head_dim;
+    warm_prefill_support::prepare_decode_equivalent(
+        metal,
+        tokens,
+        512,
+        heads,
+        heads,
+        head_dim,
+        shape.columns(),
+        shape.rows(),
+        shape.rows(),
+    );
+    let input = upload_f32(metal, inputs);
+    let mut output = upload_f32(metal, &vec![91.0; tokens * shape.rows()]);
+    metal
+        .prefill_gemm(weights, &input, &mut output, shape, tokens)
+        .unwrap();
+    let actual = read_f32(metal, &output, tokens * shape.rows());
+    let indices: Vec<_> = (0..tokens).collect();
+    assert_prefill_matches_individual_gemv(metal, weights, shape, inputs, &actual, &indices);
+}
+
+#[test]
+fn gemv_all_packed_codes_match_scalar_decoder() {
+    let Some(mut metal) = metal_backend() else {
+        return;
+    };
+    for format in [QuantFormat::Q4K, QuantFormat::Q6K] {
+        assert_packed_code_gemv(&mut metal, format);
+    }
+}
+
+fn assert_packed_code_gemv(metal: &mut leone_metal::MetalBackend, format: QuantFormat) {
+    let shape = QuantMatrix::new(257, format.block_elements(), format).expect("packed-code shape");
+    let bytes = packed_code_rows(format, shape.rows());
+    let decoded = decode_rows(format, &bytes, shape.rows(), shape.columns());
+    let weights = metal.upload(shape.layout().unwrap(), &bytes).unwrap();
+    let mut output = metal
+        .allocate(BufferLayout::f32(shape.rows()).unwrap())
+        .unwrap();
+    for column in 0..shape.columns() {
+        let mut values = vec![0.0; shape.columns()];
+        values[column] = 1.0;
+        let input = upload_f32(metal, &values);
+        metal.gemv(&weights, &input, &mut output, shape).unwrap();
+        let actual = read_f32(metal, &output, shape.rows());
+        let expected = decoded
+            .chunks_exact(shape.columns())
+            .map(|row| row[column])
+            .collect::<Vec<_>>();
+        assert_close("packed-code GEMV", &actual, &expected, 0.0, 0.0);
+    }
+}
+
+// Every packed byte covers all 256 codes at each offset. Full blocks are not enumerated.
+fn packed_code_rows(format: QuantFormat, rows: usize) -> Vec<u8> {
+    let mut bytes = vec![0; rows * format.block_bytes()];
+    for (row, block) in bytes.chunks_exact_mut(format.block_bytes()).enumerate() {
+        match format {
+            QuantFormat::Q4K => fill_q4_code_block(block, row as u8),
+            QuantFormat::Q6K => fill_q6_code_block(block, row as u8),
+            QuantFormat::Q8Zero => {
+                set_f16(block, 0, 0.125);
+                block[2..].fill(row as u8);
+            }
+        }
+    }
+    bytes
+}
+
+fn fill_q4_code_block(block: &mut [u8], code: u8) {
+    set_f16(block, 0, 0.5);
+    set_f16(block, 2, 0.25);
+    for (offset, byte) in block[4..].iter_mut().enumerate() {
+        let rotation = if (4..8).contains(&offset) { 4 } else { 0 };
+        *byte = code.rotate_left(rotation) ^ (offset as u8).wrapping_mul(17);
+    }
+}
+
+fn fill_q6_code_block(block: &mut [u8], code: u8) {
+    for (offset, byte) in block[..128].iter_mut().enumerate() {
+        *byte = code ^ (offset as u8).wrapping_mul(17);
+    }
+    // The rotation varies the high quant bits independently of the low nibbles.
+    for (offset, byte) in block[128..192].iter_mut().enumerate() {
+        *byte = code.rotate_left(4) ^ (offset as u8).wrapping_mul(29);
+    }
+    for (offset, byte) in block[192..208].iter_mut().enumerate() {
+        *byte = code ^ (offset as u8).wrapping_mul(13);
+    }
+    set_f16(block, 208, 0.0625);
+}
+
+#[test]
+fn gemv_row_tails_match_fp64_oracle() {
+    let Some(mut metal) = metal_backend() else {
+        return;
+    };
+    for format in [QuantFormat::Q4K, QuantFormat::Q6K] {
+        for rows in [1, 7, 8, 9, 17, 257] {
+            for columns in [256, 768, 4_096] {
+                let shape = QuantMatrix::new(rows, columns, format).unwrap();
+                let bytes = quantized_matrix(format, rows, columns);
+                let decoded = decode_rows(format, &bytes, rows, columns);
+                let weights = metal.upload(shape.layout().unwrap(), &bytes).unwrap();
+                let input = cancellation_input(&decoded[..columns]);
+                assert_model_width_gemv(&mut metal, &weights, shape, &decoded, &input);
+                assert_model_width_residual(&mut metal, &weights, shape, &decoded, &input);
+            }
+        }
+    }
+}
 
 #[test]
 fn research_matrix_rows_match_fp64_and_individual_decode() {
@@ -56,13 +377,13 @@ fn assert_research_matrix(
         .allocate(BufferLayout::f32(residual_values.len()).unwrap())
         .unwrap();
     metal
-        .verify_gemv(&weights, &input, &mut output, shape, positions)
+        .gemm_rows(&weights, &input, &mut output, shape, positions)
         .expect("research GEMV");
     let actual = read_f32(metal, &output, residual_values.len());
     let poison = vec![91.0; residual_values.len()];
     let mut poisoned_output = upload_f32(metal, &poison);
     metal
-        .verify_gemv_residual(
+        .gemm_rows_residual(
             &weights,
             &input,
             &residual,
@@ -156,17 +477,14 @@ fn research_matrix_invalid_inputs_preserve_output() {
     let input = upload_f32(&mut metal, &seeded_values(COLUMNS, 0x494e_5054));
     let sentinel = vec![37.0; ROWS];
     let mut output = upload_f32(&mut metal, &sentinel);
-    assert!(metal
-        .verify_gemv(&weights, &input, &mut output, shape, 1)
-        .is_err());
     metal.set_research_batch_size();
     let zero_error = metal
-        .verify_gemv(&weights, &input, &mut output, shape, 0)
+        .gemm_rows(&weights, &input, &mut output, shape, 0)
         .expect_err("zero verifier positions must be rejected");
     assert_eq!(
         zero_error,
         BackendError::Zero {
-            field: "research positions"
+            field: "Metal verifier positions"
         }
     );
 
@@ -178,7 +496,7 @@ fn research_matrix_invalid_inputs_preserve_output() {
     let over_sentinel = vec![37.0; over_positions * ROWS];
     let mut over_output = upload_f32(&mut metal, &over_sentinel);
     let over_error = metal
-        .verify_gemv(
+        .gemm_rows(
             &weights,
             &over_input,
             &mut over_output,
@@ -189,8 +507,8 @@ fn research_matrix_invalid_inputs_preserve_output() {
     assert_eq!(
         over_error,
         BackendError::Operation {
-            operation: "run Metal research matrix operation",
-            message: "position count exceeds the research batch limit".to_owned(),
+            operation: "run Metal verifier matrix",
+            message: "position count exceeds the verifier limit".to_owned(),
         }
     );
     assert_eq!(
@@ -199,7 +517,7 @@ fn research_matrix_invalid_inputs_preserve_output() {
     );
     let short_residual = upload_f32(&mut metal, &[1.0]);
     assert!(metal
-        .verify_gemv_residual(&weights, &input, &short_residual, &mut output, shape, 1)
+        .gemm_rows_residual(&weights, &input, &short_residual, &mut output, shape, 1)
         .is_err());
     let actual = read_f32(&mut metal, &output, ROWS);
     assert_eq!(actual, sentinel);
@@ -435,7 +753,7 @@ fn assert_selected_rows(
     residual: Option<&[f32]>,
 ) {
     let columns = input.len();
-    let row_bytes = columns / 256 * format.block_bytes();
+    let row_bytes = columns / format.block_elements() * format.block_bytes();
     for &row in selected_rows {
         let start = row * row_bytes;
         let decoded = decode_rows(format, &weights_bytes[start..start + row_bytes], 1, columns);
@@ -727,6 +1045,13 @@ fn quantized_gemv_gemm_and_embedding_match_scalar_reference() {
         let metal_embedding_values = read_f32(&mut metal, &metal_embedding, COLUMNS);
         let cpu_batch_values = read_f32(&mut cpu, &cpu_batch, TOKENS * COLUMNS);
         let metal_batch_values = read_f32(&mut metal, &metal_batch, TOKENS * COLUMNS);
+        assert_embedding_capacity(
+            &mut metal,
+            &metal_weights,
+            shape,
+            &rows,
+            &metal_batch_values,
+        );
         assert_close(
             "CPU embedding reference",
             &cpu_embedding_values,
@@ -760,7 +1085,7 @@ fn quantized_gemv_gemm_and_embedding_match_scalar_reference() {
 
 #[cfg(target_os = "macos")]
 #[test]
-#[ignore = "requires a Q4_K or Q6_K GGUF model and a Metal GPU"]
+#[ignore = "requires a Q4_K, Q6_K, or Q8_0 GGUF model and a Metal GPU"]
 fn fullmodel_quantized_tensor_rows_match_scalar_reference() {
     let model = std::env::var_os("LEONE_METAL_MODEL")
         .map(PathBuf::from)
@@ -794,11 +1119,7 @@ fn assert_fullmodel_tensor_rows(
     let tensor = gguf
         .tensor(name)
         .unwrap_or_else(|| panic!("Metal model has no {name}"));
-    let format = match tensor.dtype {
-        GgmlType::Q4_K => QuantFormat::Q4K,
-        GgmlType::Q6_K => QuantFormat::Q6K,
-        dtype => panic!("{name} uses unsupported type {dtype}"),
-    };
+    let format = model_tensor_format(tensor.dtype, name);
     let columns = usize::try_from(tensor.shape[0]).expect("tensor columns fit usize");
     let rows = tensor
         .shape
@@ -856,8 +1177,18 @@ fn assert_fullmodel_tensor_rows(
     }
 }
 
+#[cfg(target_os = "macos")]
+fn model_tensor_format(dtype: GgmlType, name: &str) -> QuantFormat {
+    match dtype {
+        GgmlType::Q4_K => QuantFormat::Q4K,
+        GgmlType::Q6_K => QuantFormat::Q6K,
+        GgmlType::Q8_0 => QuantFormat::Q8Zero,
+        dtype => panic!("{name} uses unsupported type {dtype}"),
+    }
+}
+
 #[test]
-fn prefill_gemm_matches_fp64_oracle_at_token_boundaries() {
+fn decode_equivalent_prefill_matches_fp64_oracle_at_token_boundaries() {
     let Some(mut metal) = metal_backend() else {
         return;
     };
@@ -873,7 +1204,7 @@ fn prefill_gemm_matches_fp64_oracle_at_token_boundaries() {
 }
 
 #[test]
-fn prefill_gemm_matches_individual_gemv_at_token_boundaries() {
+fn decode_equivalent_prefill_matches_individual_gemv_at_token_boundaries() {
     let Some(mut metal) = metal_backend() else {
         return;
     };
@@ -894,11 +1225,12 @@ fn assert_prefill_case(
     exact_tokens: &[usize],
     salt: u8,
 ) {
-    assert!(
-        tokens < 16,
-        "the scalar reduction bound and bitwise GEMV check apply below the 16-token matrix tile"
-    );
     let shape = QuantMatrix::new(rows, columns, format).expect("matrix shape");
+    // Decode-equivalent numerics is the prefill mode whose contract is the GEMV order.
+    let heads = columns / 64;
+    warm_prefill_support::prepare_decode_equivalent(
+        metal, tokens, 512, heads, heads, 64, columns, rows, rows,
+    );
     let bytes = distinct_quantized_matrix(format, rows, columns, salt);
     let decoded = decode_rows(format, &bytes, rows, columns);
     let weights = metal.upload(shape.layout().unwrap(), &bytes).unwrap();
@@ -999,6 +1331,9 @@ fn simdgroup_prefill_matrix_matches_fp64_at_valid_tiles() {
         "the selected Metal device does not support the SIMD-group matrix prototype"
     );
     let cases = [
+        (1, 1, 256),
+        (5, 7, 4_096),
+        (33, 15, 768),
         (1, 16, 256),
         (31, 17, 512),
         (32, 31, 768),
@@ -1010,6 +1345,9 @@ fn simdgroup_prefill_matrix_matches_fp64_at_valid_tiles() {
         for &(rows, tokens, columns) in &cases {
             assert_simdgroup_prefill_case(&mut metal, format, rows, columns, tokens, salt);
         }
+    }
+    for &(rows, tokens, columns) in &[(65, 8, 32), (65, 9, 800), (33, 17, 4_128)] {
+        assert_simdgroup_prefill_case(&mut metal, QuantFormat::Q8Zero, rows, columns, tokens, 0x5d);
     }
 }
 
@@ -1047,6 +1385,65 @@ fn simdgroup_prefill_matrix_is_bitwise_stable_for_fixed_shape() {
             first = Some(actual);
         }
     }
+}
+
+#[test]
+#[ignore = "requires native Metal SIMD-group matrix support"]
+fn simdgroup_prefill_rows_are_bitwise_independent_of_chunking() {
+    let Some(mut metal) = metal_backend() else {
+        panic!("native Metal backend is required for the SIMD-group matrix chunk test");
+    };
+    assert!(
+        metal.device_info().supports_simdgroup_matrix,
+        "the selected Metal device does not support the SIMD-group matrix prototype"
+    );
+    for format in [QuantFormat::Q4K, QuantFormat::Q6K, QuantFormat::Q8Zero] {
+        assert_prefill_chunk_invariance(&mut metal, QuantMatrix::new(33, 768, format).unwrap());
+    }
+    assert_prefill_chunk_invariance(
+        &mut metal,
+        QuantMatrix::new(65, 800, QuantFormat::Q8Zero).unwrap(),
+    );
+}
+
+fn assert_prefill_chunk_invariance(metal: &mut leone_metal::MetalBackend, shape: QuantMatrix) {
+    let weights = metal
+        .upload(shape.layout().unwrap(), &seeded_quantized_matrix(shape))
+        .unwrap();
+    let chunks = [1, 7, 16, 17, 2, 15, 31, 32, 33];
+    let tokens = chunks.iter().sum::<usize>();
+    let inputs = seeded_values(tokens * shape.columns(), 0x4348_4e4b);
+    let whole = prefill_rows(metal, &weights, shape, &inputs);
+    let mut start = 0;
+    for chunk in chunks {
+        let input = &inputs[start * shape.columns()..(start + chunk) * shape.columns()];
+        let actual = prefill_rows(metal, &weights, shape, input);
+        let expected = &whole[start * shape.rows()..(start + chunk) * shape.rows()];
+        for (index, (&actual, &expected)) in actual.iter().zip(expected).enumerate() {
+            assert_eq!(
+                actual.to_bits(),
+                expected.to_bits(),
+                "{:?} chunk {chunk} at token {start} output {index}",
+                shape.format()
+            );
+        }
+        start += chunk;
+    }
+}
+
+fn prefill_rows(
+    metal: &mut leone_metal::MetalBackend,
+    weights: &<leone_metal::MetalBackend as Backend>::Buffer,
+    shape: QuantMatrix,
+    inputs: &[f32],
+) -> Vec<f32> {
+    let tokens = inputs.len() / shape.columns();
+    let input = upload_f32(metal, inputs);
+    let mut output = upload_f32(metal, &vec![91.0; tokens * shape.rows()]);
+    metal
+        .prefill_gemm(weights, &input, &mut output, shape, tokens)
+        .unwrap();
+    read_f32(metal, &output, tokens * shape.rows())
 }
 
 fn assert_simdgroup_prefill_case(
@@ -1109,18 +1506,20 @@ fn fp32_simdgroup_matrix_bound(weights: &[f32], input: &[f32]) -> f64 {
     gamma * absolute_terms + f64::EPSILON
 }
 
-fn quantized_cases() -> [(QuantFormat, Vec<u8>); 2] {
+fn quantized_cases() -> [(QuantFormat, Vec<u8>); 3] {
     [
         (QuantFormat::Q4K, q4_matrix(ROWS, COLUMNS / 256)),
         (QuantFormat::Q6K, q6_matrix(ROWS, COLUMNS / 256)),
+        (QuantFormat::Q8Zero, q8_zero_matrix(ROWS, COLUMNS)),
     ]
 }
 
 fn quantized_matrix(format: QuantFormat, rows: usize, columns: usize) -> Vec<u8> {
-    assert!(columns.is_multiple_of(256));
+    assert!(columns.is_multiple_of(format.block_elements()));
     match format {
         QuantFormat::Q4K => q4_matrix(rows, columns / 256),
         QuantFormat::Q6K => q6_matrix(rows, columns / 256),
+        QuantFormat::Q8Zero => q8_zero_matrix(rows, columns),
     }
 }
 
@@ -1133,15 +1532,19 @@ fn distinct_quantized_matrix(
     let mut matrix = quantized_matrix(format, rows, columns);
     for (block_index, block) in matrix.chunks_exact_mut(format.block_bytes()).enumerate() {
         let offset = salt.wrapping_add(block_index as u8);
-        let payload = match format {
-            QuantFormat::Q4K => &mut block[16..],
-            QuantFormat::Q6K => &mut block[..192],
-        };
-        for byte in payload {
+        for byte in quantized_payload(block, format) {
             *byte = byte.wrapping_add(offset);
         }
     }
     matrix
+}
+
+fn quantized_payload(block: &mut [u8], format: QuantFormat) -> &mut [u8] {
+    match format {
+        QuantFormat::Q4K => &mut block[16..],
+        QuantFormat::Q6K => &mut block[..192],
+        QuantFormat::Q8Zero => &mut block[2..],
+    }
 }
 
 fn q4_matrix(rows: usize, blocks_per_row: usize) -> Vec<u8> {
@@ -1199,4 +1602,95 @@ fn q6_matrix(rows: usize, blocks_per_row: usize) -> Vec<u8> {
         }
     }
     matrix
+}
+
+/// Checks the residual row GEMV bound on a backend without research batching.
+///
+/// The kernel has no compile-time row limit. `draft::verify_matrix` bounds
+/// positions to 1 through 8 in every batching mode.
+#[test]
+fn default_residual_rows_accept_eight_positions_and_reject_zero_and_nine() {
+    let Some(mut metal) = metal_backend() else {
+        return;
+    };
+    let shape = QuantMatrix::new(ROWS, COLUMNS, QuantFormat::Q4K).unwrap();
+    let weights = metal
+        .upload(shape.layout().unwrap(), &q4_matrix(ROWS, COLUMNS / 256))
+        .unwrap();
+    let limit = 8;
+    for (positions, expected) in [
+        (
+            0,
+            Some(BackendError::Zero {
+                field: "Metal verifier positions",
+            }),
+        ),
+        (limit, None),
+        (
+            limit + 1,
+            Some(BackendError::Operation {
+                operation: "run Metal verifier matrix",
+                message: "position count exceeds the verifier limit".to_owned(),
+            }),
+        ),
+    ] {
+        let rows = positions.max(1);
+        let input_values = seeded_values(rows * COLUMNS, 0x4c49_4d54);
+        let residual_values = seeded_values(rows * ROWS, 0x5245_5349);
+        let input = upload_f32(&mut metal, &input_values);
+        let residual = upload_f32(&mut metal, &residual_values);
+        let sentinel = vec![37.0; rows * ROWS];
+        let mut output = upload_f32(&mut metal, &sentinel);
+        let result =
+            metal.gemm_rows_residual(&weights, &input, &residual, &mut output, shape, positions);
+        let actual = read_f32(&mut metal, &output, rows * ROWS);
+        let Some(expected) = expected else {
+            result.expect("eight residual rows run without research batching");
+            for position in 0..positions {
+                let row_input =
+                    upload_f32(&mut metal, &input_values[position * COLUMNS..][..COLUMNS]);
+                let row_residual =
+                    upload_f32(&mut metal, &residual_values[position * ROWS..][..ROWS]);
+                let mut row_output = upload_f32(&mut metal, &[0.0; ROWS]);
+                metal
+                    .gemv_residual(&weights, &row_input, &row_residual, &mut row_output, shape)
+                    .unwrap();
+                let isolated = read_f32(&mut metal, &row_output, ROWS);
+                assert_eq!(
+                    float_bits(&actual[position * ROWS..][..ROWS]),
+                    float_bits(&isolated)
+                );
+            }
+            continue;
+        };
+        assert_eq!(result.unwrap_err(), expected);
+        assert_eq!(actual, sentinel);
+    }
+}
+
+fn assert_embedding_capacity(
+    metal: &mut leone_metal::MetalBackend,
+    weights: &leone_metal::MetalBuffer,
+    shape: QuantMatrix,
+    rows: &[u32],
+    expected: &[f32],
+) {
+    let mut capacity_rows = rows.to_vec();
+    capacity_rows.extend([u32::MAX; 2]);
+    let input = upload_u32(metal, &capacity_rows);
+    let sentinel = f32::from_bits(0x7fc0_2345);
+    let capacity_elements = capacity_rows.len() * shape.columns();
+    let mut output = upload_f32(metal, &vec![sentinel; capacity_elements]);
+    metal
+        .embed_gather_batch(weights, &input, &mut output, shape, rows.len())
+        .unwrap();
+    let actual = read_f32(metal, &output, capacity_elements);
+    bits_equal(&actual[..expected.len()], expected);
+    bits_equal(
+        &actual[expected.len()..],
+        &vec![sentinel; 2 * shape.columns()],
+    );
+    let mut actual_rows = vec![0; capacity_rows.len()];
+    metal.read_u32(&input, &mut actual_rows).unwrap();
+    assert_eq!(actual_rows, capacity_rows);
 }

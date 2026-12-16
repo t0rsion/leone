@@ -71,15 +71,12 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-build_info=$("$binary" --build-info)
 if [[ -n ${LEONE_CLIENT_BACKEND:-} ]]; then
   backend=$LEONE_CLIENT_BACKEND
-elif grep -q '"features":"[^"]*cuda' <<<"$build_info"; then
-  backend=cuda
-elif grep -q '"features":"[^"]*metal' <<<"$build_info"; then
+elif [[ $(uname -s) == Darwin ]]; then
   backend=metal
 else
-  backend=cpu
+  backend=cuda
 fi
 kv=${LEONE_CLIENT_KV:-f16}
 batch_size=${LEONE_CLIENT_BATCH_SIZE:-}
@@ -135,4 +132,5 @@ fi
 "$python" scripts/check-openai-client.py --binary "$binary" \
   --model "$model" \
   --base-url "http://127.0.0.1:$port/v1" --output "$output" \
-  --backend "$backend" --kv "$kv" --batch-size "$batch_size"
+  --backend "$backend" --kv "$kv" --batch-size "$batch_size" \
+  --max-choices "$batch_size"

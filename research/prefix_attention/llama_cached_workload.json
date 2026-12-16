@@ -32,7 +32,7 @@
     "n_seq_max": 8,
     "threads": 16,
     "kv_type": "f16",
-    "flash_attention": "auto",
+    "flash_attention": "off",
     "kv_unified": true,
     "swa_full": true
   },

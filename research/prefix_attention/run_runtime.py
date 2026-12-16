@@ -30,8 +30,6 @@ BINARY = TARGET / "release/prefix-attention-runtime-driver"
 MANIFEST = RESEARCH / "runtime_manifest.json"
 COMMON_SOURCES = [
     DRIVER / "Cargo.toml",
-    DRIVER / "build.rs",
-    DRIVER / "src/build_info.rs",
     DRIVER / "src/backend_adapter.rs",
     DRIVER / "Cargo.lock",
     ROOT / "Cargo.toml",
@@ -51,7 +49,6 @@ COMMON_SOURCES = [
     RESEARCH / "run_runtime.py",
     RESEARCH / "runner_support.py",
     RESEARCH / "runtime_build.py",
-    ROOT / "build-support/provenance.rs",
 ]
 BACKEND_SOURCES = {
     "cuda": [
@@ -59,6 +56,7 @@ BACKEND_SOURCES = {
         ROOT / "crates/leone-cuda/build.rs",
         *sorted((ROOT / "crates/leone-cuda/src").rglob("*.rs")),
         ROOT / "crates/leone-cuda/cuda/ie_cuda.cu",
+        *sorted((ROOT / "crates/leone-cuda/cuda").glob("*.cuh")),
     ],
     "metal": [
         ROOT / "crates/leone-metal/Cargo.toml",

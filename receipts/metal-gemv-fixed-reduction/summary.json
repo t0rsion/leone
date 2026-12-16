@@ -1,0 +1,249 @@
+{
+  "schema_version": "leone.metal-gemv-summary.v1",
+  "created_utc": "2026-10-11T02:09:58.894078+00:00",
+  "experiment_id": "metal-gemv-simdgroup-fixed-reduction",
+  "operations": [
+    {
+      "format": "q4_k",
+      "rows": 1,
+      "columns": 4096,
+      "samples_per_variant": {
+        "baseline": 45,
+        "candidate": 45
+      },
+      "wall_time_ns_median": {
+        "baseline": 203250,
+        "candidate": 253833
+      },
+      "candidate_to_baseline_ratio": 1.2488708487084872,
+      "maximum_ratio": null,
+      "passed": null
+    },
+    {
+      "format": "q4_k",
+      "rows": 4096,
+      "columns": 4096,
+      "samples_per_variant": {
+        "baseline": 45,
+        "candidate": 45
+      },
+      "wall_time_ns_median": {
+        "baseline": 1652667,
+        "candidate": 1653791
+      },
+      "candidate_to_baseline_ratio": 1.0006801128115947,
+      "maximum_ratio": 0.9,
+      "passed": false
+    },
+    {
+      "format": "q4_k",
+      "rows": 12288,
+      "columns": 4096,
+      "samples_per_variant": {
+        "baseline": 45,
+        "candidate": 45
+      },
+      "wall_time_ns_median": {
+        "baseline": 2921500,
+        "candidate": 3519167
+      },
+      "candidate_to_baseline_ratio": 1.2045753893547835,
+      "maximum_ratio": 0.9,
+      "passed": false
+    },
+    {
+      "format": "q6_k",
+      "rows": 1,
+      "columns": 4096,
+      "samples_per_variant": {
+        "baseline": 45,
+        "candidate": 45
+      },
+      "wall_time_ns_median": {
+        "baseline": 206958,
+        "candidate": 245292
+      },
+      "candidate_to_baseline_ratio": 1.1852259878815992,
+      "maximum_ratio": null,
+      "passed": null
+    },
+    {
+      "format": "q6_k",
+      "rows": 4096,
+      "columns": 4096,
+      "samples_per_variant": {
+        "baseline": 45,
+        "candidate": 45
+      },
+      "wall_time_ns_median": {
+        "baseline": 822750,
+        "candidate": 750125
+      },
+      "candidate_to_baseline_ratio": 0.9117289577635976,
+      "maximum_ratio": 1.03,
+      "passed": true
+    },
+    {
+      "format": "q6_k",
+      "rows": 12288,
+      "columns": 4096,
+      "samples_per_variant": {
+        "baseline": 45,
+        "candidate": 45
+      },
+      "wall_time_ns_median": {
+        "baseline": 2198750,
+        "candidate": 1964000
+      },
+      "candidate_to_baseline_ratio": 0.8932347924957362,
+      "maximum_ratio": 1.03,
+      "passed": true
+    }
+  ],
+  "model": [
+    {
+      "phase": "decode",
+      "samples_per_variant": {
+        "baseline": 9,
+        "candidate": 9
+      },
+      "wall_time_ns_median": {
+        "baseline": 10623965792,
+        "candidate": 10085518917
+      },
+      "candidate_to_baseline_ratio": 0.9493177137858013,
+      "maximum_ratio": 1.03,
+      "passed": true
+    },
+    {
+      "phase": "prefill",
+      "samples_per_variant": {
+        "baseline": 9,
+        "candidate": 9
+      },
+      "wall_time_ns_median": {
+        "baseline": 11673427292,
+        "candidate": 11768930792
+      },
+      "candidate_to_baseline_ratio": 1.0081812733836488,
+      "maximum_ratio": 1.03,
+      "passed": true
+    }
+  ],
+  "transcripts_match": true,
+  "performance_gates_pass": false,
+  "quality": "unverified",
+  "correctness": "Native scalar and bitwise test gates require separate validation.",
+  "receipts": [
+    {
+      "pair": 1,
+      "variant": "baseline",
+      "kind": "operations",
+      "receipt": "pair-1/baseline/operations/metal-profile-20261011T005210Z-4503-runtime.json",
+      "sha256": "f4c12c36d1587aaea516e17e24bb2b8707b78e8f1de73874e9e576471fd85d01",
+      "quality_receipt": "pair-1/baseline/operations/metal-profile-20261011T005210Z-4503-quality.json",
+      "quality_sha256": "9e5a33b4cf95c36bb360046531869edbe4c419eb6b78a2ff280a82c61ca12b32"
+    },
+    {
+      "pair": 1,
+      "variant": "baseline",
+      "kind": "model",
+      "receipt": "pair-1/baseline/model/metal-profile-20261011T005211Z-4505-runtime.json",
+      "sha256": "85d8f612f9d77be680b84f41946583e741a0b0348f639b69b1707ba9d78dc611",
+      "quality_receipt": "pair-1/baseline/model/metal-profile-20261011T005211Z-4505-quality.json",
+      "quality_sha256": "703d06d1898500418b5de903912cbd69e5c9a69fdd1e57d76d61736fa9bdb343"
+    },
+    {
+      "pair": 1,
+      "variant": "candidate",
+      "kind": "operations",
+      "receipt": "pair-1/candidate/operations/metal-profile-20261011T010358Z-4535-runtime.json",
+      "sha256": "2f06f75c2a9e90f12499f49ce180cc53d097b5d2074321cb37c4c77221c54920",
+      "quality_receipt": "pair-1/candidate/operations/metal-profile-20261011T010358Z-4535-quality.json",
+      "quality_sha256": "8070edcfe70fcb9c14ef2dae680e306cabe1422eae9b1d72afdd4615f4e73b91"
+    },
+    {
+      "pair": 1,
+      "variant": "candidate",
+      "kind": "model",
+      "receipt": "pair-1/candidate/model/metal-profile-20261011T010359Z-4537-runtime.json",
+      "sha256": "c357fd6d0b9fb117fcd4c6465e0ce99e6a56829c7a4cd237df0737d0e67fe825",
+      "quality_receipt": "pair-1/candidate/model/metal-profile-20261011T010359Z-4537-quality.json",
+      "quality_sha256": "12bd63c44e0c3a485d08a0e6cfdd1c5e63d5c6c31a0f144865ceaf24cbeb7009"
+    },
+    {
+      "pair": 2,
+      "variant": "candidate",
+      "kind": "operations",
+      "receipt": "pair-2/candidate/operations/metal-profile-20261011T011820Z-4558-runtime.json",
+      "sha256": "d187a24b12de2dd20ff88716f0cefa41808504191261130f4288901501d92790",
+      "quality_receipt": "pair-2/candidate/operations/metal-profile-20261011T011820Z-4558-quality.json",
+      "quality_sha256": "5d9c0136c4e00f026d8f523cf73c8e144fe3704a0be40f67a7ffc86cd6c93849"
+    },
+    {
+      "pair": 2,
+      "variant": "candidate",
+      "kind": "model",
+      "receipt": "pair-2/candidate/model/metal-profile-20261011T011821Z-4559-runtime.json",
+      "sha256": "c28864168c9c3ab515f6d2556baa2430caf0fc889eac5df98b679c33c18b6436",
+      "quality_receipt": "pair-2/candidate/model/metal-profile-20261011T011821Z-4559-quality.json",
+      "quality_sha256": "865fd5078dcac084728e8cbb4946d602d63206be0db260dae7807961f0437dc9"
+    },
+    {
+      "pair": 2,
+      "variant": "baseline",
+      "kind": "operations",
+      "receipt": "pair-2/baseline/operations/metal-profile-20261011T013443Z-4576-runtime.json",
+      "sha256": "f45132d1329befe0c28bd59af5e993e73155ea4a69a2d12652678eee309d564e",
+      "quality_receipt": "pair-2/baseline/operations/metal-profile-20261011T013443Z-4576-quality.json",
+      "quality_sha256": "1beec1adeeed31c63063bab5a9e17e33fdf7ac7a74904932969491a23378b2ca"
+    },
+    {
+      "pair": 2,
+      "variant": "baseline",
+      "kind": "model",
+      "receipt": "pair-2/baseline/model/metal-profile-20261011T013444Z-4577-runtime.json",
+      "sha256": "0c285d5ad48e53df9af553baa09278adc2bb55a04421a35b3cc38048c6af7010",
+      "quality_receipt": "pair-2/baseline/model/metal-profile-20261011T013444Z-4577-quality.json",
+      "quality_sha256": "0115e47041d7b16de0e9879fc9bb1bb58b0b830771e2c7dd50dce49901d1c3cf"
+    },
+    {
+      "pair": 3,
+      "variant": "baseline",
+      "kind": "operations",
+      "receipt": "pair-3/baseline/operations/metal-profile-20261011T014149Z-4654-runtime.json",
+      "sha256": "599a3aadefc7fd6b27ea5b047787e12b6e58ea4b6b7847c1fd073aa5bcaadda7",
+      "quality_receipt": "pair-3/baseline/operations/metal-profile-20261011T014149Z-4654-quality.json",
+      "quality_sha256": "f9a378571e22675f884b5f7c5cc674e928f72a72f5abfc8755777b7e0b544689"
+    },
+    {
+      "pair": 3,
+      "variant": "baseline",
+      "kind": "model",
+      "receipt": "pair-3/baseline/model/metal-profile-20261011T014150Z-4655-runtime.json",
+      "sha256": "1416f43147510818f236d1b5c12e69e3b2fd9b5b968e875b7ab6620415ef12f8",
+      "quality_receipt": "pair-3/baseline/model/metal-profile-20261011T014150Z-4655-quality.json",
+      "quality_sha256": "d972fcc3e0c7c75a88210a6adfd4c9bd62943731dbfd411c06a7094269bfce63"
+    },
+    {
+      "pair": 3,
+      "variant": "candidate",
+      "kind": "operations",
+      "receipt": "pair-3/candidate/operations/metal-profile-20261011T015625Z-4675-runtime.json",
+      "sha256": "4694950610764f13fe8823f25acacee374cab46a0fd546bb868995a86e8607ea",
+      "quality_receipt": "pair-3/candidate/operations/metal-profile-20261011T015625Z-4675-quality.json",
+      "quality_sha256": "0b6fe22e17d09f8b77ba261d1d3626066033bfecb8ef3d9c857bb94babb500d7"
+    },
+    {
+      "pair": 3,
+      "variant": "candidate",
+      "kind": "model",
+      "receipt": "pair-3/candidate/model/metal-profile-20261011T015625Z-4676-runtime.json",
+      "sha256": "46b72031bb82b6b00d5f75c63db0b4a60f101b7bca3b89ee4adaa91f02303c90",
+      "quality_receipt": "pair-3/candidate/model/metal-profile-20261011T015625Z-4676-quality.json",
+      "quality_sha256": "639564d9909d0586989eab0a652cfb1a21dd5918d0f1430961452e6a701aa462"
+    }
+  ],
+  "plan_sha256": "c09f83ce93efc9111bccdbf5376d543a3d833eb5d77210b43015f3079f00484d",
+  "summary_script_sha256": "05edda4a4fed4fbb8b7e7fda62f246c9d2c667f07ba00367f862fe3b4817a543"
+}

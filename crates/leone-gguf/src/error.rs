@@ -68,6 +68,12 @@ pub enum Error {
     OverlappingTensors { first: String, second: String },
     #[error("GGUF has no tensor named {0:?}")]
     TensorNotFound(String),
+    #[error("GGUF changed while verified model bytes were read")]
+    ChangedDuringVerifiedRead,
+    #[error("GGUF verified identity requires every tensor to be read in full")]
+    IncompleteVerifiedRead,
+    #[error("GGUF verified identity does not support partial tensor reads")]
+    PartialVerifiedRead,
 }
 
 /// A result returned by the GGUF import layer.

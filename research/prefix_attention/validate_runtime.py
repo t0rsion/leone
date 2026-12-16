@@ -561,6 +561,10 @@ def check_receipt_source(receipt: dict[str, Any], workload_file: Path, workload:
     require(receipt["workload"]["manifest_sha256"] == sha256_file(workload_file), "oracle workload hash differs from the workload")
     require(receipt["engine"]["requested_backend"] == "cpu" and receipt["engine"]["device"]["backend"] == "cpu",
             "the oracle must run on the llama.cpp CPU backend")
+    context = receipt["engine"].get("context")
+    requested = context.get("requested") if isinstance(context, dict) else None
+    require(isinstance(requested, dict) and requested.get("flash_attention") == workload.context.flash_attention == "off",
+            "the CPU oracle requires flash attention off")
     require(receipt["provenance"]["plan_sha256"] == hashlib.sha256(cached.encode_plan(workload)).hexdigest(),
             "oracle plan hash differs from the workload")
     vocab = receipt["engine"]["model"]["vocab"]

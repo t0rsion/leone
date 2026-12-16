@@ -1,6 +1,7 @@
 use crate::scheduler::{
-    AdmissionOutcome, ContinuousScheduler, Dispatch, DispatchKind, QuantumCompletion, RequestId,
-    RequestSpec, RequestStatus, SchedulerError, SchedulerPolicy,
+    AdmissionOutcome, ContinuousScheduler, Dispatch, DispatchKind, PrefillChunking,
+    QuantumCompletion, RequestGroup, RequestId, RequestSpec, RequestStatus, SchedulerError,
+    SchedulerPolicy, SessionMemoryReservation,
 };
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -48,6 +49,13 @@ impl QuantumOutput {
     }
 }
 
+/// The executor's measured duration of a request's last prefill dispatch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PrefillTiming {
+    NotMeasured,
+    Measured(u64),
+}
+
 /// Executes bounded inference quanta selected by the service scheduler.
 pub trait QuantumExecutor {
     type Request;
@@ -55,6 +63,14 @@ pub trait QuantumExecutor {
 
     /// Creates executor state after the scheduler admits a request.
     fn begin(&mut self, request_id: RequestId, request: &Self::Request) -> Result<(), Self::Error>;
+
+    /// Creates executor state under the scheduler's memory reservation.
+    fn begin_with_reservation(
+        &mut self,
+        request_id: RequestId,
+        request: &Self::Request,
+        reservation: Option<SessionMemoryReservation>,
+    ) -> Result<(), Self::Error>;
 
     /// Executes at most `token_budget` tokens for one admitted request.
     fn execute(
@@ -84,6 +100,13 @@ pub trait QuantumExecutor {
             .collect()
     }
 
+    /// Returns the duration of the last prefill dispatch run for this request.
+    ///
+    /// The executor measures the duration in nanoseconds. The default is `NotMeasured`.
+    fn prefill_elapsed_ns(&self, _request_id: RequestId) -> PrefillTiming {
+        PrefillTiming::NotMeasured
+    }
+
     /// Releases executor state after any terminal scheduler result.
     fn finish(&mut self, request_id: RequestId, status: RequestStatus) -> Result<(), Self::Error>;
 
@@ -104,7 +127,9 @@ pub enum ServiceError<E: Error + Send + Sync + 'static> {
     #[error("scheduler failed: {0}")]
     Scheduler(#[from] SchedulerError),
     #[error("quantum executor failed: {0}")]
-    Executor(E),
+    Executor(#[source] E),
+    #[error("group has {expected} members but received {actual} requests")]
+    GroupRequestCount { expected: usize, actual: usize },
     #[error("executor returned {emitted} tokens with a budget of {budget}")]
     ExecutorBudget { emitted: usize, budget: u32 },
     #[error("executor returned {actual} outputs for a batch of {expected}")]
@@ -141,12 +166,44 @@ pub struct ServiceQuantum {
     pub tokens: Vec<u32>,
 }
 
+/// The largest interval between consecutive decode dispatches for one request.
+///
+/// The interval includes the request's own step time. Fewer than two dispatches
+/// produce `NotObserved`; simultaneous dispatch timestamps produce `Observed(0)`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum DecodeGap {
+    #[default]
+    NotObserved,
+    Observed(u64),
+}
+
+#[derive(Debug, Default)]
+struct DecodeTiming {
+    last_dispatch_ns: Option<u64>,
+    max_gap_ns: DecodeGap,
+}
+
+impl DecodeTiming {
+    fn record(&mut self, now_ns: u64) {
+        if let Some(previous) = self.last_dispatch_ns {
+            let gap = now_ns.saturating_sub(previous);
+            self.max_gap_ns = DecodeGap::Observed(match self.max_gap_ns {
+                DecodeGap::NotObserved => gap,
+                DecodeGap::Observed(maximum) => maximum.max(gap),
+            });
+        }
+        self.last_dispatch_ns = Some(now_ns);
+    }
+}
+
 /// Connects bounded admission and scheduling to a quantum executor.
 #[derive(Debug)]
 pub struct ScheduledService<E: QuantumExecutor> {
     scheduler: ContinuousScheduler,
     executor: E,
     outputs: BTreeMap<RequestId, Vec<u32>>,
+    retain_output_history: bool,
+    decode_timing: BTreeMap<RequestId, DecodeTiming>,
     finish_error: Option<ServiceError<E::Error>>,
 }
 
@@ -156,8 +213,51 @@ impl<E: QuantumExecutor> ScheduledService<E> {
             scheduler: ContinuousScheduler::new(policy)?,
             executor,
             outputs: BTreeMap::new(),
+            retain_output_history: true,
+            decode_timing: BTreeMap::new(),
             finish_error: None,
         })
+    }
+
+    /// Creates a service that returns each tick's quanta without retaining token history.
+    ///
+    /// [Self::output] always returns `None` for this service.
+    pub fn new_without_output_history(
+        policy: SchedulerPolicy,
+        executor: E,
+    ) -> Result<Self, SchedulerError> {
+        let mut service = Self::new(policy, executor)?;
+        service.retain_output_history = false;
+        Ok(service)
+    }
+
+    /// Selects prefill chunking without changing admission policy literals.
+    pub fn with_prefill_chunking(
+        mut self,
+        chunking: PrefillChunking,
+    ) -> Result<Self, SchedulerError> {
+        self.scheduler = self.scheduler.with_prefill_chunking(chunking)?;
+        Ok(self)
+    }
+
+    /// Returns the maximum decode dispatch gap, including the request's own step time.
+    ///
+    /// Unknown and pruned requests return `NotObserved`.
+    pub fn max_decode_gap_ns(&self, request_id: RequestId) -> DecodeGap {
+        self.decode_timing
+            .get(&request_id)
+            .map_or(DecodeGap::NotObserved, |timing| timing.max_gap_ns)
+    }
+
+    fn record_decode_dispatches(&mut self, dispatches: &[Dispatch]) {
+        for dispatch in dispatches {
+            if dispatch.kind == DispatchKind::Decode {
+                self.decode_timing
+                    .entry(dispatch.request_id)
+                    .or_default()
+                    .record(dispatch.dispatch_ns);
+            }
+        }
     }
 
     /// Admits a request and creates executor state only after admission passes.
@@ -170,14 +270,70 @@ impl<E: QuantumExecutor> ScheduledService<E> {
         let request_id = spec.id;
         let outcome = self.scheduler.admit(spec, now_ns)?;
         if matches!(outcome, AdmissionOutcome::Admitted { .. }) {
-            if let Err(error) = self.executor.begin(request_id, request) {
+            if let Err(error) = self.begin_admitted(request_id, request) {
                 // Admission reserved KV. Release it if the executor cannot start.
                 self.scheduler.cancel(request_id)?;
                 return Err(ServiceError::Executor(error));
             }
-            self.outputs.insert(request_id, Vec::new());
         }
         Ok(outcome)
+    }
+
+    /// Admits a group before creating executor state for any member.
+    ///
+    /// A failed begin cancels the group and finishes members whose begin succeeded.
+    /// Cleanup errors do not replace the begin error.
+    pub fn admit_group(
+        &mut self,
+        group: &RequestGroup,
+        requests: &[E::Request],
+        now_ns: u64,
+    ) -> Result<AdmissionOutcome, ServiceError<E::Error>> {
+        if requests.len() != group.members.len() {
+            return Err(ServiceError::GroupRequestCount {
+                expected: group.members.len(),
+                actual: requests.len(),
+            });
+        }
+        let outcome = self.scheduler.admit_group(group, now_ns)?;
+        if matches!(outcome, AdmissionOutcome::Admitted { .. }) {
+            self.begin_group(group, requests)?;
+        }
+        Ok(outcome)
+    }
+
+    fn begin_group(
+        &mut self,
+        group: &RequestGroup,
+        requests: &[E::Request],
+    ) -> Result<(), ServiceError<E::Error>> {
+        for (index, (member, request)) in group.members.iter().zip(requests).enumerate() {
+            if let Err(error) = self.begin_admitted(member.id, request) {
+                self.scheduler
+                    .cancel_group(group.id)
+                    .expect("newly admitted group exists");
+                for begun in &group.members[..index] {
+                    let _ = self.executor.finish(begun.id, RequestStatus::Cancelled);
+                    self.outputs.remove(&begun.id);
+                }
+                return Err(ServiceError::Executor(error));
+            }
+        }
+        Ok(())
+    }
+
+    fn begin_admitted(
+        &mut self,
+        request_id: RequestId,
+        request: &E::Request,
+    ) -> Result<(), E::Error> {
+        let reservation = self.scheduler.memory_reservation(request_id);
+        self.executor
+            .begin_with_reservation(request_id, request, reservation)?;
+        if self.retain_output_history {
+            self.outputs.insert(request_id, Vec::new());
+        }
+        Ok(())
     }
 
     /// Executes one scheduler-selected quantum.
@@ -211,8 +367,9 @@ impl<E: QuantumExecutor> ScheduledService<E> {
         if dispatches.is_empty() {
             return self.finish_error.take().map_or_else(|| Ok(Vec::new()), Err);
         }
+        self.record_decode_dispatches(&dispatches);
         let result = self
-            .execute_batch_outputs(&dispatches)
+            .execute_validated_batch(&dispatches)
             .and_then(|outputs| self.commit_batch(dispatches, outputs));
         let finish_error = self.finish_error.take();
         match result {
@@ -238,7 +395,7 @@ impl<E: QuantumExecutor> ScheduledService<E> {
         }
     }
 
-    fn execute_batch_outputs(
+    fn execute_validated_batch(
         &mut self,
         dispatches: &[crate::scheduler::Dispatch],
     ) -> Result<Vec<QuantumOutput>, ServiceError<E::Error>> {
@@ -331,36 +488,22 @@ impl<E: QuantumExecutor> ScheduledService<E> {
         dispatch: crate::scheduler::Dispatch,
         output: QuantumOutput,
     ) -> Result<ServiceQuantum, ServiceError<E::Error>> {
-        if output.tokens.len() > usize::try_from(dispatch.token_budget).unwrap_or(usize::MAX) {
-            return self.reject_quantum(
-                dispatch,
-                ServiceError::ExecutorBudget {
-                    emitted: output.tokens.len(),
-                    budget: dispatch.token_budget,
-                },
-            );
-        }
-        if let Some(error) = invalid_output_for_dispatch(dispatch, &output) {
-            return self.reject_quantum(dispatch, error);
-        }
         if output.cancelled {
             self.scheduler.cancel(dispatch.request_id)?;
         }
         let emitted_tokens = u32::try_from(output.tokens.len())
             .expect("an output within a u32 token budget fits u32");
-        let progress_tokens = quantum_progress(dispatch, &output);
-        let prefill_ready = output.prefill.is_some_and(|progress| progress.ready);
-        let completion = self.scheduler.complete_quantum_with_progress(
-            dispatch.request_id,
-            emitted_tokens,
-            progress_tokens,
-            prefill_ready,
-            output.eos,
-        )?;
-        self.outputs
-            .get_mut(&dispatch.request_id)
-            .expect("an admitted request has an output")
-            .extend_from_slice(&output.tokens);
+        let progress_tokens = output
+            .prefill
+            .map_or(emitted_tokens, |progress| progress.processed_tokens);
+        let completion =
+            self.complete_progress(dispatch, &output, emitted_tokens, progress_tokens)?;
+        if self.retain_output_history {
+            self.outputs
+                .get_mut(&dispatch.request_id)
+                .expect("an admitted request has an output")
+                .extend_from_slice(&output.tokens);
+        }
         if completion.status.is_terminal() {
             if let Err(error) = self.executor.finish(dispatch.request_id, completion.status) {
                 self.remember_finish_error(error);
@@ -369,21 +512,37 @@ impl<E: QuantumExecutor> ScheduledService<E> {
         Ok(ServiceQuantum {
             completion,
             kind: dispatch.kind,
-            progress_tokens: quantum_progress(dispatch, &output),
+            progress_tokens,
             tokens: output.tokens,
         })
     }
 
-    fn reject_quantum<T>(
+    fn complete_progress(
         &mut self,
-        dispatch: crate::scheduler::Dispatch,
-        error: ServiceError<E::Error>,
-    ) -> Result<T, ServiceError<E::Error>> {
-        let status = self.scheduler.abort_quantum(dispatch.request_id)?;
-        if let Err(finish_error) = self.executor.finish(dispatch.request_id, status) {
-            self.remember_finish_error(finish_error);
+        dispatch: Dispatch,
+        output: &QuantumOutput,
+        emitted_tokens: u32,
+        progress_tokens: u32,
+    ) -> Result<QuantumCompletion, SchedulerError> {
+        if dispatch.kind == DispatchKind::Prefill {
+            if let PrefillTiming::Measured(elapsed_ns) =
+                self.executor.prefill_elapsed_ns(dispatch.request_id)
+            {
+                return self.scheduler.complete_prefill(
+                    dispatch.request_id,
+                    progress_tokens,
+                    output.prefill.is_some_and(|progress| progress.ready),
+                    elapsed_ns,
+                );
+            }
         }
-        Err(error)
+        self.scheduler.complete_quantum_with_progress(
+            dispatch.request_id,
+            emitted_tokens,
+            progress_tokens,
+            output.prefill.is_some_and(|progress| progress.ready),
+            output.eos,
+        )
     }
 
     /// Cancels a request.
@@ -411,14 +570,17 @@ impl<E: QuantumExecutor> ScheduledService<E> {
     ///
     /// Callers must consume terminal results before pruning.
     pub fn prune_terminal(&mut self) {
-        self.outputs.retain(|id, _| {
+        let is_active = |id: &RequestId| {
             self.scheduler
                 .status(*id)
                 .is_some_and(|status| !status.is_terminal())
-        });
+        };
+        self.outputs.retain(|id, _| is_active(id));
+        self.decode_timing.retain(|id, _| is_active(id));
         self.scheduler.prune_terminal();
     }
 
+    /// Returns the retained decode tokens for a request before pruning.
     pub fn output(&self, request_id: RequestId) -> Option<&[u32]> {
         self.outputs.get(&request_id).map(Vec::as_slice)
     }
@@ -524,613 +686,5 @@ fn invalid_decode_output<E: Error + Send + Sync + 'static>(
     None
 }
 
-fn quantum_progress(dispatch: Dispatch, output: &QuantumOutput) -> u32 {
-    match dispatch.kind {
-        DispatchKind::Prefill => output
-            .prefill
-            .map_or(0, |progress| progress.processed_tokens),
-        DispatchKind::Decode => u32::try_from(output.tokens.len()).unwrap_or(u32::MAX),
-    }
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::fmt;
-
-    #[test]
-    fn terminal_pruning_preserves_live_requests_and_statistics() {
-        let executor = IsolatedExecutor::new(BTreeMap::from([(RequestId(1), vec![1])]));
-        let mut service = ScheduledService::new(policy(), executor).unwrap();
-        service.admit(spec(1), &RequestId(1), 0).unwrap();
-        service.prune_terminal();
-        assert!(service.status(RequestId(1)).is_some());
-        while service.has_runnable_requests() {
-            service.tick(0).unwrap();
-        }
-        let stats = service.scheduler().stats();
-        service.prune_terminal();
-        assert!(service.status(RequestId(1)).is_none());
-        assert!(service.output(RequestId(1)).is_none());
-        assert_eq!(service.scheduler().stats(), stats);
-    }
-
-    #[test]
-    fn scheduled_executor_matches_every_isolated_stream() {
-        let streams = BTreeMap::from([
-            (RequestId(1), vec![1, 2, 3, 4, 5, 6, 7]),
-            (RequestId(2), vec![10, 11, 12, 13, 14]),
-            (RequestId(3), vec![20, 21, 22, 23, 24, 25]),
-        ]);
-        let executor = IsolatedExecutor::new(streams.clone());
-        let mut service = ScheduledService::new(policy(), executor).unwrap();
-        for id in 1..=3 {
-            service.admit(spec(id), &RequestId(id), 0).unwrap();
-        }
-        let mut now = 0;
-        while service.has_runnable_requests() {
-            service.tick(now).unwrap().unwrap();
-            now += 1;
-        }
-        for (id, expected) in streams {
-            assert_eq!(service.status(id), Some(RequestStatus::Finished));
-            assert_eq!(service.output(id), Some(expected.as_slice()));
-        }
-        assert_eq!(service.executor().finished.len(), 3);
-    }
-
-    #[test]
-    fn one_tick_commits_a_selected_request_batch() {
-        let streams = BTreeMap::from([
-            (RequestId(1), vec![1, 2]),
-            (RequestId(2), vec![3, 4]),
-            (RequestId(3), vec![5, 6]),
-        ]);
-        let executor = IsolatedExecutor::new(streams);
-        let mut service = ScheduledService::new(policy(), executor).unwrap();
-        for id in 1..=3 {
-            service.admit(spec(id), &RequestId(id), 0).unwrap();
-        }
-        let completed = service.tick_batch(0).unwrap();
-        assert_eq!(completed.len(), 3);
-        assert_eq!(service.scheduler().stats().dispatched_batches, 1);
-        assert_eq!(service.scheduler().stats().max_batch_width, 3);
-    }
-
-    #[test]
-    fn one_finish_error_does_not_abort_other_terminal_batch_peers() {
-        let streams = BTreeMap::from([(RequestId(1), vec![1]), (RequestId(2), vec![2])]);
-        let mut executor = IsolatedExecutor::new(streams);
-        executor.finish_error = Some(RequestId(1));
-        let mut service = ScheduledService::new(policy(), executor).unwrap();
-        let mut first = spec(1);
-        first.prefix_reused_tokens = first.prompt_tokens;
-        let mut second = spec(2);
-        second.prefix_reused_tokens = second.prompt_tokens;
-        service.admit(first, &RequestId(1), 0).unwrap();
-        service.admit(second, &RequestId(2), 0).unwrap();
-
-        assert!(service.tick_batch(0).is_err());
-        assert_eq!(service.status(RequestId(1)), Some(RequestStatus::Finished));
-        assert_eq!(service.status(RequestId(2)), Some(RequestStatus::Finished));
-        assert_eq!(service.executor().finished.len(), 2);
-        assert_eq!(service.executor().finish_calls.len(), 2);
-        assert_eq!(service.output(RequestId(1)), Some([1].as_slice()));
-        assert_eq!(service.output(RequestId(2)), Some([2].as_slice()));
-    }
-
-    #[test]
-    fn dispatch_expiration_finishes_executor_before_pruning() {
-        let executor = IsolatedExecutor::new(BTreeMap::from([(RequestId(1), vec![1, 2])]));
-        let mut service = ScheduledService::new(policy(), executor).unwrap();
-        let mut request = spec(1);
-        request.deadline_ns = Some(1);
-        service.admit(request, &RequestId(1), 0).unwrap();
-
-        assert!(service.tick(1).unwrap().is_none());
-        assert_eq!(
-            service.status(RequestId(1)),
-            Some(RequestStatus::DeadlineExpired)
-        );
-        assert_eq!(
-            service.executor().finished.get(&RequestId(1)),
-            Some(&RequestStatus::DeadlineExpired)
-        );
-        assert_eq!(service.executor().finish_calls, vec![RequestId(1)]);
-        assert_eq!(service.executor().finish_at_calls, vec![(RequestId(1), 1)]);
-        service.prune_terminal();
-        assert!(service.status(RequestId(1)).is_none());
-    }
-
-    #[test]
-    fn executor_state_is_not_created_for_overload() {
-        let mut selected = policy();
-        selected.max_active_requests = 1;
-        let executor = IsolatedExecutor::new(BTreeMap::from([
-            (RequestId(1), vec![1]),
-            (RequestId(2), vec![2]),
-        ]));
-        let mut service = ScheduledService::new(selected, executor).unwrap();
-        assert!(matches!(
-            service.admit(spec(1), &RequestId(1), 0).unwrap(),
-            AdmissionOutcome::Admitted { .. }
-        ));
-        assert!(matches!(
-            service.admit(spec(2), &RequestId(2), 0).unwrap(),
-            AdmissionOutcome::Rejected { .. }
-        ));
-        assert_eq!(service.executor().positions.len(), 1);
-    }
-
-    #[test]
-    fn executor_cancellation_stops_at_the_quantum_boundary() {
-        let executor =
-            IsolatedExecutor::new(BTreeMap::from([(RequestId(1), vec![1, 2, 3, 4, 5, 6])]));
-        let mut service = ScheduledService::new(policy(), executor).unwrap();
-        let mut request = spec(1);
-        request.prefix_reused_tokens = request.prompt_tokens;
-        service.admit(request, &RequestId(1), 0).unwrap();
-        service.executor.cancel_next = Some(RequestId(1));
-        let quantum = service.tick(0).unwrap().unwrap();
-        assert_eq!(quantum.completion.status, RequestStatus::Cancelled);
-        assert_eq!(quantum.tokens.len(), 2);
-        assert_eq!(service.scheduler().reserved_kv_bytes(), 0);
-    }
-
-    #[test]
-    fn malformed_batch_aborts_every_selected_request() {
-        for fault in [BatchFault::MissingOutput, BatchFault::OverBudget] {
-            let streams =
-                BTreeMap::from([(RequestId(1), vec![1, 2, 3]), (RequestId(2), vec![4, 5, 6])]);
-            let mut executor = IsolatedExecutor::new(streams);
-            executor.batch_fault = Some(fault);
-            let mut service = ScheduledService::new(policy(), executor).unwrap();
-            for id in 1..=2 {
-                service.admit(spec(id), &RequestId(id), 0).unwrap();
-            }
-
-            assert!(service.tick_batch(0).is_err());
-            assert_eq!(service.status(RequestId(1)), Some(RequestStatus::Cancelled));
-            assert_eq!(service.status(RequestId(2)), Some(RequestStatus::Cancelled));
-            assert_eq!(service.scheduler().reserved_kv_bytes(), 0);
-        }
-    }
-
-    #[test]
-    fn abort_batch_cleans_owned_requests_after_an_unknown_dispatch() {
-        let executor = IsolatedExecutor::new(BTreeMap::from([(RequestId(2), vec![2])]));
-        let mut service = ScheduledService::new(policy(), executor).unwrap();
-        service.admit(spec(2), &RequestId(2), 0).unwrap();
-        let owned = service.scheduler.dispatch_batch(0, 1).unwrap()[0];
-        let unknown = crate::scheduler::Dispatch {
-            request_id: RequestId(99),
-            ..owned
-        };
-
-        assert!(service.abort_batch(&[unknown, owned]).is_err());
-        assert_eq!(service.status(RequestId(2)), Some(RequestStatus::Cancelled));
-        assert_eq!(service.executor().finish_calls, vec![RequestId(2)]);
-        assert_eq!(service.scheduler().reserved_kv_bytes(), 0);
-    }
-
-    #[test]
-    fn prefill_progress_interleaves_with_decode_and_stays_nonterminal() {
-        let executor = PrefillExecutor::new();
-        let mut service = ScheduledService::new(policy(), executor).unwrap();
-        service
-            .admit(
-                RequestSpec {
-                    id: RequestId(1),
-                    arrival_ns: 0,
-                    prompt_tokens: 0,
-                    prefix_reused_tokens: 0,
-                    max_output_tokens: 4,
-                    priority: 1,
-                    deadline_ns: None,
-                },
-                &PrefillRequest::new(0, vec![1, 2, 3, 4]),
-                0,
-            )
-            .unwrap();
-        service
-            .admit(
-                RequestSpec {
-                    id: RequestId(2),
-                    arrival_ns: 0,
-                    prompt_tokens: 6,
-                    prefix_reused_tokens: 0,
-                    max_output_tokens: 2,
-                    priority: 1,
-                    deadline_ns: None,
-                },
-                &PrefillRequest::new(6, vec![9, 10]),
-                0,
-            )
-            .unwrap();
-
-        let first = service.tick_batch(0).unwrap();
-        assert_eq!(first.len(), 2);
-        assert!(first.iter().any(|quantum| {
-            quantum.completion.request_id == RequestId(2)
-                && quantum.kind == DispatchKind::Prefill
-                && quantum.tokens.is_empty()
-                && quantum.progress_tokens == 4
-                && quantum.completion.status == RequestStatus::Queued
-        }));
-        assert!(first.iter().any(|quantum| {
-            quantum.completion.request_id == RequestId(1) && quantum.kind == DispatchKind::Decode
-        }));
-
-        let second = service.tick_batch(1).unwrap();
-        assert!(second.iter().any(|quantum| {
-            quantum.completion.request_id == RequestId(2)
-                && quantum.kind == DispatchKind::Prefill
-                && quantum.progress_tokens == 2
-        }));
-        assert_eq!(service.scheduler().stats().prefill_chunks, 2);
-        assert_eq!(service.scheduler().stats().prefill_tokens, 6);
-    }
-
-    #[test]
-    fn malformed_prefill_transition_cancels_the_selected_request() {
-        let mut executor = PrefillExecutor::new();
-        executor.malformed = true;
-        let mut service = ScheduledService::new(policy(), executor).unwrap();
-        service
-            .admit(
-                RequestSpec {
-                    id: RequestId(1),
-                    arrival_ns: 0,
-                    prompt_tokens: 2,
-                    prefix_reused_tokens: 0,
-                    max_output_tokens: 2,
-                    priority: 1,
-                    deadline_ns: None,
-                },
-                &PrefillRequest::new(2, vec![1, 2]),
-                0,
-            )
-            .unwrap();
-        assert!(matches!(
-            service.tick(0),
-            Err(ServiceError::PrefillOutput {
-                request_id: RequestId(1),
-                ..
-            })
-        ));
-        assert_eq!(service.status(RequestId(1)), Some(RequestStatus::Cancelled));
-        assert_eq!(service.scheduler().reserved_kv_bytes(), 0);
-    }
-
-    #[test]
-    fn prefill_cancellation_releases_reservation_without_output() {
-        let mut executor = PrefillExecutor::new();
-        executor.cancel_next = Some(RequestId(1));
-        let mut service = ScheduledService::new(policy(), executor).unwrap();
-        service
-            .admit(
-                RequestSpec {
-                    id: RequestId(1),
-                    arrival_ns: 0,
-                    prompt_tokens: 4,
-                    prefix_reused_tokens: 0,
-                    max_output_tokens: 2,
-                    priority: 1,
-                    deadline_ns: None,
-                },
-                &PrefillRequest::new(4, vec![1, 2]),
-                0,
-            )
-            .unwrap();
-        let quantum = service.tick(0).unwrap().unwrap();
-        assert_eq!(quantum.completion.status, RequestStatus::Cancelled);
-        assert!(quantum.tokens.is_empty());
-        assert_eq!(service.scheduler().reserved_kv_bytes(), 0);
-    }
-
-    #[test]
-    fn cancelled_batch_row_preserves_peer_progress() {
-        let streams =
-            BTreeMap::from([(RequestId(1), vec![1, 2, 3]), (RequestId(2), vec![4, 5, 6])]);
-        let mut executor = IsolatedExecutor::new(streams);
-        executor.cancel_next = Some(RequestId(1));
-        let mut service = ScheduledService::new(policy(), executor).unwrap();
-        for id in 1..=2 {
-            let mut request = spec(id);
-            request.prefix_reused_tokens = request.prompt_tokens;
-            service.admit(request, &RequestId(id), 0).unwrap();
-        }
-
-        let first = service.tick_batch(0).unwrap();
-        assert_eq!(first.len(), 2);
-        assert_eq!(service.status(RequestId(1)), Some(RequestStatus::Cancelled));
-        assert_eq!(service.status(RequestId(2)), Some(RequestStatus::Queued));
-        assert_eq!(service.output(RequestId(1)), Some([1, 2].as_slice()));
-        assert_eq!(service.output(RequestId(2)), Some([4, 5].as_slice()));
-
-        service.tick(1).unwrap();
-        assert_eq!(service.status(RequestId(2)), Some(RequestStatus::Finished));
-        assert_eq!(service.output(RequestId(2)), Some([4, 5, 6].as_slice()));
-    }
-
-    #[derive(Debug)]
-    struct IsolatedError;
-
-    impl fmt::Display for IsolatedError {
-        fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-            formatter.write_str("isolated executor failed")
-        }
-    }
-
-    impl Error for IsolatedError {}
-
-    #[derive(Debug, Clone, Copy)]
-    enum BatchFault {
-        MissingOutput,
-        OverBudget,
-    }
-
-    #[derive(Debug)]
-    struct IsolatedExecutor {
-        streams: BTreeMap<RequestId, Vec<u32>>,
-        positions: BTreeMap<RequestId, usize>,
-        finished: BTreeMap<RequestId, RequestStatus>,
-        finish_calls: Vec<RequestId>,
-        finish_at_calls: Vec<(RequestId, u64)>,
-        cancel_next: Option<RequestId>,
-        batch_fault: Option<BatchFault>,
-        finish_error: Option<RequestId>,
-    }
-
-    #[derive(Debug, Clone)]
-    struct PrefillRequest {
-        prompt_tokens: u32,
-        output: Vec<u32>,
-    }
-
-    impl PrefillRequest {
-        fn new(prompt_tokens: u32, output: Vec<u32>) -> Self {
-            Self {
-                prompt_tokens,
-                output,
-            }
-        }
-    }
-
-    #[derive(Debug)]
-    struct PrefillExecutor {
-        output: BTreeMap<RequestId, Vec<u32>>,
-        positions: BTreeMap<RequestId, usize>,
-        pending: BTreeMap<RequestId, u32>,
-        cancel_next: Option<RequestId>,
-        malformed: bool,
-    }
-
-    impl PrefillExecutor {
-        fn new() -> Self {
-            Self {
-                output: BTreeMap::new(),
-                positions: BTreeMap::new(),
-                pending: BTreeMap::new(),
-                cancel_next: None,
-                malformed: false,
-            }
-        }
-    }
-
-    impl QuantumExecutor for PrefillExecutor {
-        type Request = PrefillRequest;
-        type Error = IsolatedError;
-
-        fn begin(
-            &mut self,
-            request_id: RequestId,
-            request: &Self::Request,
-        ) -> Result<(), Self::Error> {
-            self.output.insert(request_id, request.output.clone());
-            self.positions.insert(request_id, 0);
-            self.pending.insert(request_id, request.prompt_tokens);
-            Ok(())
-        }
-
-        fn execute(
-            &mut self,
-            request_id: RequestId,
-            token_budget: u32,
-        ) -> Result<QuantumOutput, Self::Error> {
-            let output = self.output.get(&request_id).ok_or(IsolatedError)?;
-            let position = self.positions.get_mut(&request_id).ok_or(IsolatedError)?;
-            let budget = usize::try_from(token_budget).unwrap_or(usize::MAX);
-            let count = budget.min(output.len().saturating_sub(*position));
-            let tokens = output[*position..*position + count].to_vec();
-            *position += count;
-            Ok(QuantumOutput::decode(
-                tokens,
-                *position == output.len(),
-                false,
-            ))
-        }
-
-        fn execute_dispatch(
-            &mut self,
-            dispatch: &crate::scheduler::Dispatch,
-        ) -> Result<QuantumOutput, Self::Error> {
-            if dispatch.kind == DispatchKind::Prefill {
-                let pending = self
-                    .pending
-                    .get_mut(&dispatch.request_id)
-                    .ok_or(IsolatedError)?;
-                let processed = (*pending).min(dispatch.token_budget);
-                *pending -= processed;
-                let cancelled = self.cancel_next == Some(dispatch.request_id);
-                self.cancel_next = None;
-                if self.malformed {
-                    return Ok(QuantumOutput {
-                        tokens: vec![u32::MAX],
-                        eos: false,
-                        cancelled: false,
-                        prefill: Some(PrefillProgress {
-                            processed_tokens: dispatch.token_budget,
-                            ready: false,
-                        }),
-                    });
-                }
-                return Ok(QuantumOutput::prefill(processed, *pending == 0, cancelled));
-            }
-            self.execute(dispatch.request_id, dispatch.token_budget)
-        }
-
-        fn finish(
-            &mut self,
-            request_id: RequestId,
-            _status: RequestStatus,
-        ) -> Result<(), Self::Error> {
-            self.pending.remove(&request_id);
-            Ok(())
-        }
-    }
-
-    impl IsolatedExecutor {
-        fn new(streams: BTreeMap<RequestId, Vec<u32>>) -> Self {
-            Self {
-                streams,
-                positions: BTreeMap::new(),
-                finished: BTreeMap::new(),
-                finish_calls: Vec::new(),
-                finish_at_calls: Vec::new(),
-                cancel_next: None,
-                batch_fault: None,
-                finish_error: None,
-            }
-        }
-    }
-
-    impl QuantumExecutor for IsolatedExecutor {
-        type Request = RequestId;
-        type Error = IsolatedError;
-
-        fn begin(
-            &mut self,
-            request_id: RequestId,
-            request: &Self::Request,
-        ) -> Result<(), Self::Error> {
-            if request_id != *request || !self.streams.contains_key(&request_id) {
-                return Err(IsolatedError);
-            }
-            self.positions.insert(request_id, 0);
-            Ok(())
-        }
-
-        fn execute(
-            &mut self,
-            request_id: RequestId,
-            token_budget: u32,
-        ) -> Result<QuantumOutput, Self::Error> {
-            let stream = self.streams.get(&request_id).ok_or(IsolatedError)?;
-            let position = self.positions.get_mut(&request_id).ok_or(IsolatedError)?;
-            let count = usize::try_from(token_budget)
-                .unwrap_or(usize::MAX)
-                .min(stream.len() - *position);
-            let tokens = stream[*position..*position + count].to_vec();
-            *position += count;
-            let cancelled = self.cancel_next == Some(request_id);
-            self.cancel_next = None;
-            Ok(QuantumOutput {
-                tokens,
-                eos: *position == stream.len(),
-                cancelled,
-                prefill: None,
-            })
-        }
-
-        fn execute_dispatch(
-            &mut self,
-            dispatch: &crate::scheduler::Dispatch,
-        ) -> Result<QuantumOutput, Self::Error> {
-            if dispatch.kind == DispatchKind::Prefill {
-                let cancelled = self.cancel_next == Some(dispatch.request_id);
-                self.cancel_next = None;
-                return Ok(QuantumOutput::prefill(
-                    dispatch.token_budget,
-                    true,
-                    cancelled,
-                ));
-            }
-            self.execute(dispatch.request_id, dispatch.token_budget)
-        }
-
-        fn execute_batch(
-            &mut self,
-            dispatches: &[crate::scheduler::Dispatch],
-        ) -> Result<Vec<QuantumOutput>, Self::Error> {
-            let mut outputs = Vec::with_capacity(dispatches.len());
-            for dispatch in dispatches {
-                outputs.push(self.execute_dispatch(dispatch)?);
-            }
-            match self.batch_fault {
-                Some(BatchFault::MissingOutput) => {
-                    outputs.pop();
-                }
-                Some(BatchFault::OverBudget) => {
-                    if let Some(output) = outputs.first_mut() {
-                        output.tokens.push(u32::MAX);
-                    }
-                }
-                None => {}
-            }
-            Ok(outputs)
-        }
-
-        fn finish(
-            &mut self,
-            request_id: RequestId,
-            status: RequestStatus,
-        ) -> Result<(), Self::Error> {
-            self.finish_calls.push(request_id);
-            self.finished.insert(request_id, status);
-            if self.finish_error == Some(request_id) {
-                return Err(IsolatedError);
-            }
-            Ok(())
-        }
-
-        fn finish_at(
-            &mut self,
-            request_id: RequestId,
-            status: RequestStatus,
-            at_ns: u64,
-        ) -> Result<(), Self::Error> {
-            self.finish_at_calls.push((request_id, at_ns));
-            self.finish(request_id, status)
-        }
-    }
-
-    fn policy() -> SchedulerPolicy {
-        SchedulerPolicy {
-            max_active_requests: 4,
-            max_queued_requests: 4,
-            max_batch_requests: 4,
-            max_reserved_kv_bytes: 1 << 20,
-            kv_bytes_per_token: 64,
-            kv_page_tokens: 16,
-            max_prompt_tokens: 1_024,
-            max_output_tokens: 64,
-            service_quantum_tokens: 2,
-            prefill_chunk_tokens: 4,
-            urgent_window_ns: 0,
-            max_prefix_credit_tokens: 64,
-        }
-    }
-
-    fn spec(id: u64) -> RequestSpec {
-        RequestSpec {
-            id: RequestId(id),
-            arrival_ns: 0,
-            prompt_tokens: 8,
-            prefix_reused_tokens: 0,
-            max_output_tokens: 16,
-            priority: 1,
-            deadline_ns: None,
-        }
-    }
-}
+mod tests;

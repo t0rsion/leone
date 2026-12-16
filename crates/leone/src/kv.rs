@@ -1,8 +1,12 @@
-use crate::KvCacheDtype;
+use crate::AllocationContext;
 use crate::{AttentionShape, Backend, BackendError, BufferLayout, BufferSnapshot, MemoryClass};
 use crate::{KvReadSpan, KvWriteSpan};
 use std::num::NonZeroUsize;
 use std::rc::Rc;
+
+pub(crate) fn position_layout() -> Result<BufferLayout, BackendError> {
+    BufferLayout::u32(1)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct KvGraphRevision {
@@ -30,7 +34,7 @@ struct KvSegment<B: Backend> {
     storage: Rc<KvStorage<B>>,
 }
 
-struct KvAppendRollback<B: Backend> {
+pub(crate) struct KvAppendRollback<B: Backend> {
     original_position: usize,
     original_shape: AttentionShape,
     original_revision: u64,
@@ -39,6 +43,7 @@ struct KvAppendRollback<B: Backend> {
     original_len: usize,
     original_committed: Vec<usize>,
     removed: Vec<KvSegment<B>>,
+    original_segments_allocation: Option<Vec<KvSegment<B>>>,
 }
 
 impl<B: Backend> Clone for KvSegment<B> {
@@ -49,6 +54,12 @@ impl<B: Backend> Clone for KvSegment<B> {
             storage: Rc::clone(&self.storage),
         }
     }
+}
+
+/// Records how many segments a `KvState` lent to its fork.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct KvLoan {
+    segments: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,6 +76,7 @@ pub(crate) struct KvState<B: Backend> {
     pub(crate) device_position: B::Buffer,
     pub(crate) shape: AttentionShape,
     pub(crate) dtype: KvCacheDtype,
+    owner: AllocationContext,
     revision: u64,
     pub(crate) graph_revision: Option<KvGraphRevision>,
     pending: Option<KvAppendRange>,
@@ -128,13 +140,16 @@ impl<B: Backend> KvState<B> {
         shape: AttentionShape,
         dtype: KvCacheDtype,
     ) -> Result<Self, BackendError> {
+        let owner = backend.allocation_context()?.clone();
+        let device_position =
+            backend.allocate_classified(position_layout()?, MemoryClass::KvCache)?;
         Ok(Self {
             segments: Vec::new(),
             position: 0,
-            device_position: backend
-                .allocate_classified(BufferLayout::u32(1)?, MemoryClass::KvCache)?,
+            device_position,
             shape,
             dtype,
+            owner,
             revision: 0,
             graph_revision: None,
             pending: None,
@@ -143,6 +158,14 @@ impl<B: Backend> KvState<B> {
 
     pub(crate) fn revision(&self) -> u64 {
         self.revision
+    }
+
+    pub(crate) fn bind_allocation_context(&mut self, owner: AllocationContext) {
+        self.owner = owner;
+    }
+
+    pub(crate) fn allocation_context(&self) -> AllocationContext {
+        self.owner.clone()
     }
 
     /// Returns whether the segmented cache can keep its prefix at `shape`.
@@ -224,17 +247,12 @@ impl<B: Backend> KvState<B> {
         self.pending.is_some()
     }
 
-    #[cfg(test)]
     pub(crate) fn pending_range(&self) -> Option<KvAppendRange> {
         self.pending
     }
 
     pub(crate) fn snapshot_payload_bytes(&self) -> Result<u64, BackendError> {
-        let position_bytes = u64::try_from(BufferLayout::u32(1)?.bytes()).map_err(|_| {
-            BackendError::SizeOverflow {
-                field: "KV device position bytes",
-            }
-        })?;
+        let position_bytes = crate::session_position_bytes()?;
         self.segments
             .iter()
             .filter(|segment| segment.committed_tokens != 0)
@@ -304,7 +322,32 @@ impl<B: Backend> KvState<B> {
             })
     }
 
+    /// Returns each committed segment as its logical start, token count, and sharing.
+    ///
+    /// A segment is shared while another `KvState` holds the same storage.
+    pub(crate) fn committed_spans(&self) -> impl Iterator<Item = (usize, usize, bool)> + '_ {
+        self.segments
+            .iter()
+            .filter(|segment| segment.committed_tokens != 0)
+            .map(|segment| {
+                (
+                    segment.logical_start,
+                    segment.committed_tokens,
+                    Rc::strong_count(&segment.storage) > 1,
+                )
+            })
+    }
+
     pub(crate) fn fork(backend: &mut B, source: &Self) -> Result<Self, BackendError> {
+        let active = backend.allocation_context()?.clone();
+        let owner = if active.is_empty() {
+            source.owner.clone()
+        } else {
+            active
+        };
+        let mut scope = owner.enter_backend(backend)?;
+        let backend = &mut *scope;
+        let device_position = backend.clone_buffer(&source.device_position)?;
         let segments = source
             .segments
             .iter()
@@ -314,13 +357,82 @@ impl<B: Backend> KvState<B> {
         Ok(Self {
             segments,
             position: source.position,
-            device_position: backend.clone_buffer(&source.device_position)?,
+            device_position,
             shape: source.shape,
             dtype: source.dtype,
+            owner: owner.clone(),
             revision: source.revision,
             graph_revision: None,
             pending: None,
         })
+    }
+
+    /// Moves every segment to `borrower`, an idle fork of this state at the same position.
+    ///
+    /// The borrower then owns this state's private tail, so its appends fill that tail
+    /// instead of adding a segment. This state holds no segments until
+    /// [`Self::reclaim_segments`] returns them. Returns `None` and moves nothing when either
+    /// state has a pending append or the positions differ.
+    pub(crate) fn lend_segments(&mut self, borrower: &mut Self) -> Option<KvLoan> {
+        if self.pending.is_some()
+            || borrower.pending.is_some()
+            || borrower.position != self.position
+        {
+            return None;
+        }
+        let loan = KvLoan {
+            segments: self.segments.len(),
+        };
+        borrower.segments = std::mem::take(&mut self.segments);
+        Some(loan)
+    }
+
+    /// Takes back lent segments and hides every row the borrower appended.
+    ///
+    /// The borrower must not truncate below this state's position. Its appends then leave
+    /// every row below that position unchanged, so the restored prefix equals the lent one.
+    pub(crate) fn reclaim_segments(&mut self, borrower: &mut Self, loan: KvLoan) {
+        self.segments = std::mem::take(&mut borrower.segments);
+        self.segments.truncate(loan.segments);
+        self.shorten_tail(self.position);
+        self.pending = None;
+        self.graph_revision = None;
+    }
+
+    /// Reserves a uniquely owned tail through `end_position` without publishing rows.
+    ///
+    /// An empty state reserves exactly the missing rows. A state that holds rows reserves at
+    /// least `continuation_tokens` rows, capped at the context, so later short continuations
+    /// fill that segment before adding another.
+    pub(crate) fn reserve_tail(
+        &mut self,
+        backend: &mut B,
+        layers: usize,
+        end_position: usize,
+        continuation_tokens: usize,
+    ) -> Result<(), BackendError> {
+        let tokens = end_position.saturating_sub(self.position);
+        if tokens == 0 {
+            return Ok(());
+        }
+        self.check_append_end(tokens)?;
+        if self.reusable_tail(tokens).is_some() {
+            return Ok(());
+        }
+        let growth = if self.position == 0 {
+            tokens
+        } else {
+            tokens.max(continuation_tokens)
+        };
+        self.prepare_append_at(backend, layers, self.position, tokens, growth)?;
+        self.discard_pending_range();
+        Ok(())
+    }
+
+    /// Discards tentative rows while retaining the private tail allocation.
+    pub(crate) fn discard_pending_range(&mut self) {
+        self.pending = None;
+        self.graph_revision = None;
     }
 
     pub(crate) fn prepare_append(
@@ -330,6 +442,27 @@ impl<B: Backend> KvState<B> {
         tokens: usize,
         growth_tokens: usize,
     ) -> Result<KvAppendRange, BackendError> {
+        if let Some(range) = self.pending {
+            if range.start == self.position
+                && range.tokens.get() == tokens
+                && self.pending_target_writable(range)
+            {
+                self.check_append_end(tokens)?;
+                return Ok(range);
+            }
+        }
+        self.prepare_append_transactional(backend, layers, tokens, growth_tokens)
+            .map(|(range, _rollback)| range)
+    }
+
+    /// Keeps replaced segments alive until the caller accepts or rolls back the append.
+    pub(crate) fn prepare_append_transactional(
+        &mut self,
+        backend: &mut B,
+        layers: usize,
+        tokens: usize,
+        growth_tokens: usize,
+    ) -> Result<(KvAppendRange, KvAppendRollback<B>), BackendError> {
         let tokens = NonZeroUsize::new(tokens).ok_or(BackendError::Zero {
             field: "KV append tokens",
         })?;
@@ -338,7 +471,7 @@ impl<B: Backend> KvState<B> {
         let result =
             self.prepare_append_staged(backend, layers, tokens, growth_tokens, &mut rollback);
         match result {
-            Ok(range) => Ok(range),
+            Ok(range) => Ok((range, rollback)),
             Err(error) => {
                 self.restore_append_position(rollback);
                 Err(error)
@@ -366,7 +499,7 @@ impl<B: Backend> KvState<B> {
             self.pending = Some(range);
             return Ok(range);
         }
-        self.allocate_append(backend, layers, tokens, growth_tokens)
+        self.allocate_append(backend, layers, tokens, growth_tokens, rollback)
     }
 
     pub(crate) fn prepare_append_at(
@@ -448,6 +581,7 @@ impl<B: Backend> KvState<B> {
             original_len: self.segments.len(),
             original_committed,
             removed,
+            original_segments_allocation: None,
         })
     }
 
@@ -529,7 +663,7 @@ impl<B: Backend> KvState<B> {
         }
     }
 
-    fn restore_append_position(&mut self, rollback: KvAppendRollback<B>) {
+    pub(crate) fn restore_append_position(&mut self, rollback: KvAppendRollback<B>) {
         let survivor_len = rollback.original_len.saturating_sub(rollback.removed.len());
         self.segments.truncate(survivor_len);
         for (segment, committed) in self
@@ -540,6 +674,10 @@ impl<B: Backend> KvState<B> {
             segment.committed_tokens = committed;
         }
         self.segments.extend(rollback.removed.into_iter().rev());
+        if let Some(mut original) = rollback.original_segments_allocation {
+            original.append(&mut self.segments);
+            self.segments = original;
+        }
         self.position = rollback.original_position;
         self.shape = rollback.original_shape;
         self.revision = rollback.original_revision;
@@ -556,7 +694,7 @@ impl<B: Backend> KvState<B> {
             })?;
         if end > self.shape.max_context() {
             return Err(BackendError::PositionOutOfBounds {
-                position: end,
+                position: end - 1,
                 max_context: self.shape.max_context(),
             });
         }
@@ -640,6 +778,7 @@ impl<B: Backend> KvState<B> {
         layers: usize,
         tokens: NonZeroUsize,
         growth_tokens: usize,
+        rollback: &mut KvAppendRollback<B>,
     ) -> Result<KvAppendRange, BackendError> {
         let revision = self
             .revision
@@ -655,7 +794,7 @@ impl<B: Backend> KvState<B> {
         let requested_capacity = growth_tokens.max(tokens.get()).max(1);
         let capacity = requested_capacity.min(remaining);
         let capacity = self.dtype_capacity(capacity, remaining)?;
-        reserve_vec(&mut self.segments, 1, "allocate KV segments")?;
+        self.reserve_append_segment(rollback)?;
         let storage = self.allocate_storage(backend, layers, capacity)?;
         let segment_index = self.segments.len();
         self.segments.push(KvSegment {
@@ -671,6 +810,30 @@ impl<B: Backend> KvState<B> {
         self.pending = Some(range);
         self.revision = revision;
         Ok(range)
+    }
+
+    fn reserve_append_segment(
+        &mut self,
+        rollback: &mut KvAppendRollback<B>,
+    ) -> Result<(), BackendError> {
+        if self.segments.len() < self.segments.capacity() {
+            return Ok(());
+        }
+        let mut segments = Vec::new();
+        let capacity = self
+            .segments
+            .len()
+            .checked_add(1)
+            .ok_or(BackendError::SizeOverflow {
+                field: "KV segment count",
+            })?;
+        reserve_vec(&mut segments, capacity, "allocate KV segments")?;
+        // Moving segments preserves unique tails; retaining the empty vector makes
+        // rollback restore metadata capacity without allocating.
+        segments.append(&mut self.segments);
+        rollback.original_segments_allocation =
+            Some(std::mem::replace(&mut self.segments, segments));
+        Ok(())
     }
 
     fn reusable_tail(&mut self, tokens: usize) -> Option<(usize, usize)> {
@@ -733,6 +896,14 @@ impl<B: Backend> KvState<B> {
         capacity: usize,
     ) -> Result<KvStorage<B>, BackendError> {
         let (layout, bytes) = self.storage_layout(layers, capacity)?;
+        let active = backend.allocation_context()?.clone();
+        let owner = if self.owner.is_empty() {
+            active
+        } else {
+            self.owner.clone()
+        };
+        let mut scope = owner.enter_backend(backend)?;
+        let backend = &mut *scope;
         let layers = Self::allocate_layers(backend, layout, layers)?;
         Ok(KvStorage {
             capacity_tokens: NonZeroUsize::new(capacity).ok_or(BackendError::Zero {
@@ -788,12 +959,25 @@ impl<B: Backend> KvState<B> {
         Ok(storage.into_boxed_slice())
     }
 
+    fn contains_pending_range(&self, range: KvAppendRange) -> bool {
+        let Some(pending) = self.pending else {
+            return false;
+        };
+        let Some(offset) = range.start.checked_sub(pending.start) else {
+            return false;
+        };
+        range.segment_index == pending.segment_index
+            && offset
+                .checked_add(range.tokens.get())
+                .is_some_and(|end| end <= pending.tokens.get())
+    }
+
     pub(crate) fn write_span(
         &mut self,
         layer: usize,
         range: KvAppendRange,
     ) -> Result<KvWriteSpan<'_, B::Buffer>, BackendError> {
-        if self.pending != Some(range) {
+        if !self.contains_pending_range(range) {
             return Err(BackendError::operation(
                 "write KV span",
                 "the append target is not pending",
@@ -854,6 +1038,20 @@ impl<B: Backend> KvState<B> {
     }
 
     pub(crate) fn commit_append(&mut self, range: KvAppendRange) -> Result<(), BackendError> {
+        self.commit_append_prefix(range, range.tokens)
+    }
+
+    pub(crate) fn commit_append_prefix(
+        &mut self,
+        range: KvAppendRange,
+        accepted: NonZeroUsize,
+    ) -> Result<(), BackendError> {
+        if accepted > range.tokens {
+            return Err(BackendError::PositionOutOfBounds {
+                position: accepted.get() - 1,
+                max_context: range.tokens.get(),
+            });
+        }
         if self.pending != Some(range) {
             return Err(BackendError::operation(
                 "commit KV append",
@@ -882,13 +1080,13 @@ impl<B: Backend> KvState<B> {
         }
         let committed =
             local_start
-                .checked_add(range.tokens.get())
+                .checked_add(accepted.get())
                 .ok_or(BackendError::SizeOverflow {
                     field: "KV committed tokens",
                 })?;
         if committed > segment.storage.capacity_tokens.get() {
             return Err(BackendError::PositionOutOfBounds {
-                position: committed,
+                position: committed - 1,
                 max_context: segment.storage.capacity_tokens.get(),
             });
         }
@@ -896,7 +1094,7 @@ impl<B: Backend> KvState<B> {
         self.position =
             range
                 .start
-                .checked_add(range.tokens.get())
+                .checked_add(accepted.get())
                 .ok_or(BackendError::SizeOverflow {
                     field: "KV position",
                 })?;
@@ -1017,6 +1215,7 @@ impl<B: Backend> KvState<B> {
     }
 
     pub(crate) fn restore(backend: &mut B, snapshot: &KvSnapshot) -> Result<Self, BackendError> {
+        let owner = backend.allocation_context()?.clone();
         let mut segments = Vec::new();
         segments
             .try_reserve_exact(snapshot.segments.len())
@@ -1028,13 +1227,15 @@ impl<B: Backend> KvState<B> {
         {
             segments.push(Self::restore_segment(backend, source)?);
         }
+        let device_position =
+            backend.restore_buffer_classified(&snapshot.device_position, MemoryClass::KvCache)?;
         Ok(Self {
             segments,
             position: snapshot.position,
-            device_position: backend
-                .restore_buffer_classified(&snapshot.device_position, MemoryClass::KvCache)?,
+            device_position,
             shape: snapshot.shape,
             dtype: snapshot.dtype,
+            owner,
             revision: 0,
             graph_revision: None,
             pending: None,
@@ -1160,544 +1361,23 @@ fn checked_container_bytes<T>(count: usize, field: &'static str) -> Result<u64, 
         .ok_or(BackendError::SizeOverflow { field })
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::KvReadView;
-    use crate::{AttentionShape, CpuBackend, MemoryClass};
+/// Selects the scalar type stored in the KV cache.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KvCacheDtype {
+    Q8,
+    F16,
+    F32,
+}
 
-    fn test_shape() -> AttentionShape {
-        AttentionShape::new(4, 2, 32, 64).expect("test shape is valid")
-    }
-
-    #[test]
-    fn checked_kv_host_reservation_reports_capacity_overflow() {
-        let mut values = Vec::<u8>::new();
-        let error = reserve_vec(&mut values, usize::MAX, "allocate KV rollback tokens")
-            .expect_err("capacity overflow must be returned");
-        assert!(matches!(
-            error,
-            BackendError::Operation {
-                operation: "allocate KV rollback tokens",
-                ..
-            }
-        ));
-        assert!(values.is_empty());
-    }
-
-    #[test]
-    fn layer_reservation_rejects_overflow_before_backend_allocations() {
-        let mut backend = CpuBackend::new();
-        let layout = BufferLayout::u32(1).expect("test layout is valid");
-        let error = KvState::<CpuBackend>::allocate_layers(&mut backend, layout, usize::MAX)
-            .expect_err("layer metadata overflow must be returned");
-        assert!(matches!(
-            error,
-            BackendError::Operation {
-                operation: "allocate KV layers",
-                ..
-            }
-        ));
-        assert_eq!(backend.memory_accounting().live_allocations, 0);
-    }
-
-    fn segmented_state(backend: &mut CpuBackend) -> KvState<CpuBackend> {
-        let mut state = KvState::new(backend, 2, test_shape(), KvCacheDtype::F16)
-            .expect("state allocation succeeds");
-        for _ in 0..3 {
-            let range = state
-                .prepare_append(backend, 2, 4, 4)
-                .expect("segment allocation succeeds");
-            state.commit_append(range).expect("segment commits");
+impl KvCacheDtype {
+    pub(crate) fn layout(self, elements: usize) -> Result<BufferLayout, BackendError> {
+        match self {
+            Self::Q8 => BufferLayout::q8_kv(elements),
+            Self::F16 => BufferLayout::f16(elements),
+            Self::F32 => BufferLayout::f32(elements),
         }
-        state
-    }
-
-    fn assert_gap_free_spans(state: &KvState<CpuBackend>) {
-        let spans = state.read_spans(0).expect("spans are readable");
-        let view = KvReadView::new(&spans).expect("spans are gap free");
-        let mut end = 0;
-        for span in &spans {
-            assert_eq!(span.logical_start(), end);
-            end = span.mapped_end();
-        }
-        assert_eq!(view.mapped_tokens(), end);
-    }
-
-    fn stage_cut(
-        backend: &mut CpuBackend,
-        state: &mut KvState<CpuBackend>,
-        cut: usize,
-    ) -> KvAppendRange {
-        state
-            .prepare_append_at(backend, 2, cut, 1, 4)
-            .expect("cut stages")
-    }
-
-    #[test]
-    fn fork_shares_kv_storage_and_copies_only_position_state() {
-        let mut backend = CpuBackend::new();
-        let mut source = KvState::new(&mut backend, 2, test_shape(), KvCacheDtype::F16)
-            .expect("state allocation succeeds");
-        let range = source
-            .prepare_append(&mut backend, 2, 4, 8)
-            .expect("append allocation succeeds");
-        source.commit_append(range).expect("append commits");
-        let before = backend.memory_accounting().class(MemoryClass::KvCache);
-        let child = KvState::fork(&mut backend, &source).expect("fork succeeds");
-        let after = backend.memory_accounting().class(MemoryClass::KvCache);
-        assert_eq!(after.live_bytes - before.live_bytes, 4);
-        assert_eq!(source.physical_bytes() - 4, child.physical_bytes() - 4);
-        assert_eq!(source.position, child.position);
-    }
-
-    #[test]
-    fn source_append_after_fork_allocates_a_private_tail() {
-        let mut backend = CpuBackend::new();
-        let mut source = KvState::new(&mut backend, 1, test_shape(), KvCacheDtype::F16)
-            .expect("state allocation succeeds");
-        let range = source
-            .prepare_append(&mut backend, 1, 2, 4)
-            .expect("append allocation succeeds");
-        source.commit_append(range).expect("append commits");
-        let child = KvState::fork(&mut backend, &source).expect("fork succeeds");
-        let before = backend.memory_accounting().class(MemoryClass::KvCache);
-        let range = source
-            .prepare_append(&mut backend, 1, 1, 4)
-            .expect("copy-on-write allocation succeeds");
-        let after = backend.memory_accounting().class(MemoryClass::KvCache);
-        assert!(after.live_bytes > before.live_bytes);
-        source.commit_append(range).expect("append commits");
-        assert_eq!(child.position, 2);
-        assert_eq!(source.position, 3);
-    }
-
-    #[test]
-    fn truncate_drops_private_segments_without_rewriting_shared_prefix() {
-        let mut backend = CpuBackend::new();
-        let mut source = KvState::new(&mut backend, 1, test_shape(), KvCacheDtype::F16)
-            .expect("state allocation succeeds");
-        let first = source
-            .prepare_append(&mut backend, 1, 2, 2)
-            .expect("first append allocation succeeds");
-        source.commit_append(first).expect("first append commits");
-        let child = KvState::fork(&mut backend, &source).expect("fork succeeds");
-        let second = source
-            .prepare_append(&mut backend, 1, 2, 2)
-            .expect("second append allocation succeeds");
-        source.commit_append(second).expect("second append commits");
-        let revision = source.revision();
-        source.truncate(2).expect("truncate succeeds");
-        assert!(source.revision() > revision);
-        assert_eq!(source.position, child.position);
-        assert_eq!(
-            backend
-                .memory_accounting()
-                .class(MemoryClass::KvCache)
-                .live_allocations,
-            4
-        );
-    }
-
-    #[test]
-    fn shared_pending_tail_is_restaged_and_invalidates_the_old_plan() {
-        let mut backend = CpuBackend::new();
-        let mut source = KvState::new(&mut backend, 1, test_shape(), KvCacheDtype::F16)
-            .expect("state allocation succeeds");
-        let first = source
-            .prepare_append(&mut backend, 1, 2, 4)
-            .expect("first append allocation succeeds");
-        source.commit_append(first).expect("first append commits");
-        let pending = source
-            .prepare_append(&mut backend, 1, 1, 4)
-            .expect("pending append stages");
-        let child = KvState::fork(&mut backend, &source).expect("fork succeeds");
-        let revision = source.revision();
-        let restaged = source
-            .prepare_append(&mut backend, 1, 1, 4)
-            .expect("shared pending append restages");
-        assert_ne!(restaged.segment_index, pending.segment_index);
-        assert!(source.revision() > revision);
-        assert_eq!(child.position, 2);
-    }
-
-    #[test]
-    fn truncating_at_the_committed_position_invalidates_graph_state() {
-        let mut backend = CpuBackend::new();
-        let mut state = KvState::new(&mut backend, 1, test_shape(), KvCacheDtype::F16)
-            .expect("state allocation succeeds");
-        let range = state
-            .prepare_append(&mut backend, 1, 2, 2)
-            .expect("append allocation succeeds");
-        state.commit_append(range).expect("append commits");
-        let revision = state.revision();
-        state.truncate(state.position).expect("truncate succeeds");
-        assert!(state.revision() > revision);
-    }
-
-    #[test]
-    fn failed_tail_allocation_preserves_committed_state_and_releases_partials() {
-        let mut backend = CpuBackend::new();
-        let mut state = KvState::new(&mut backend, 1, test_shape(), KvCacheDtype::F16)
-            .expect("state allocation succeeds");
-        let first = state
-            .prepare_append(&mut backend, 1, 2, 2)
-            .expect("first append allocation succeeds");
-        state.commit_append(first).expect("append commits");
-        let before = backend.memory_accounting();
-        backend.fail_allocations_after(1);
-        let result = state.prepare_append(&mut backend, 2, 1, 4);
-        assert!(result.is_err());
-        assert_eq!(state.position, 2);
-        assert_eq!(state.segments.len(), 1);
-        let after = backend.memory_accounting();
-        assert_eq!(after.live_bytes, before.live_bytes);
-        assert_eq!(after.live_allocations, before.live_allocations);
-    }
-
-    #[test]
-    fn failed_staged_branch_append_restores_the_warm_layout() {
-        let mut backend = CpuBackend::new();
-        let mut state = KvState::new(&mut backend, 1, test_shape(), KvCacheDtype::F16)
-            .expect("state allocation succeeds");
-        let first = state
-            .prepare_append(&mut backend, 1, 2, 2)
-            .expect("first append allocation succeeds");
-        state.commit_append(first).expect("first append commits");
-        let second = state
-            .prepare_append(&mut backend, 1, 2, 2)
-            .expect("second append allocation succeeds");
-        state.commit_append(second).expect("second append commits");
-        let before = backend.memory_accounting();
-        let revision = state.revision();
-        backend.fail_allocations_after(0);
-        let result = state.prepare_append_at(&mut backend, 1, 2, 1, 4);
-        assert!(result.is_err());
-        assert_eq!(state.position, 4);
-        assert_eq!(state.revision(), revision);
-        assert_eq!(state.segments.len(), 2);
-        assert_eq!(state.segments[0].committed_tokens, 2);
-        assert_eq!(state.segments[1].committed_tokens, 2);
-        let after = backend.memory_accounting();
-        assert_eq!(after.live_bytes, before.live_bytes);
-        assert_eq!(after.live_allocations, before.live_allocations);
-    }
-
-    #[test]
-    fn staged_branch_append_commits_only_after_the_target_is_ready() {
-        let mut backend = CpuBackend::new();
-        let mut state = KvState::new(&mut backend, 1, test_shape(), KvCacheDtype::F16)
-            .expect("state allocation succeeds");
-        let first = state
-            .prepare_append(&mut backend, 1, 2, 2)
-            .expect("first append allocation succeeds");
-        state.commit_append(first).expect("first append commits");
-        let second = state
-            .prepare_append(&mut backend, 1, 2, 2)
-            .expect("second append allocation succeeds");
-        state.commit_append(second).expect("second append commits");
-        let range = state
-            .prepare_append_at(&mut backend, 1, 2, 1, 4)
-            .expect("branch append stages");
-        assert_eq!(range.start, 2);
-        assert_eq!(state.position, 2);
-        state.commit_append(range).expect("branch append commits");
-        assert_eq!(state.position, 3);
-    }
-
-    #[test]
-    fn interior_branch_shortens_the_retained_tail_after_removing_segments() {
-        let mut backend = CpuBackend::new();
-        let mut state = segmented_state(&mut backend);
-        let range = state
-            .prepare_append_at(&mut backend, 2, 6, 1, 4)
-            .expect("interior branch stages");
-        assert_eq!(range.start, 6);
-        assert_eq!(state.segments.len(), 2);
-        assert_eq!(state.segments[0].committed_tokens, 4);
-        assert_eq!(state.segments[1].committed_tokens, 2);
-        assert_gap_free_spans(&state);
-        state.commit_append(range).expect("branch append commits");
-        assert_eq!(state.position, 7);
-        assert_gap_free_spans(&state);
-    }
-
-    #[test]
-    fn staged_branch_cuts_keep_contiguous_spans_for_shared_and_private_prefixes() {
-        let cuts = [0, 2, 4, 6, 8, 10, 12];
-        for shared in [false, true] {
-            for cut in cuts {
-                let mut backend = CpuBackend::new();
-                let mut source = segmented_state(&mut backend);
-                if shared {
-                    let mut branch = KvState::fork(&mut backend, &source).expect("fork succeeds");
-                    let range = stage_cut(&mut backend, &mut branch, cut);
-                    assert_gap_free_spans(&branch);
-                    branch.commit_append(range).expect("cut commits");
-                    assert_eq!(branch.position, cut + 1);
-                    assert_eq!(source.position, 12);
-                    assert_gap_free_spans(&source);
-                } else {
-                    let range = stage_cut(&mut backend, &mut source, cut);
-                    assert_gap_free_spans(&source);
-                    source.commit_append(range).expect("cut commits");
-                    assert_eq!(source.position, cut + 1);
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn allocation_failure_restores_every_partition_cut() {
-        for cut in [0, 2, 4, 6, 8, 10, 12] {
-            let mut backend = CpuBackend::new();
-            let mut state = segmented_state(&mut backend);
-            let before = backend.memory_accounting();
-            let revision = state.revision();
-            backend.fail_allocations_after(0);
-            let result = state.prepare_append_at(&mut backend, 2, cut, 3, 4);
-            assert!(result.is_err());
-            assert_eq!(state.position, 12);
-            assert_eq!(state.revision(), revision);
-            assert_eq!(state.segments.len(), 3);
-            assert!(state
-                .segments
-                .iter()
-                .all(|segment| segment.committed_tokens == 4));
-            assert_gap_free_spans(&state);
-            let after = backend.memory_accounting();
-            assert_eq!(after.live_bytes, before.live_bytes);
-            assert_eq!(after.live_allocations, before.live_allocations);
-        }
-    }
-
-    #[test]
-    fn matching_pending_append_survives_transactional_staging() {
-        let mut backend = CpuBackend::new();
-        let mut state = KvState::new(&mut backend, 1, test_shape(), KvCacheDtype::F16)
-            .expect("state allocation succeeds");
-        let first = state
-            .prepare_append(&mut backend, 1, 2, 4)
-            .expect("first append stages");
-        state.commit_append(first).expect("first append commits");
-        let pending = state
-            .prepare_append(&mut backend, 1, 1, 4)
-            .expect("pending append stages");
-        let restaged = state
-            .prepare_append_at(&mut backend, 1, 2, 1, 4)
-            .expect("matching pending append remains valid");
-        assert_eq!(restaged, pending);
-        state
-            .commit_append(restaged)
-            .expect("pending append commits");
-        assert_eq!(state.position, 3);
-    }
-
-    #[test]
-    fn shape_growth_reuses_pending_capture_tail_without_allocation() {
-        let mut backend = CpuBackend::new();
-        let mut state = KvState::new(&mut backend, 1, test_shape(), KvCacheDtype::F16)
-            .expect("state allocation succeeds");
-        let committed = state
-            .prepare_append(&mut backend, 1, 4, 4)
-            .expect("committed prefix allocates");
-        state
-            .commit_append(committed)
-            .expect("committed prefix commits");
-        let pending = state
-            .prepare_append(&mut backend, 1, 1, 4)
-            .expect("capture tail stages");
-        let before = backend.memory_accounting();
-        let grown_shape = AttentionShape::new(4, 2, 32, 128).expect("grown shape is valid");
-        backend.fail_allocations_after(0);
-        state
-            .prepare_shape_transition(&mut backend, 1, grown_shape, 4, Some((1, 4)))
-            .expect("matching pending tail is reused");
-        assert_eq!(state.pending, Some(pending));
-        assert_eq!(state.shape, grown_shape);
-        assert_eq!(backend.memory_accounting(), before);
-        state
-            .commit_append(pending)
-            .expect("reused capture tail commits");
-        assert_eq!(state.position, 5);
-    }
-
-    #[test]
-    fn failed_shape_growth_restores_pending_capture_tail() {
-        let mut backend = CpuBackend::new();
-        let mut state = KvState::new(&mut backend, 1, test_shape(), KvCacheDtype::F16)
-            .expect("state allocation succeeds");
-        let committed = state
-            .prepare_append(&mut backend, 1, 4, 4)
-            .expect("committed prefix allocates");
-        state
-            .commit_append(committed)
-            .expect("committed prefix commits");
-        let pending = state
-            .prepare_append(&mut backend, 1, 1, 4)
-            .expect("capture tail stages");
-        let before = backend.memory_accounting();
-        let revision = state.revision();
-        let shape = state.shape;
-        let grown_shape = AttentionShape::new(4, 2, 32, 128).expect("grown shape is valid");
-        backend.fail_allocations_after(0);
-        let error = state
-            .prepare_shape_transition(&mut backend, 1, grown_shape, 4, Some((5, 8)))
-            .expect_err("new tail allocation is denied");
-        assert!(error.to_string().contains("allocate CPU buffer"));
-        assert_eq!(state.pending, Some(pending));
-        assert_eq!(state.shape, shape);
-        assert_eq!(state.revision(), revision);
-        assert_eq!(state.position, 4);
-        assert_eq!(backend.memory_accounting(), before);
-    }
-
-    #[test]
-    fn pending_capture_range_retargets_for_a_wider_verifier_append() {
-        let mut backend = CpuBackend::new();
-        let mut state = KvState::new(&mut backend, 1, test_shape(), KvCacheDtype::F16)
-            .expect("state allocation succeeds");
-        let committed = state
-            .prepare_append(&mut backend, 1, 4, 4)
-            .expect("committed prefix allocates");
-        state
-            .commit_append(committed)
-            .expect("committed prefix commits");
-        let captured = state
-            .prepare_append(&mut backend, 1, 1, 32)
-            .expect("capture target stages");
-        let revision = state.revision();
-
-        let verifier = state
-            .prepare_append(&mut backend, 1, 4, 4)
-            .expect("verifier target retargets");
-
-        assert_eq!(verifier.segment_index, captured.segment_index);
-        assert_eq!(verifier.start, captured.start);
-        assert_eq!(verifier.tokens.get(), 4);
-        assert!(state.revision() > revision);
-        state
-            .commit_append(verifier)
-            .expect("verifier target commits");
-        assert_eq!(state.position, 8);
-    }
-
-    #[test]
-    fn mismatched_pending_append_restores_on_allocation_failure() {
-        let mut backend = CpuBackend::new();
-        let mut state = KvState::new(&mut backend, 1, test_shape(), KvCacheDtype::F16)
-            .expect("state allocation succeeds");
-        let first = state
-            .prepare_append(&mut backend, 1, 4, 4)
-            .expect("first append stages");
-        state.commit_append(first).expect("first append commits");
-        let pending = state
-            .prepare_append(&mut backend, 1, 1, 4)
-            .expect("pending append stages");
-        let before = backend.memory_accounting();
-        let revision = state.revision();
-        backend.fail_allocations_after(0);
-        let result = state.prepare_append_at(&mut backend, 1, 4, 2, 4);
-        assert!(result.is_err());
-        assert_eq!(state.pending, Some(pending));
-        assert_eq!(state.position, 4);
-        assert_eq!(state.revision(), revision);
-        let after = backend.memory_accounting();
-        assert_eq!(after.live_bytes, before.live_bytes);
-        assert_eq!(after.live_allocations, before.live_allocations);
-    }
-
-    #[test]
-    fn failed_wider_verifier_append_restores_the_captured_pending_range() {
-        let mut backend = CpuBackend::new();
-        let mut state = KvState::new(&mut backend, 1, test_shape(), KvCacheDtype::F16)
-            .expect("state allocation succeeds");
-        let committed = state
-            .prepare_append(&mut backend, 1, 4, 4)
-            .expect("committed prefix allocates");
-        state
-            .commit_append(committed)
-            .expect("committed prefix commits");
-        let captured = state
-            .prepare_append(&mut backend, 1, 1, 1)
-            .expect("capture target stages");
-        let before = backend.memory_accounting();
-        let revision = state.revision();
-        backend.fail_allocations_after(0);
-
-        let result = state.prepare_append(&mut backend, 1, 2, 2);
-
-        assert!(result.is_err());
-        assert_eq!(state.pending, Some(captured));
-        assert_eq!(state.position, 4);
-        assert_eq!(state.revision(), revision);
-        assert_eq!(state.segments.len(), 2);
-        let after = backend.memory_accounting();
-        assert_eq!(after.live_bytes, before.live_bytes);
-        assert_eq!(after.live_allocations, before.live_allocations);
-    }
-
-    #[test]
-    fn snapshot_omits_empty_pending_tails_and_reports_captured_bytes() {
-        let mut backend = CpuBackend::new();
-        let mut state = KvState::new(&mut backend, 1, test_shape(), KvCacheDtype::F16)
-            .expect("state allocation succeeds");
-        let committed = state
-            .prepare_append(&mut backend, 1, 2, 2)
-            .expect("committed segment allocates");
-        state
-            .commit_append(committed)
-            .expect("committed segment commits");
-        state
-            .prepare_append(&mut backend, 1, 1, 8)
-            .expect("pending tail allocates");
-        let snapshot = state.snapshot(&mut backend).expect("snapshot succeeds");
-
-        assert_eq!(snapshot.segments.len(), 1);
-        assert_eq!(snapshot.segments[0].committed_tokens, 2);
-        let snapshot_bytes =
-            KvState::<CpuBackend>::snapshot_bytes(&snapshot).expect("snapshot bytes are checked");
-        assert!(snapshot_bytes < state.physical_bytes());
-        let restored = KvState::restore(&mut backend, &snapshot).expect("restore succeeds");
-        assert_eq!(restored.physical_bytes(), snapshot_bytes);
-        assert_eq!(restored.pending, None);
-    }
-
-    #[test]
-    fn revision_overflow_restores_staged_and_truncated_layouts() {
-        let mut backend = CpuBackend::new();
-        let mut state = KvState::new(&mut backend, 1, test_shape(), KvCacheDtype::F16)
-            .expect("state allocation succeeds");
-        let range = state
-            .prepare_append(&mut backend, 1, 4, 4)
-            .expect("append stages");
-        state.commit_append(range).expect("append commits");
-        state.revision = u64::MAX;
-        let result = state.prepare_append_at(&mut backend, 1, 2, 1, 4);
-        assert!(result.is_err());
-        assert_eq!(state.position, 4);
-        assert_eq!(state.revision(), u64::MAX);
-        assert_eq!(state.segments[0].committed_tokens, 4);
-        assert!(state.truncate(4).is_err());
-        assert_eq!(state.position, 4);
-        assert_eq!(state.revision(), u64::MAX);
-        assert_eq!(state.segments[0].committed_tokens, 4);
-    }
-
-    #[test]
-    fn revision_overflow_rejects_direct_append_before_allocation() {
-        let mut backend = CpuBackend::new();
-        let mut state = KvState::new(&mut backend, 1, test_shape(), KvCacheDtype::F16)
-            .expect("state allocation succeeds");
-        state.revision = u64::MAX;
-        let before = backend.memory_accounting();
-        let result = state.prepare_append(&mut backend, 1, 1, 4);
-        assert!(result.is_err());
-        assert!(state.segments.is_empty());
-        assert_eq!(state.pending, None);
-        assert_eq!(state.revision(), u64::MAX);
-        let after = backend.memory_accounting();
-        assert_eq!(after.live_bytes, before.live_bytes);
-        assert_eq!(after.live_allocations, before.live_allocations);
     }
 }
+
+#[cfg(test)]
+mod tests;

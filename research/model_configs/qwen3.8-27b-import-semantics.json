@@ -1,0 +1,139 @@
+{
+  "schema": "leone.hybrid-import-semantics.v1",
+  "script": "scripts/inspect-qwen38-import-semantics.py",
+  "script_sha256": "990b1a46df0f83ed9d8b018f5dcf673fb80c47c42ffd1806e9ad02aceea1772a",
+  "range_reader_sha256": "26a922fd6307c377a6f82e8ef36c259024c38ea76d6b4f95eb7320cdea2deee8",
+  "header_manifest": "research/model_configs/qwen3.8-27b-q4_k_m-gguf-header.json",
+  "header_manifest_sha256": "32b6d98e706398b3a0315c042abf3e67464346896fb1e441483cbd7b36925e66",
+  "parameters": {
+    "safetensors_source": {
+      "url": "https://huggingface.co/Qwen/Qwen3.8-27B/resolve/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0/model-00001-of-00018.safetensors",
+      "size_bytes": 3966730552,
+      "publisher_sha256": "ba0ce20aae489ad196733da5064bcdf159a1fe84f53336648196e1ebb7751b1c",
+      "full_file_hash_status": "publisher_reported_not_locally_verified",
+      "header_requests": [
+        {
+          "range": "bytes=0-7",
+          "content_range": "bytes 0-7/3966730552",
+          "response_bytes": 8,
+          "sha256": "a870e792fa08548b02e38dcca1887afe349364bbc053452af16edfc00ad0992e"
+        },
+        {
+          "range": "bytes=8-45399",
+          "content_range": "bytes 8-45399/3966730552",
+          "response_bytes": 45392,
+          "sha256": "7bdeb03df566aa804dca2cb48e420908cb1864e5222858ad04918299883287e0"
+        }
+      ]
+    },
+    "checks": [
+      {
+        "source_tensor": "model.language_model.layers.0.linear_attn.A_log",
+        "source_request": {
+          "range": "bytes=55640-55735",
+          "content_range": "bytes 55640-55735/3966730552",
+          "response_bytes": 96,
+          "sha256": "429d53cd15ec0ea1a2d638100c3bbdf8d53505e69110fb17ee09d055c1fdbd34"
+        },
+        "gguf_tensor": "blk.0.ssm_a",
+        "gguf_request": {
+          "range": "bytes=2008695232-2008695423",
+          "content_range": "bytes 2008695232-2008695423/18973870528",
+          "response_bytes": 192,
+          "sha256": "6fa020e5e381129d391bccf078e2926e67203bd70d765ad1cb590ddad40b9c07"
+        },
+        "transform": "negative_exp_then_tiled_heads",
+        "elements": 48,
+        "relative_tolerance": 4.76837158203125e-07,
+        "maximum_absolute_error": 5.798395014133817e-09,
+        "maximum_relative_error": 4.910969613603184e-08,
+        "passed": true,
+        "changed_indices_from_source": 48
+      },
+      {
+        "source_tensor": "model.language_model.layers.0.linear_attn.dt_bias",
+        "source_request": {
+          "range": "bytes=137656-137751",
+          "content_range": "bytes 137656-137751/3966730552",
+          "response_bytes": 96,
+          "sha256": "969ce6b2149d20f0c365373fd89613167e373905c15f0e1cf5af62adf52228de"
+        },
+        "gguf_tensor": "blk.0.ssm_dt.bias",
+        "gguf_request": {
+          "range": "bytes=2009381504-2009381695",
+          "content_range": "bytes 2009381504-2009381695/18973870528",
+          "response_bytes": 192,
+          "sha256": "bf313b166f0b8c1253b041d381699f2b55921ac5dc32aed460db0fae70d4de83"
+        },
+        "transform": "tiled_heads",
+        "elements": 48,
+        "relative_tolerance": 0,
+        "maximum_absolute_error": 0.0,
+        "maximum_relative_error": 0.0,
+        "passed": true,
+        "changed_indices_from_source": 46
+      },
+      {
+        "source_tensor": "model.language_model.layers.0.input_layernorm.weight",
+        "source_request": {
+          "range": "bytes=45400-55639",
+          "content_range": "bytes 45400-55639/3966730552",
+          "response_bytes": 10240,
+          "sha256": "853b5989bfb677b1761540ee97c09bbf8d90fd825c9ae6ca74ef5853cba3c075"
+        },
+        "gguf_tensor": "blk.0.attn_norm.weight",
+        "gguf_request": {
+          "range": "bytes=1802543552-1802564031",
+          "content_range": "bytes 1802543552-1802564031/18973870528",
+          "response_bytes": 20480,
+          "sha256": "ba6e15470f040f5b46b0533ee632b3db609cee947fe1f2b59a8b3f8d3ca9488c"
+        },
+        "transform": "add_one",
+        "elements": 5120,
+        "relative_tolerance": 0,
+        "maximum_absolute_error": 0.0,
+        "maximum_relative_error": 0.0,
+        "passed": true,
+        "changed_indices_from_source": 5120
+      },
+      {
+        "source_tensor": "model.language_model.layers.0.linear_attn.norm.weight",
+        "source_request": {
+          "range": "bytes=168892952-168893207",
+          "content_range": "bytes 168892952-168893207/3966730552",
+          "response_bytes": 256,
+          "sha256": "70d11f294923a94aac97bedd27e596dbf496746c6b9e3b2b7c38798a0d2522cc"
+        },
+        "gguf_tensor": "blk.0.ssm_norm.weight",
+        "gguf_request": {
+          "range": "bytes=2009381696-2009382207",
+          "content_range": "bytes 2009381696-2009382207/18973870528",
+          "response_bytes": 512,
+          "sha256": "9b99b9e43d21529320cfb320ad2ffc630b0d0d373369011261b623fe9de66891"
+        },
+        "transform": "identity",
+        "elements": 128,
+        "relative_tolerance": 0,
+        "maximum_absolute_error": 0.0,
+        "maximum_relative_error": 0.0,
+        "passed": true,
+        "changed_indices_from_source": 0
+      }
+    ],
+    "all_passed": true,
+    "limit": "The samples cover layer 0 scalar parameters. Quantized matrices and complete model outputs are not validated."
+  },
+  "full_attention_gate": {
+    "source": {
+      "url": "https://raw.githubusercontent.com/huggingface/transformers/536ecc007387a50e77603bb5d92100e9b07514cc/src/transformers/models/qwen3_5/modeling_qwen3_5.py",
+      "sha256": "496958ed2dc0bbf3d2ca0c0368cee9129742f08a79104c0951f505ac29d5a4e0"
+    },
+    "class": "Qwen3_5Attention",
+    "method": "forward",
+    "sigmoid_line": 804,
+    "config_key_read": false,
+    "code_semantics": "sigmoid",
+    "status": "source_identified_not_executed",
+    "limit": "The config value swish does not select full-attention gate behavior in this pinned implementation. A complete layer oracle remains required."
+  }
+}

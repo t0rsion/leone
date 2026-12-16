@@ -1,0 +1,90 @@
+{
+  "schema": "leone.llama-m4-same-artifact-awake-plan.v1",
+  "status": "artifact_pinned_not_measured",
+  "engine": {
+    "repository": "https://github.com/ggml-org/llama.cpp",
+    "revision": "d7fa69b7de2186b16c1024572273130d631038d7",
+    "source_path": "external/llama.cpp",
+    "build": "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DGGML_METAL=ON && cmake --build build --target llama-server -j 4"
+  },
+  "model": {
+    "lineage": "Official Qwen/Qwen3.5-9B@c202236235762e1c871ad0ccb60c8ee5ba337b9a converted to BF16 GGUF with --no-nextn, then Q4_K_M without imatrix.",
+    "path": "models/Qwen3.5-9B-official-c2022362-Q4_K_M.gguf",
+    "size_bytes": 5629108704,
+    "sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+    "conversion_manifest": {
+      "path": "research/model_quality/qwen35-conversion-manifest.json",
+      "sha256": "cc9f0edfce143c7518e96d02359ce656c1a2cc1b1281db652e715c8379bfcc83"
+    },
+    "same_artifact_as_leone": "selected_subject_sha256"
+  },
+  "server": {
+    "argv": [
+      "llama-server",
+      "-m",
+      "VERIFIED_GGUF",
+      "--n-gpu-layers",
+      "all",
+      "--alias",
+      "qwen35-9b-q4-0683820a742ba2d7",
+      "--ctx-size",
+      "4096",
+      "--parallel",
+      "1",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "LOCAL_PORT"
+    ],
+    "warmup": "One /completion request with n_predict=1 before measured requests.",
+    "health_endpoint": "/health",
+    "completion_endpoint": "/completion",
+    "model_alias": "qwen35-9b-q4-0683820a742ba2d7"
+  },
+  "request": {
+    "prompt_path": "benchmarks/metal-profile-prompt.txt",
+    "prompt_sha256": "57d8f0973e00e35cf4befbc5d618ad5d08fc92589ddb627d6e2c508bf7e4997f",
+    "n_predict": 32,
+    "temperature": 0,
+    "samplers": [
+      "temperature"
+    ],
+    "seed": 42,
+    "cache_prompt": false,
+    "return_tokens": true,
+    "stream": false,
+    "repetitions": 3
+  },
+  "measurement": {
+    "source": "The pinned llama-server /completion response timings and generated token IDs.",
+    "expected_fields": [
+      "timings.prompt_ms",
+      "timings.prompt_n",
+      "timings.predicted_ms",
+      "timings.predicted_n",
+      "timings.prompt_per_second",
+      "timings.predicted_per_second",
+      "tokens_evaluated",
+      "tokens"
+    ],
+    "quality": "unverified until linked to the independent official-source BF16 oracle",
+    "limit": "The raw completion prompt has different chat framing from the stock Uzu BenchTask. Record actual prompt token counts before comparing throughput.",
+    "client_wall_gate": "For each response, prefill_ms + decode_ms must not exceed 1050 * client_wall_seconds + 10.",
+    "prior_run_limit": "The first run recorded native phase time greater than client wall time during Maintenance Sleep. Its generated receipt is retained as rejected evidence.",
+    "raw_response_limit": "The pinned --alias replaces the local model path in each raw native response."
+  },
+  "based_on_plan_sha256": "651e4c36318d8b590495cc1da4a0b401bb02717b6543c72bec482fabd8ded366",
+  "power_guard": {
+    "argv_prefix": [
+      "caffeinate",
+      "-s",
+      "-i"
+    ],
+    "required_assertions": [
+      "PreventSystemSleep",
+      "PreventUserIdleSystemSleep"
+    ],
+    "scope": "Wrap the benchmark runner from input verification through all measured requests. The runner requires both assertions before and after native timing.",
+    "reason": "The prior run entered Maintenance Sleep during a measured request."
+  }
+}

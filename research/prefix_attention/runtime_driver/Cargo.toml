@@ -20,9 +20,6 @@ serde = { version = "1.0.228", features = ["derive"] }
 serde_json = { version = "1.0.145", features = ["float_roundtrip"] }
 sha2 = "0.10.9"
 
-[build-dependencies]
-sha2 = "0.10.9"
-
 # Cargo's release defaults, pinned so a toolchain change cannot alter the
 # binary measured by a gate. The values equal the root workspace profile.
 [profile.release]

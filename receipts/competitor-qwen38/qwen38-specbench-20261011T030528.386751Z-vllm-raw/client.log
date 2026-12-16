@@ -1,0 +1,9 @@
+vllm
+group              n  prompt   out    tok/s tok/step
+mt_bench          80      81   219    190.8        -
+translation       80      47    26    197.9        -
+summarization     80     739   213    172.9        -
+qa                80      23   202    158.8        -
+math_reasoning    80      71   231    279.5        -
+rag               80     730   140    206.7        -
+overall          480     282   172    195.1        -

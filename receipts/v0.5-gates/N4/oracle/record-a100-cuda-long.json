@@ -1,0 +1,220 @@
+{
+ "schema": "leone.colab-tail-oracle.v1",
+ "tag": "a100-cuda",
+ "llama_commit": "d7fa69b7de2186b16c1024572273130d631038d7",
+ "device": "cuda",
+ "model": {
+  "file": "Qwen3.5-9B-official-c2022362-BF16.gguf",
+  "sha256": "ced2454ea7b9caa94921cf95baa5ef0a61b4e2c1f0017bf393d1e81b68d0a7ec",
+  "bytes": 17920696800
+ },
+ "document": {
+  "file": "long-document.txt",
+  "sha256": "37d3d956a255e5caf43f243db510e30c91464ed4f7a5d8e619c5ca0b4f7e223a"
+ },
+ "adapter_sha256": "90a4414bc1697a4c790c07287ff69bfc0167633df76708035e352b80bd4d05d8",
+ "gpu": "NVIDIA A100-SXM4-40GB, 580.82.07, 40960 MiB",
+ "runs": [
+  {
+   "context_tokens": 8192,
+   "scored_positions": [
+    7679,
+    8190
+   ],
+   "scored_rows": 512,
+   "command": [
+    "/content/oracle/llama-logits-oracle",
+    "/content/oracle/Qwen3.5-9B-official-c2022362-BF16.gguf",
+    "/content/oracle/tokens-long-8192.u32le",
+    "/content/oracle/logits-a100-cuda-long-8192-tail512.f32",
+    "8192",
+    "16",
+    "cuda",
+    "8192",
+    "512",
+    "auto",
+    "512"
+   ],
+   "wall_seconds": 7.717650651931763,
+   "run_info": {
+    "tokens": 8192,
+    "rows": 512,
+    "vocab": 248320,
+    "window": 8192,
+    "stride": 8191,
+    "tail_rows": 512,
+    "threads": 16,
+    "n_batch": 8192,
+    "n_ubatch": 512,
+    "context_capacity": 8192,
+    "effective_n_batch": 8192,
+    "effective_n_ubatch": 512,
+    "device": "cuda",
+    "backend_registry": "CUDA",
+    "device_type": "gpu",
+    "device_name": "CUDA0",
+    "device_description": "NVIDIA A100-SXM4-40GB",
+    "device_id": "0000:00:04.0",
+    "flash_attn": "auto",
+    "flash_attn_effective": "implementation-selected",
+    "offload_kqv": true,
+    "op_offload": true,
+    "model_context": 262144,
+    "model_size": 17909729280,
+    "model_ftype": 32,
+    "model_ftype_name": "BF16",
+    "architecture": "qwen35",
+    "tokenizer": "gpt2"
+   },
+   "tokens": {
+    "file": "tokens-long-8192.u32le",
+    "sha256": "9d8769b898537802abfbb4d2bc17d3081b1c8b09ee756fde6c6bc410b12bb34b",
+    "bytes": 32768
+   },
+   "logits": {
+    "file": "logits-a100-cuda-long-8192-tail512.f32",
+    "sha256": "b54d6e0c3a23d3a7877ced11f353af4c60a36b858f0e59a57a06686d65b881eb",
+    "bytes": 508559360,
+    "dtype": "f32le",
+    "shape": [
+     512,
+     248320
+    ]
+   }
+  },
+  {
+   "context_tokens": 32768,
+   "scored_positions": [
+    32255,
+    32766
+   ],
+   "scored_rows": 512,
+   "command": [
+    "/content/oracle/llama-logits-oracle",
+    "/content/oracle/Qwen3.5-9B-official-c2022362-BF16.gguf",
+    "/content/oracle/tokens-long-32768.u32le",
+    "/content/oracle/logits-a100-cuda-long-32768-tail512.f32",
+    "32768",
+    "16",
+    "cuda",
+    "32768",
+    "512",
+    "auto",
+    "512"
+   ],
+   "wall_seconds": 11.199106216430664,
+   "run_info": {
+    "tokens": 32768,
+    "rows": 512,
+    "vocab": 248320,
+    "window": 32768,
+    "stride": 32767,
+    "tail_rows": 512,
+    "threads": 16,
+    "n_batch": 32768,
+    "n_ubatch": 512,
+    "context_capacity": 32768,
+    "effective_n_batch": 32768,
+    "effective_n_ubatch": 512,
+    "device": "cuda",
+    "backend_registry": "CUDA",
+    "device_type": "gpu",
+    "device_name": "CUDA0",
+    "device_description": "NVIDIA A100-SXM4-40GB",
+    "device_id": "0000:00:04.0",
+    "flash_attn": "auto",
+    "flash_attn_effective": "implementation-selected",
+    "offload_kqv": true,
+    "op_offload": true,
+    "model_context": 262144,
+    "model_size": 17909729280,
+    "model_ftype": 32,
+    "model_ftype_name": "BF16",
+    "architecture": "qwen35",
+    "tokenizer": "gpt2"
+   },
+   "tokens": {
+    "file": "tokens-long-32768.u32le",
+    "sha256": "eb806f3f61733419a706268b02827ac8ad21014d5ef20a06d66ceb2eb7f1d49a",
+    "bytes": 131072
+   },
+   "logits": {
+    "file": "logits-a100-cuda-long-32768-tail512.f32",
+    "sha256": "51c9514301467ff5e141c9836d4077e4d3a48b8fd18ebbb1a8936862cf9cc190",
+    "bytes": 508559360,
+    "dtype": "f32le",
+    "shape": [
+     512,
+     248320
+    ]
+   }
+  },
+  {
+   "context_tokens": 131072,
+   "scored_positions": [
+    130559,
+    131070
+   ],
+   "scored_rows": 512,
+   "command": [
+    "/content/oracle/llama-logits-oracle",
+    "/content/oracle/Qwen3.5-9B-official-c2022362-BF16.gguf",
+    "/content/oracle/tokens-long-131072.u32le",
+    "/content/oracle/logits-a100-cuda-long-131072-tail512.f32",
+    "131072",
+    "16",
+    "cuda",
+    "131072",
+    "512",
+    "auto",
+    "512"
+   ],
+   "wall_seconds": 32.48299551010132,
+   "run_info": {
+    "tokens": 131072,
+    "rows": 512,
+    "vocab": 248320,
+    "window": 131072,
+    "stride": 131071,
+    "tail_rows": 512,
+    "threads": 16,
+    "n_batch": 131072,
+    "n_ubatch": 512,
+    "context_capacity": 131072,
+    "effective_n_batch": 131072,
+    "effective_n_ubatch": 512,
+    "device": "cuda",
+    "backend_registry": "CUDA",
+    "device_type": "gpu",
+    "device_name": "CUDA0",
+    "device_description": "NVIDIA A100-SXM4-40GB",
+    "device_id": "0000:00:04.0",
+    "flash_attn": "auto",
+    "flash_attn_effective": "implementation-selected",
+    "offload_kqv": true,
+    "op_offload": true,
+    "model_context": 262144,
+    "model_size": 17909729280,
+    "model_ftype": 32,
+    "model_ftype_name": "BF16",
+    "architecture": "qwen35",
+    "tokenizer": "gpt2"
+   },
+   "tokens": {
+    "file": "tokens-long-131072.u32le",
+    "sha256": "bead0e95b1f0fbe52e854fec6747d227d876af2b9205c049e94a70f2a3768136",
+    "bytes": 524288
+   },
+   "logits": {
+    "file": "logits-a100-cuda-long-131072-tail512.f32",
+    "sha256": "3e9610a3b3196fed372689999e331927747647f76629bfbc43a3deb44f4f2422",
+    "bytes": 508559360,
+    "dtype": "f32le",
+    "shape": [
+     512,
+     248320
+    ]
+   }
+  }
+ ]
+}

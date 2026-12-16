@@ -1,5 +1,135 @@
 # Changelog
 
+## 0.5.0 - 2026-12-16
+
+### Added
+
+- Add Qwen3.5-9B hybrid inference on CPU, CUDA, and Metal.
+- Add branching decode for `n` choices from one shared prompt. Branches share
+  immutable prefix KV and projection work while keeping private recurrent state.
+- Add cancellation, forks, hibernation, checkpoints, and restart recovery for
+  hybrid sessions.
+- Add `leone audit check` to verify signed responses, replay tokens, and
+  compare logit digests. It writes no receipt.
+- Add `leone audit` to compare a replay with a reference and write a
+  quality receipt.
+- Add `leone quality` to find the first logit and top-1 differences between
+  two captures.
+- Add `leone generate --json-object` with an empty stdout contract when the
+  generated object is incomplete.
+- Add registry model downloads, local model inspection, Q8_0 weights, and
+  scalar block-code checks on CPU, CUDA, and Metal.
+- Include the five-choice replay example and audit guides in both archives.
+- Add `leone bench branches` for one-stream and shared-prefix branch checks.
+  Each row prints the commit, model hash, hardware, and N2 result.
+- Add `leone sessions inspect`, `leone sessions forget`, and memory
+  counters for resident session snapshots.
+- Add Qwen3.5 chat templates and the documented OpenAI-compatible chat subset.
+
+### Changed
+
+- Receipt timestamps use `jiff::Timestamp` in Rust. Signed JSON keeps its
+  fractional precision. The reader rejects leap seconds.
+- `leone models` adds a source column to target rows. The `local` source
+  requires a file in `LEONE_MODEL_SOURCE_DIR`.
+- CUDA batches compatible decode rows and samples supported temperature,
+  top-k, top-p, and min-p chains on the device. Metal and unsupported chains
+  keep the host path.
+- `leone serve` accepts multiple choices up to the selected backend batch
+  size. The HTTP subset remains stable.
+- Set `--receipt-dir` or `--signing-key` to record signed responses. Add
+  `--audit-digests` to include per-token logit digests.
+- Session archives use format 2 and record hybrid prefill chunks. A restored
+  hybrid session replays its generated tokens before continuing.
+- Execution plans use schema 2. `leone tune` writes the plan, model hash,
+  hardware, and source commit without the removed evidence object.
+- `RequestSpec::memory_plan` supplies model-specific admission bounds.
+  `check_admission` returns the reservation on success.
+- `leone --build-info` emits schema `leone.build-info.v2` with source,
+  target, profile, feature, and Metal shader identity fields.
+- `scripts/check.sh` replaces the retired release checker and runs formatting,
+  Clippy, workspace tests, rustdoc, and Python tests. Its `--gpu` mode runs
+  ignored CUDA tests.
+- CUDA decode-row attention uses logical token positions and a fixed merge
+  order across KV spans. Metal hybrid decode supports up to eight rows.
+- `TensorClass` is exported from `leone`. The pre-1.0 Rust API has no
+  compatibility promise.
+
+### Removed
+
+- Remove `leone verify` and its session, scheduler, fork, hibernation, and
+  correctable subcommands.
+- Remove receipt capture and quality flags from `leone bench` and
+  `leone generate`. `leone receipt verify-response` remains.
+- Remove the separate receipt verifier binary, runtime receipt schema, plan
+  evidence object, and retired evidence scripts.
+- Remove the PyPI packaging files and unused state allocator exports.
+
+### Fixed
+
+- Reserve host metadata before serving a hybrid request. If the reservation
+  cannot fit, return HTTP 429 before streaming. Keep the source session
+  during eviction.
+- Keep idle snapshots when evicting them cannot cover a failed allocation.
+  If a fork exceeds the resident limit and a larger snapshot cannot fit,
+  return the parent to hibernation.
+- Reject a chat fork from a busy parent with HTTP 409.
+- Reserve a request group in one ledger update. A competing allocation
+  can no longer leave part of the group queued.
+- Apply prefix credit to each group member from the same virtual runtime.
+- On a group deadline after the fork, keep the parent prompt and stop
+  unfinished choices. Do not issue completion receipts for those choices.
+- Check token order in `leone quality` with and without sampling flags.
+  Resolve ties between positive and negative zero by the lowest token ID.
+- Release pending admission state after a failed KV reclaim and preserve the
+  original error.
+- Reject unsupported q8 KV spans before CUDA workspace allocation.
+- Preserve token checkpoints and the original prefill method during hybrid
+  restore.
+- Recompute dense logits after a shortened prefix.
+- Preserve UTF-8 across token boundaries and stop on the terminal stop-sequence
+  token in streaming and nonstreaming chat.
+- Match device greedy selection with the CPU sampler for non-finite logits and
+  ties.
+- Invalidate prepared CUDA q8 inputs after their source buffer changes.
+- Validate Qwen3.5 tensor names, shapes, and types in `leone doctor`.
+- Disable CPU flash attention in the standalone oracle by default. The pinned
+  reference can accumulate F16 values in F16.
+
+### Known limits
+
+- Prefill logits depend on chunk layout. A restored session requires the same
+  `--prefill-chunk` to remain exact.
+- Chunked prefill uses FP16 activations and decode uses q8 activations.
+  Their logits can differ by design. Compare each path with the BF16 oracle.
+- JSON choices still decode serially. A capped stream can end inside an
+  incomplete object. Validate application fields after parsing.
+- Session archives retain tokens and replay state, not KV tensor snapshots.
+  HTTP has no authentication or TLS.
+- CUDA and Metal support the measured hardware in the release plan. Other
+  GPU families, Windows packages, MoE, and vision are outside this release.
+- A matching digest checks the recorded computation. It does not establish
+  answer quality, signer identity, or the original batch schedule.
+- Seeded output can change from earlier releases because the sampler's
+  correctly rounded math is now independent of the system math library.
+
+### Upgrade from 0.4.0
+
+- The OpenAI chat subset remains stable. Internal Rust APIs and stored formats
+  can break before 1.0.
+- Keep the v0.4 binary, session store, and execution plans for rollback. Point
+  `--session-store` at a new directory for format 2.
+- Unset `LEONE_PLAN` before the first run. Use `leone tune` to generate a
+  schema 2 plan for the model and device.
+- Update Rust callers to set `RequestSpec::memory_plan` before admission and
+  use `check_admission`. Import `TensorClass` from `leone`.
+- Remove calls to `leone verify`, receipt capture commands, and removed
+  quality and benchmark receipt flags.
+- Re-run seeded comparisons when upgrading. The corrected sampler math can
+  change token choices.
+- `leone --build-info` changed to schema v2. The archive contains no receipts
+  or evidence bundle.
+
 ## 0.4.0 - 2026-09-28
 
 ### Added

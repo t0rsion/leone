@@ -1,0 +1,42 @@
+{
+  "schema": "leone.dflash.bf16-block-oracle.v1",
+  "status": "executed",
+  "quality": "unverified",
+  "device": "cpu",
+  "torch": "2.14.1",
+  "scope": "BF16 source bytes expanded only by the pinned Torch oracle; no pretrained quality or speed claim.",
+  "tolerance": {
+    "absolute": 4e-05,
+    "relative": 4e-05
+  },
+  "source_manifest_sha256": "d795694fef9d95958bdf3c1689d07fb46c007bf0ab6c2d7771962f1ea24b6646",
+  "scripts": {
+    "generate_dflash_bf16.py": "1b9af0350eb785fef2a99458b752d85c96f235183b3f7ee868e08bc92de742b3",
+    "dflash_cases.py": "e5c8f229c10b2397f0f196785c43381c208a0ab7c90e5cdf6376da231976546c",
+    "dflash_source.py": "12af518c65b6ae715b46ae81a12ca75b17b34b55d69ab43ebb31fdddc4ec8b47",
+    "test_dflash_feature_ingest.py": "82e39d6edc1eb6d3f9e917bc89aa9d4461991602f3eabedc6d5d7c6c7e9eea7c",
+    "dflash_bf16_traces.py": "dff8648b9925342adc7af82c6912520897ec666a5c12037d40bcba599d25abe7"
+  },
+  "fixtures": [
+    {
+      "file": "dflash_full_bf16.json",
+      "bytes": 218104,
+      "sha256": "179a6f221a0b7c33eeec3157f1115ba9f158e14620a037676a85b61ee68b417d"
+    },
+    {
+      "file": "dflash_mixed_bf16.json",
+      "bytes": 206067,
+      "sha256": "c6d18016712f3996b8f418a671672e8be24e1915a7de12e64a6bf58532f06d25"
+    },
+    {
+      "file": "dflash2_bf16.json",
+      "bytes": 228875,
+      "sha256": "d14a21e1c3311f59f408ca63451d0c6d07743021c9bf949ed6fd2867c3009857"
+    },
+    {
+      "file": "dflash_bf16_components.json",
+      "bytes": 2048218,
+      "sha256": "0e9e955926095b1168a066402ee3ebe5f9220c5f4e280878f77ab527356d061d"
+    }
+  ]
+}

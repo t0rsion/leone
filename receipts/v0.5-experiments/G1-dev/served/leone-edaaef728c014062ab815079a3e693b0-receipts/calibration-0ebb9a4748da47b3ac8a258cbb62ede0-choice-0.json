@@ -1,0 +1,28 @@
+{
+  "claim": {
+    "cancelled": false,
+    "created_utc": "2026-10-17T19:46:33.840935467Z",
+    "engine_version": "0.4.0",
+    "finish_reason": "length",
+    "generated_tokens": 1,
+    "model_sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+    "prompt_tokens": 72,
+    "prompt_tokens_sha256": "e0c17f06fe5c996bd003e5e79a4e573214e413124e5a65ae20cbde0dffc86589",
+    "receipt_id": "9bafb0d1-56ac-41f3-8eff-65406011ab94",
+    "request_sha256": "50e8d1d0b115d9e2b11a4b4abb2509699077f53431498be7294a80506ad15181",
+    "response_tokens_sha256": "e5bcde96cf2cce2eb93b9605fdb4fc36009909a539c662b054633672d66b13ca",
+    "schema_version": 1,
+    "seed": 0,
+    "session": {
+      "cached_tokens": 0,
+      "computed_tokens": 72,
+      "replayed_tokens": 0,
+      "reuse_class": "cold",
+      "reused_tokens": 0,
+      "session_id": "e58b2cb1-43e5-4a89-8499-2574262ac830"
+    },
+    "transcript_sha256": "5a440b2b29b46fe78ac4a3af3fdd12d5e3ceb415eec76602b2dc6432c8c003be"
+  },
+  "public_key_ed25519": "5fe8ae99b38fe08976e49b8fb15d352f587f0951b4ee5a70a5e88ae0642bd53c",
+  "signature_ed25519": "c6992fd10a4fcdfa235a6da0651f4391809421776863a46c3c2c6ec9199f4a3dd0121ed5e84b94f1ab0cc2596fc93c926e2fd8141b26115763b418781974ab00"
+}

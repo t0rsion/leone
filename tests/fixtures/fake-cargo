@@ -1,18 +1,41 @@
 #!/bin/sh
 set -eu
 
+if [ "$1" != build ]; then
+    echo "expected cargo build, got cargo $1" >&2
+    exit 1
+fi
+
 printf '%s\n' "$@" >"${LEONE_FAKE_CARGO_LOG:?}"
 darwin=0
+target=
+expect_target=0
 for argument in "$@"; do
-    if [ "$argument" = 'aarch64-apple-darwin' ]; then
-        darwin=1
+    if [ "$expect_target" -eq 1 ]; then
+        target=$argument
+        expect_target=0
+        continue
+    fi
+    if [ "$argument" = '--target' ]; then
+        expect_target=1
     fi
 done
+if [ "$target" = 'aarch64-apple-darwin' ]; then
+    darwin=1
+elif [ "$target" != 'x86_64-unknown-linux-gnu' ]; then
+    echo "fake cargo did not receive a supported target" >&2
+    exit 1
+fi
+target_dir=${CARGO_TARGET_DIR:-"$PWD/target"}
+case "$target_dir" in
+    /*) ;;
+    *) target_dir="$PWD/$target_dir" ;;
+esac
 if [ "$darwin" -eq 1 ]; then
-    mkdir -p "$PWD/target/aarch64-apple-darwin/release"
-    output="$PWD/target/aarch64-apple-darwin/release/leone"
+    mkdir -p "$target_dir/aarch64-apple-darwin/release"
+    output="$target_dir/aarch64-apple-darwin/release/leone"
 else
-    mkdir -p "$PWD/target/release"
-    output="$PWD/target/release/leone"
+    mkdir -p "$target_dir/x86_64-unknown-linux-gnu/release"
+    output="$target_dir/x86_64-unknown-linux-gnu/release/leone"
 fi
 install -m 0755 "${LEONE_FAKE_BINARY:?}" "$output"

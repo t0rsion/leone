@@ -1,0 +1,87 @@
+{
+  "executable": {
+    "build_info": {
+      "build_config_sha256": "6a7b4aba07890f14f68ff1220bb7b22781c711a622f9b8e0b0c3533dfcb6f1bf",
+      "build_flags": "",
+      "build_flags_raw_sha256": "777f81de2c1eca7c44701e667dc911d16a68ccc2bdbd5f0aa379c6c42979cb17",
+      "build_flags_redacted": false,
+      "build_flags_redaction_count": 0,
+      "build_flags_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "features": "cuda,default",
+      "host": "x86_64-unknown-linux-gnu",
+      "linker_inputs": "AR,ARFLAGS,CC,CFLAGS,CPPFLAGS,CXX,CXXFLAGS,DYLD_LIBRARY_PATH,LD,LDFLAGS,LD_LIBRARY_PATH,LIBRARY_PATH,OBJCFLAGS,RANLIB,RUSTC_LINKER,SDKROOT",
+      "linker_inputs_sha256": "6b59b249134f00a3a14649133da62015c5a99887c4456a9e7b9ad5d37edc8e4d",
+      "native_provenance": "complete",
+      "native_tool_versions": "nvcc=nvcc: NVIDIA (R) Cuda compiler driver Copyright (c) 2005-2026 NVIDIA Corporation Built on Tue_Sep_01_08:45:21_PDT_2026 Cuda compilation tools, release 13.4, V13.4.92 Build <redacted>",
+      "native_tools_sha256": "5fa8f927d5cf22613d085aa94fae474c6f52511e5a8130a59d359906075a48e4",
+      "profile": "release",
+      "profile_inputs": "none",
+      "profile_inputs_sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+      "provenance_unknown": false,
+      "rustc": "rustc 1.92.0 (ded5c06cf 2025-12-08) binary: rustc commit-hash: ded5c06cf21d2b93bffd5d884aa6e96934ee4234 commit-date: 2025-12-08 host: x86_64-unknown-linux-gnu release: 1.92.0 LLVM version: 21.1.3",
+      "rustc_sha256": "028fd60b0e0add5505c661cd3ccde91393d615c8729bd95d94ab1e91409b36a1",
+      "schema_version": "leone.build-info.v1",
+      "source_commit": "222d0cefd181914ee6aced19927dd140f575598a",
+      "source_paths": [
+        "Cargo.toml",
+        "Cargo.lock",
+        "crates",
+        "fixtures",
+        ".cargo",
+        "rust-toolchain",
+        "rust-toolchain.toml",
+        "build-support"
+      ],
+      "source_tree_dirty": false,
+      "source_tree_sha256": "517f391f0310f273cdafc6970a42bac8a4c76bef4a2e70a2a49587e061295926",
+      "target": "x86_64-unknown-linux-gnu",
+      "tool_versions": "rustc=rustc 1.92.0 (ded5c06cf 2025-12-08) binary: rustc commit-hash: ded5c06cf21d2b93bffd5d884aa6e96934ee4234 commit-date: 2025-12-08 host: x86_64-unknown-linux-gnu release: 1.92.0 LLVM version: 21.1.3;rustc-wrapper=not-selected;rustc-workspace-wrapper=not-selected;linker=not-selected",
+      "toolchain_sha256": "976232d94e6038572fc7b493f8cef3c4fb15ff564a4600cb98ea871891b3146f",
+      "version": "0.4.0"
+    },
+    "name": "leone",
+    "sha256": "ea09938f4af7a57e7938716312870730e7ef0666bc2f57789e138643681fc50b"
+  },
+  "execution": {
+    "backend": "cuda",
+    "backend_registry": "CUDA",
+    "device": "cuda",
+    "device_description": "SM 89 with 25313280000 bytes, driver 13040, runtime 13040",
+    "device_name": "NVIDIA GeForce RTX 4090",
+    "device_type": "gpu",
+    "engine": "leone",
+    "kv_cache_dtype": "F16",
+    "logits_dtype": "f32",
+    "prefill": {
+      "chunk_tokens": null,
+      "path": "sequential"
+    }
+  },
+  "input": {
+    "rows": 2399,
+    "stride_tokens": 511,
+    "tokens": {
+      "bytes": 9600,
+      "count": 2400,
+      "encoding": "u32le",
+      "path": "tokens.u32le",
+      "sha256": "cc4229c8fc8b8dbb8e2196203775c2bd5367f412774a3c9dacb1e8f02e5c789c"
+    },
+    "vocab_size": 248320,
+    "window_tokens": 512
+  },
+  "logits": {
+    "bytes": 2382878720,
+    "encoding": "row-major-f32-le",
+    "path": "subject-cuda-222d0ce.f32",
+    "sha256": "a49ce8744d87bc9c61e03c3b08cae5dac78d4e85f13de2e8b0ffc2c14c270c32"
+  },
+  "model": {
+    "architecture": "qwen35",
+    "path": "Qwen3.5-9B-official-c2022362-Q4_K_M.gguf",
+    "sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+    "vocab_size": 248320
+  },
+  "schema_version": "leone.native-eval.v1",
+  "source_commit": "222d0cefd181914ee6aced19927dd140f575598a"
+}

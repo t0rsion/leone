@@ -2,7 +2,7 @@
   "schema": "prefix-attention-runtime-manifest-v1",
   "fixture": "fixtures/qwen-v01.tokens.u32le",
   "source_manifest": "llama_cached_workload.json",
-  "source_manifest_sha256": "5b2e915bfec652d2f369528c980ab0c2ca0f3b69a085b44130a9a9165ce2fcbd",
+  "source_manifest_sha256": "24f7917cdbd8a5c777a0bc2ec6fb3dbc25adf370a553647222ee8d6291faabc8",
   "calibration": [
     {
       "source_case": "calibration_shared",

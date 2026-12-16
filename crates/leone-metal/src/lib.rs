@@ -7,15 +7,21 @@
 //! same type and return an unsupported-device error.
 
 mod backend;
+mod dispatch_latency;
 #[allow(unsafe_code)]
 mod ffi;
+mod ops;
 
 pub use backend::{
-    MetalAttentionBatchStats, MetalAttentionPath, MetalBackend, MetalBuffer, MetalDeviceInfo,
-    MetalDeviceMetadata,
+    MetalAttentionBatchStats, MetalAttentionPath, MetalAttentionRowsStats, MetalBackend,
+    MetalBuffer, MetalDeviceInfo, MetalDeviceMetadata,
 };
 
-pub(crate) const SHADER_SOURCE: &[u8] = include_bytes!("../metal/leone.metal");
+pub use dispatch_latency::{
+    DispatchLatencyEntry, DispatchLatencyProfile, DispatchLatencyProfileHandle,
+};
+
+pub(crate) const SHADER_SOURCE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/leone.metal"));
 
 /// Identifies the shader source embedded in the Metal backend.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -57,6 +63,10 @@ pub struct MetalHostMemorySnapshot {
     pub system_available_bytes: Option<u64>,
     /// Total bytes minus the available-pages estimate when both are consistent.
     pub system_used_bytes: Option<u64>,
+    /// Cumulative pages swapped out through compressor segments since boot.
+    ///
+    /// A decreasing counter invalidates an interval comparison.
+    pub system_swapouts_pages: Option<u64>,
 }
 
 /// Returns one host memory observation assembled by a macOS bridge call.
@@ -93,6 +103,9 @@ fn host_snapshot_from_raw(raw: ffi::HostMemoryInfo) -> MetalHostMemorySnapshot {
         system_total_bytes,
         system_available_bytes,
         system_used_bytes,
+        system_swapouts_pages: raw
+            .has(ffi::HOST_SYSTEM_SWAPOUTS_PAGES)
+            .then_some(raw.system_swapouts_pages),
     }
 }
 
@@ -139,19 +152,22 @@ mod tests {
             system_free_pages: 10,
             system_file_backed_pages: 20,
             system_speculative_pages: 5,
+            system_swapouts_pages: 17,
             available: super::ffi::HOST_PROCESS_RESIDENT
                 | super::ffi::HOST_PROCESS_VIRTUAL
                 | super::ffi::HOST_SYSTEM_TOTAL
                 | super::ffi::HOST_SYSTEM_PAGE_SIZE
                 | super::ffi::HOST_SYSTEM_FREE_PAGES
                 | super::ffi::HOST_SYSTEM_FILE_BACKED_PAGES
-                | super::ffi::HOST_SYSTEM_SPECULATIVE_PAGES,
+                | super::ffi::HOST_SYSTEM_SPECULATIVE_PAGES
+                | super::ffi::HOST_SYSTEM_SWAPOUTS_PAGES,
         };
         let snapshot = super::host_snapshot_from_raw(raw);
         assert_eq!(snapshot.process_resident_bytes, Some(11));
         assert_eq!(snapshot.process_virtual_bytes, Some(22));
         assert_eq!(snapshot.system_total_bytes, Some(409_600));
         assert_eq!(snapshot.system_available_bytes, Some(102_400));
+        assert_eq!(snapshot.system_swapouts_pages, Some(17));
         assert_eq!(snapshot.system_used_bytes, Some(307_200));
     }
 
@@ -218,6 +234,7 @@ mod tests {
         assert_eq!(snapshot.system_total_bytes, None);
         assert_eq!(snapshot.system_available_bytes, None);
         assert_eq!(snapshot.system_used_bytes, None);
+        assert_eq!(snapshot.system_swapouts_pages, None);
     }
 
     #[cfg(not(target_os = "macos"))]

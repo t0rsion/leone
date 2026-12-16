@@ -1,0 +1,53 @@
+{
+  "corpus": {
+    "n_prompts": 1,
+    "n_tokens_scored": 2399,
+    "name": "leone-quality-corpus",
+    "sha256": "5ffe6a5add1432254f5a2a4da6596941177af7a94fa8c8b432b4a48ac2fcdad3"
+  },
+  "created_utc": "2026-10-11T05:02:37.374058705Z",
+  "execution": {
+    "backend": "cuda",
+    "platform": "linux-x86_64",
+    "profile": "release",
+    "source_commit": "d7fa69b7de2186b16c1024572273130d631038d7",
+    "source_tree_dirty": false,
+    "target": "x86_64-unknown-linux-gnu"
+  },
+  "metrics": {
+    "kld": {
+      "definition": "mean over scored positions of KL(P_oracle || P_subject) in nats, full softmax over full vocab",
+      "max": 1.9130941161607529,
+      "mean": 0.0651132845118536,
+      "p50": 0.044658099992864755,
+      "p99": 0.3584826073818803
+    },
+    "top1_agreement": 0.8616090037515631
+  },
+  "oracle": {
+    "artifact_sha256": "3b52fe3d5c972be3f8152d26d0cbaa6ff2a7807bc396975003f6f66bb0e231c8",
+    "description": "llama.cpp bf16 execution of the oracle model (SHA-256 ced2454ea7b9caa94921cf95baa5ef0a61b4e2c1f0017bf393d1e81b68d0a7ec)",
+    "dtype": "bf16",
+    "engine": {
+      "git_commit": "d7fa69b7de2186b16c1024572273130d631038d7",
+      "name": "llama.cpp"
+    }
+  },
+  "receipt_id": "301d29f3-44a1-4e49-8ff3-81ec6980e234",
+  "sample_count": 2399,
+  "schema_version": 4,
+  "subject": {
+    "engine": {
+      "git_commit": "d7fa69b7de2186b16c1024572273130d631038d7",
+      "name": "llama.cpp"
+    },
+    "logits_artifact": {
+      "path": "not-distributed",
+      "sha256": "e78f0d4eb6a32225261d1511e01b8dbe7039212921607a2b4175e2349023b2f1"
+    },
+    "model_artifact": {
+      "path": "models/subject-model.gguf",
+      "sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9"
+    }
+  }
+}

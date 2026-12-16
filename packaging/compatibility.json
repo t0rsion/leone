@@ -1,5 +1,13 @@
 {
-  "workload": "concurrent-batch-1-text",
+  "workload": "concurrent-branch-text",
+  "branching": {
+    "architecture": "qwen3.5",
+    "model_id": "qwen3.5:9b-atomicchat",
+    "model_sha256": "257d67756177fa088cbebac83a14c9ab7067f5dccc0b5bc79c2ba24610b28266",
+    "choices": 5,
+    "cancellation": true,
+    "restart_replay": true
+  },
   "packaged_targets": ["x86_64-unknown-linux-gnu", "aarch64-apple-darwin"],
   "packages": [
     {
@@ -7,6 +15,7 @@
       "target": "x86_64-unknown-linux-gnu",
       "backend": "cuda",
       "cargo_features": [],
+      "default_features": true,
       "accelerator": "NVIDIA CUDA"
     },
     {
@@ -14,15 +23,25 @@
       "target": "aarch64-apple-darwin",
       "backend": "metal",
       "cargo_features": ["metal"],
+      "default_features": false,
       "accelerator": "Apple Metal"
     }
   ],
   "unsupported_package_hosts": ["windows", "darwin-x86_64"],
   "architectures": {
-    "text_runtime": ["qwen3", "llama", "llama2", "llama3"],
+    "text_runtime": ["qwen3", "qwen3.5", "llama", "llama2", "llama3"],
     "metadata_only": ["qwen3moe", "qwen3vl", "qwen3next"]
   },
-  "weight_formats": ["Q4_K", "Q6_K"],
+  "weight_formats": ["Q4_K", "Q6_K", "Q8_0"],
+  "runtime_requirements": {
+    "linux_x86_64": {
+      "cuda_shared_libraries": ["libcudart.so.13", "libcublasLt.so.13", "libcublas.so.13"],
+      "glibc_minimum": "2.39"
+    },
+    "darwin_arm64": {
+      "accelerator": "Apple Metal"
+    }
+  },
   "backends": ["cpu", "cuda", "metal"],
   "measured_gpu": "sm89",
   "correctness_gpu": ["sm89", "sm120"],

@@ -1,0 +1,127 @@
+diff --git a/crates/leone-cuda/cuda/ie_cuda.cu b/crates/leone-cuda/cuda/ie_cuda.cu
+index 2ecc2b92404e9de435b27666851da423b07bbb40..d4adc4a0c0eb894cad9e2e167d57fc90d03e31bd 100644
+--- a/crates/leone-cuda/cuda/ie_cuda.cu
++++ b/crates/leone-cuda/cuda/ie_cuda.cu
+@@ -26,6 +26,7 @@ constexpr int kQuantBlockElements = 256;
+ constexpr int kQ8BlockElements = 32;
+ constexpr int kQ4CodeBytes = 128;
+ constexpr int kQ4MetadataBytes = 16;
++constexpr int kQ4PrefillWarpsPerCta = 8;
+ constexpr int kQ6BlockBytes = 210;
+ constexpr int kQ4ProbePersistentBlocks = 1536;
+ constexpr int kQ4ApronBlocks = 512;
+@@ -3264,6 +3265,53 @@ __global__ void embedding_kernel(const uint8_t *__restrict__ table,
+     }
+ }
+ 
++__device__ __forceinline__ uint2 dequant_q4_word_f16(
++    uint32_t codes,
++    float scale,
++    float minimum,
++    int shift) {
++    uint32_t pairs[2];
++    #pragma unroll
++    for (int pair = 0; pair < 2; ++pair) {
++        const int bit = shift + pair * 16;
++        const float low = static_cast<float>((codes >> bit) & 15);
++        const float high = static_cast<float>((codes >> (bit + 8)) & 15);
++        const __half2_raw converted = __floats2half2_rn(
++            scale * low - minimum, scale * high - minimum);
++        pairs[pair] = static_cast<uint32_t>(converted.x) |
++                      (static_cast<uint32_t>(converted.y) << 16);
++    }
++    return make_uint2(pairs[0], pairs[1]);
++}
++
++__global__ void dequant_q4_f16_warp_kernel(
++    const uint8_t *__restrict__ weights,
++    __half *__restrict__ output,
++    size_t blocks) {
++    const size_t block = static_cast<size_t>(blockIdx.x) * kQ4PrefillWarpsPerCta + threadIdx.x / 32;
++    if (block >= blocks) {
++        return;
++    }
++    const int lane = threadIdx.x % 32;
++    const int group = lane / 8;
++    const uint8_t *metadata = weights + blocks * kQ4CodeBytes + block * kQ4MetadataBytes;
++    const uint32_t codes = reinterpret_cast<const uint32_t *>(weights + block * kQ4CodeBytes)[lane];
++    const float d = half_from_bytes(metadata);
++    const float dmin = half_from_bytes(metadata + 2);
++    const uint32_t parameters = static_cast<uint32_t>(metadata[4 + group]) |
++        (static_cast<uint32_t>(metadata[8 + group]) << 8) |
++        (static_cast<uint32_t>(metadata[12 + group]) << 16);
++    const float d0 = d * static_cast<float>(parameters & 63);
++    const float d1 = d * static_cast<float>((parameters >> 6) & 63);
++    const float m0 = dmin * static_cast<float>((parameters >> 12) & 63);
++    const float m1 = dmin * static_cast<float>((parameters >> 18) & 63);
++    // Repacked four-byte words alternate between the two original 16-byte halves.
++    const int original = (lane % 2) * 16 + (lane % 8) / 2 * 4;
++    __half *target = output + block * kQuantBlockElements + group * 64 + original;
++    reinterpret_cast<uint2 *>(target)[0] = dequant_q4_word_f16(codes, d0, m0, 0);
++    reinterpret_cast<uint2 *>(target + 32)[0] = dequant_q4_word_f16(codes, d1, m1, 4);
++}
++
+ template <bool Q4>
+ __global__ void dequant_k_f16_kernel(const uint8_t *__restrict__ weights,
+                                      __half *__restrict__ output,
+@@ -5644,6 +5692,22 @@ dim3 element_grid(size_t elements) {
+         (elements + kBlockThreads - 1) / kBlockThreads));
+ }
+ 
++void launch_dequant_k_f16(const uint8_t *weights,
++                         __half *output,
++                         size_t elements,
++                         bool q4,
++                         cudaStream_t stream) {
++    if (q4) {
++        const size_t blocks = elements / kQuantBlockElements;
++        const size_t ctas = (blocks + kQ4PrefillWarpsPerCta - 1) / kQ4PrefillWarpsPerCta;
++        dequant_q4_f16_warp_kernel<<<static_cast<unsigned int>(ctas),
++            kQ4PrefillWarpsPerCta * 32, 0, stream>>>(weights, output, blocks);
++    } else {
++        dequant_k_f16_kernel<false><<<element_grid(elements), kBlockThreads, 0, stream>>>(
++            weights, output, elements);
++    }
++}
++
+ bool valid_device_info_outputs(const char *name,
+                                size_t name_capacity,
+                                size_t *total_global_mem,
+@@ -5751,15 +5815,8 @@ extern "C" int ie_launch_dequant_k_f16(
+     int q4,
+     void *stream) {
+     const size_t elements = rows * columns;
+-    const dim3 grid = element_grid(elements);
+     const cudaStream_t cuda_stream = reinterpret_cast<cudaStream_t>(stream);
+-    if (q4 != 0) {
+-        dequant_k_f16_kernel<true><<<grid, kBlockThreads, 0, cuda_stream>>>(
+-            weights, reinterpret_cast<__half *>(output), elements);
+-    } else {
+-        dequant_k_f16_kernel<false><<<grid, kBlockThreads, 0, cuda_stream>>>(
+-            weights, reinterpret_cast<__half *>(output), elements);
+-    }
++    launch_dequant_k_f16(weights, reinterpret_cast<__half *>(output), elements, q4 != 0, cuda_stream);
+     return static_cast<int>(launch_status());
+ }
+ 
+@@ -5780,18 +5837,8 @@ extern "C" int ie_cublaslt_prefill_gemm(
+     const size_t weight_elements = rows * columns;
+     const size_t input_elements = tokens * columns;
+     const cudaStream_t cuda_stream = reinterpret_cast<cudaStream_t>(stream);
+-    const dim3 weight_grid = element_grid(weight_elements);
+-    if (q4 != 0) {
+-        dequant_k_f16_kernel<true><<<weight_grid, kBlockThreads, 0,
+-                                      cuda_stream>>>(
+-            weights, reinterpret_cast<__half *>(dequantized_weights),
+-            weight_elements);
+-    } else {
+-        dequant_k_f16_kernel<false><<<weight_grid, kBlockThreads, 0,
+-                                       cuda_stream>>>(
+-            weights, reinterpret_cast<__half *>(dequantized_weights),
+-            weight_elements);
+-    }
++    launch_dequant_k_f16(weights, reinterpret_cast<__half *>(dequantized_weights),
++                         weight_elements, q4 != 0, cuda_stream);
+     f32_to_f16_kernel<<<element_grid(input_elements), kBlockThreads, 0,
+                         cuda_stream>>>(
+         input, reinterpret_cast<__half *>(converted_input), input_elements);

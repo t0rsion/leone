@@ -1,0 +1,32 @@
+{
+  "schema_version": "leone.hybrid-memory-plan.v1",
+  "models": {
+    "target": {
+      "repo": "Qwen/Qwen3.8-27B",
+      "revision": "1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
+      "config_path": "research/model_configs/qwen3.8-27b-config.json",
+      "config_sha256": "191e0af232104ed8b65258cf3fb2b842e288008baca7633c11b82a1ac7203aab"
+    },
+    "drafter": {
+      "repo": "incoai/Qwen3.8-27B-DFlash2",
+      "revision": "015e795645c74b1a0eeef3b570031fb62e769bc5",
+      "config_path": "research/model_configs/qwen3.8-27b-dflash2-config.json",
+      "config_sha256": "873e3556509b0da06e29654ba00d4944888d4b5e8a33afde25f7eb27d321e980"
+    }
+  },
+  "nominal_device_budget_bytes": 25769803776,
+  "layout": {
+    "target_kv_element_bytes": 2,
+    "target_conv_element_bytes": 2,
+    "target_recurrent_element_bytes": 4,
+    "drafter_kv_element_bytes": 2
+  },
+  "sessions": [
+    {
+      "context_tokens": 8192,
+      "verification_tokens": 8,
+      "recurrent_checkpoint_copies": 8
+    }
+  ],
+  "shared_prefix_tokens": 0
+}

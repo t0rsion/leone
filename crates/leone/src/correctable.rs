@@ -1,5 +1,6 @@
 //! Selects distribution-valued history proposals from measured exact rounds.
 
+use crate::adaptive_draft::RoundMeasurement;
 use crate::{select_draft, Distribution, SamplerError, SamplerRng};
 use std::num::{NonZeroU64, NonZeroUsize};
 use std::time::Duration;
@@ -341,12 +342,6 @@ pub struct CorrectableObservation {
     pub controller_duration: Duration,
 }
 
-#[derive(Debug, Clone, Copy, Default)]
-struct PlanMeasurement {
-    rounds: u64,
-    nanoseconds_per_token: f64,
-}
-
 /// Aggregate counts recorded in runtime receipt schema v9.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct CorrectableControllerStats {
@@ -367,8 +362,8 @@ pub struct CorrectableControllerStats {
 #[derive(Debug, Clone)]
 pub struct CorrectableController {
     config: CorrectableControllerConfig,
-    plain: PlanMeasurement,
-    plans: [PlanMeasurement; CORRECTABLE_PLAN_COUNT],
+    plain: RoundMeasurement,
+    plans: [RoundMeasurement; CORRECTABLE_PLAN_COUNT],
     cumulative_speculative_ns: f64,
     cumulative_plain_equivalent_ns: f64,
     regret_limited: bool,
@@ -379,8 +374,8 @@ impl CorrectableController {
     pub fn new(config: CorrectableControllerConfig) -> Self {
         Self {
             config,
-            plain: PlanMeasurement::default(),
-            plans: [PlanMeasurement::default(); CORRECTABLE_PLAN_COUNT],
+            plain: RoundMeasurement::default(),
+            plans: [RoundMeasurement::default(); CORRECTABLE_PLAN_COUNT],
             cumulative_speculative_ns: 0.0,
             cumulative_plain_equivalent_ns: 0.0,
             regret_limited: false,
@@ -493,7 +488,7 @@ impl CorrectableController {
             .checked_add(1)
             .ok_or(CorrectableError::CountOverflow)?;
         let Some(plan) = observation.plan else {
-            Self::update(&mut self.plain, ns_per_token, self.config.ewma_weight);
+            self.plain.update(ns_per_token, self.config.ewma_weight);
             self.stats.plain_rounds = self
                 .stats
                 .plain_rounds
@@ -501,11 +496,7 @@ impl CorrectableController {
                 .ok_or(CorrectableError::CountOverflow)?;
             return Ok(());
         };
-        Self::update(
-            &mut self.plans[plan.index()],
-            ns_per_token,
-            self.config.ewma_weight,
-        );
+        self.plans[plan.index()].update(ns_per_token, self.config.ewma_weight);
         self.stats.speculative_rounds = self
             .stats
             .speculative_rounds
@@ -553,15 +544,6 @@ impl CorrectableController {
             verifier_positions: NonZeroUsize::new(positions).expect("positions are nonzero"),
             reason,
         }
-    }
-
-    fn update(measurement: &mut PlanMeasurement, value: f64, weight: f64) {
-        measurement.nanoseconds_per_token = if measurement.rounds == 0 {
-            value
-        } else {
-            weight * value + (1.0 - weight) * measurement.nanoseconds_per_token
-        };
-        measurement.rounds += 1;
     }
 }
 

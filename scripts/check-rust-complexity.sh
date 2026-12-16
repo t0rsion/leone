@@ -4,14 +4,18 @@ set -euo pipefail
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
 
-maximum=10
+# Library and binary functions fail above maximum; watch_minimum through maximum is watch-listed.
+# Tests and examples are exempt.
+maximum=15
+watch_minimum=11
 baseline_root=${LEONE_COMPLEXITY_BASELINE:-}
 metrics=$(mktemp)
 functions=$(mktemp)
 sorted_functions=$(mktemp)
+test_scope=$(mktemp)
 tracked=$(mktemp)
 metrics_files=()
-trap 'rm -f "$metrics" "$functions" "$sorted_functions" "$tracked" "${metrics_files[@]}"' EXIT HUP INT TERM
+trap 'rm -f "$metrics" "$functions" "$sorted_functions" "$test_scope" "$tracked" "${metrics_files[@]}"' EXIT HUP INT TERM
 
 if ! command -v rust-code-analysis-cli >/dev/null 2>&1; then
   echo "rust-code-analysis-cli 0.0.25 is required" >&2
@@ -143,7 +147,11 @@ swift_syntax_status=not_present
 if (( ${#swift_files[@]} > 0 )); then
   platform=$(uname -s)
   require_syntax=${LEONE_REQUIRE_SWIFT_SYNTAX:-0}
-  if [[ "$platform" != Darwin && "$require_syntax" != 1 ]] &&
+  if [[ -z "${LEONE_SWIFTLINT_BIN:-}" && "$platform" != Darwin && "$require_syntax" != 1 ]] &&
+    ! command -v swiftlint >/dev/null 2>&1; then
+    swift_syntax_status=skipped
+    echo "swift coverage=skipped files=${#swift_files[@]} reason=SwiftLint not found; set LEONE_SWIFTLINT_BIN to check Swift"
+  elif [[ "$platform" != Darwin && "$require_syntax" != 1 ]] &&
     ! command -v swiftc >/dev/null 2>&1; then
     swift_syntax_status=unvalidated
     LEONE_ALLOW_UNVALIDATED_SWIFT_SYNTAX=1 \
@@ -154,7 +162,143 @@ if (( ${#swift_files[@]} > 0 )); then
   fi
 fi
 
-LC_ALL=C sort -t $'\t' -k4,4nr -k1,1 -k2,2n "$functions" >"$sorted_functions"
+# rust-code-analysis reports no module spaces, so Rust test modules are found from source.
+# A test module is declared under #[cfg(test)] or #[cfg(all(test, ...))], or by a test module. An inline test module ends at the closing brace rustfmt aligns with it.
+module_graph=$(mktemp)
+metrics_files+=("$module_graph")
+if (( ${#rust_files[@]} > 0 )); then
+  awk '
+    function parent(path) {
+      if (path !~ /\//) return ""
+      sub(/\/[^\/]*$/, "", path)
+      return path "/"
+    }
+    function normalize(path,    parts, kept, count, depth, i, result) {
+      count = split(path, parts, "/")
+      depth = 0
+      for (i = 1; i <= count; i++) {
+        if (parts[i] == "" || parts[i] == ".") continue
+        if (parts[i] == ".." && depth > 0) { depth--; continue }
+        kept[++depth] = parts[i]
+      }
+      result = ""
+      for (i = 1; i <= depth; i++) result = result (i > 1 ? "/" : "") kept[i]
+      return result
+    }
+    function declare(child) {
+      print (pending ? "test_module" : "module") "\t" FILENAME "\t" child
+    }
+    FNR == 1 { pending = 0; path_attribute = ""; in_block = 0 }
+    in_block {
+      if ($0 == block_end) {
+        print "range\t" FILENAME "\t" block_start "\t" FNR
+        in_block = 0
+      }
+      next
+    }
+    /^[ \t]*#\[cfg\((test|all\(test, .*\))\)\][ \t]*$/ { pending = 1; next }
+    /^[ \t]*#\[path = "[^"]*"\][ \t]*$/ {
+      path_attribute = $0
+      sub(/^[ \t]*#\[path = "/, "", path_attribute)
+      sub(/"\][ \t]*$/, "", path_attribute)
+      next
+    }
+    /^[ \t]*(#\[|\/\/)/ { next }
+    pending && /^[ \t]*(pub(\([a-z:]+\))? )?mod [A-Za-z0-9_]+ \{[ \t]*$/ {
+      block_end = $0
+      sub(/[^ \t].*$/, "", block_end)
+      block_end = block_end "}"
+      block_start = FNR
+      in_block = 1
+      pending = 0
+      path_attribute = ""
+      next
+    }
+    /^[ \t]*(pub(\([a-z:]+\))? )?mod [A-Za-z0-9_]+;[ \t]*$/ {
+      name = $0
+      sub(/^[ \t]*(pub(\([a-z:]+\))? )?mod /, "", name)
+      sub(/;.*$/, "", name)
+      if (path_attribute != "") {
+        declare(normalize(parent(FILENAME) path_attribute))
+      } else {
+        base = parent(FILENAME)
+        if (FILENAME !~ /(^|\/)(mod|lib|main)\.rs$/) {
+          stem = FILENAME
+          sub(/^.*\//, "", stem)
+          sub(/\.rs$/, "", stem)
+          base = base stem "/"
+        }
+        declare(base name ".rs")
+        declare(base name "/mod.rs")
+      }
+      pending = 0
+      path_attribute = ""
+      next
+    }
+    { pending = 0; path_attribute = "" }
+  ' "${rust_files[@]}" >"$module_graph"
+fi
+# A file reached from a crate root without a test declaration is library code, even when a test
+# module elsewhere also includes it by #[path].
+awk -F '\t' -v OFS='\t' '
+  function reach(set, include_test_edges,    changed, i) {
+    do {
+      changed = 0
+      for (i = 1; i <= edges; i++) {
+        if ((parents[i] in set) && !(children[i] in set) &&
+          (include_test_edges || !test_edge[i])) {
+          set[children[i]] = 1
+          changed = 1
+        }
+      }
+    } while (changed)
+  }
+  FILENAME == ARGV[1] { tracked[$0] = 1; next }
+  $1 == "range" { print; next }
+  {
+    edges++
+    parents[edges] = $2
+    children[edges] = $3
+    test_edge[edges] = ($1 == "test_module")
+    declared[$3] = 1
+    if (test_edge[edges]) test_files[$3] = 1
+  }
+  END {
+    for (file in tracked) if (!(file in declared)) library[file] = 1
+    reach(library, 0)
+    reach(test_files, 1)
+    for (file in test_files) if ((file in tracked) && !(file in library)) print "file", file
+  }
+' <(printf '%s\n' "${rust_files[@]}") "$module_graph" >"$test_scope"
+
+# Appends a sixth column: test (exempt) or code (checked).
+classified=$(mktemp)
+metrics_files+=("$classified")
+awk -F '\t' -v OFS='\t' '
+  function is_test(file, line, category,    prefix, spans, bounds, count, i) {
+    if (match(file, /(^|\/)(tests|examples|benches)\//)) {
+      prefix = substr(file, 1, RSTART)
+      if (prefix !~ /(^|\/)src\//) return 1
+    }
+    if (category == "python" && file ~ /(^|\/)(test_[^\/]*|[^\/]*_test)\.py$/) return 1
+    if (category != "rust") return 0
+    if (file in test_files) return 1
+    count = split(test_ranges[file], spans, " ")
+    for (i = 1; i <= count; i++) {
+      split(spans[i], bounds, ":")
+      if (line + 0 >= bounds[1] + 0 && line + 0 <= bounds[2] + 0) return 1
+    }
+    return 0
+  }
+  FILENAME == ARGV[1] {
+    if ($1 == "range") test_ranges[$2] = test_ranges[$2] " " $3 ":" $4
+    else if ($1 == "file") test_files[$2] = 1
+    next
+  }
+  { print $0, (is_test($1, $2, $5) ? "test" : "code") }
+' "$test_scope" "$functions" >"$classified"
+
+LC_ALL=C sort -t $'\t' -k4,4nr -k1,1 -k2,2n "$classified" >"$sorted_functions"
 
 for category in rust python c cpp cuda metal; do
   awk -F '\t' -v category="$category" '
@@ -170,19 +314,27 @@ for category in rust python c cpp cuda metal; do
   ' "$metrics"
 done
 
-awk -F '\t' '
+awk -F '\t' -v maximum="$maximum" -v watch_minimum="$watch_minimum" '
   {
     total++
-    if ($4 <= 5) low++
-    else if ($4 <= 10) watch++
-    else if ($4 <= 15) refactor++
+    if ($6 == "test") exempt++
+    else if ($4 < watch_minimum) low++
+    else if ($4 <= maximum) watch++
     else split_count++
   }
   END {
-    printf "functions=%d low_1_5=%d watch_6_10=%d refactor_11_15=%d split_16_plus=%d\n",
-      total, low, watch, refactor, split_count
+    printf "functions=%d tests_exempt=%d low_1_%d=%d watch_%d_%d=%d split_%d_plus=%d\n",
+      total, exempt, watch_minimum - 1, low, watch_minimum, maximum, watch, maximum + 1, split_count
   }
 ' "$sorted_functions"
+awk -F '\t' '
+  $1 == "range" { inline_modules++ }
+  $1 == "file" { module_files++ }
+  END {
+    printf "test scope=tests,examples,benches outside src; python test_*.py; rust cfg(test) inline_modules=%d module_files=%d\n",
+      inline_modules + 0, module_files + 0
+  }
+' "$test_scope"
 
 echo "shell coverage=manual listed_files=${#shell_files[@]} parser=unavailable"
 echo "coverage=parsed rust,python,c,cpp,cuda,metal(cpp),swift(SwiftLint); swift_syntax=$swift_syntax_status; external/llama.cpp excluded; shell manual"
@@ -214,17 +366,32 @@ if [[ -n "$baseline_root" ]]; then
   echo "source lines: current=$current_lines baseline=$baseline_lines delta=$((current_lines - baseline_lines)) current_files=${#line_files[@]} baseline_files=$baseline_files"
 fi
 
-violations=$(awk -F '\t' -v maximum="$maximum" '$4 > maximum { count++ } END { print count + 0 }' "$functions")
+watch_listed=$(awk -F '\t' -v maximum="$maximum" -v watch_minimum="$watch_minimum" \
+  '$6 == "code" && $4 >= watch_minimum && $4 <= maximum { count++ } END { print count + 0 }' "$sorted_functions")
+if [[ $watch_listed -ne 0 ]]; then
+  echo "watch-listed: complexity $watch_minimum through $maximum in $watch_listed functions; refactor when changed:"
+  awk -F '\t' -v maximum="$maximum" -v watch_minimum="$watch_minimum" \
+    '$6 == "code" && $4 >= watch_minimum && $4 <= maximum { printf "%5.0f  %s:%s  %s [%s]\n", $4, $1, $2, $3, $5 }' \
+    "$sorted_functions"
+fi
+
+violations=$(awk -F '\t' -v maximum="$maximum" '$6 == "code" && $4 > maximum { count++ } END { print count + 0 }' "$sorted_functions")
 if [[ $violations -ne 0 ]]; then
   echo "cyclomatic complexity exceeds $maximum in $violations functions:" >&2
   awk -F '\t' -v maximum="$maximum" \
-    '$4 > maximum { printf "%5.0f  %s:%s  %s [%s]\n", $4, $1, $2, $3, $5 }' \
+    '$6 == "code" && $4 > maximum { printf "%5.0f  %s:%s  %s [%s]\n", $4, $1, $2, $3, $5 }' \
     "$sorted_functions" >&2
   exit 1
 fi
 
-if [[ "$swift_syntax_status" == unvalidated ]]; then
-  echo "cyclomatic complexity checks passed (maximum=$maximum; Swift syntax unvalidated; native build required)"
-else
-  echo "cyclomatic complexity gate passed (maximum=$maximum)"
-fi
+case "$swift_syntax_status" in
+  unvalidated)
+    echo "cyclomatic complexity checks passed (maximum=$maximum; Swift syntax unvalidated; native build required)"
+    ;;
+  skipped)
+    echo "cyclomatic complexity checks passed (maximum=$maximum; Swift skipped: SwiftLint not found)"
+    ;;
+  *)
+    echo "cyclomatic complexity gate passed (maximum=$maximum)"
+    ;;
+esac

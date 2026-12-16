@@ -6,12 +6,11 @@ members = [
     "crates/leone-metal",
     "crates/leone-gguf",
     "crates/leone-receipt",
-    "crates/leone-receipt-verify",
 ]
 resolver = "2"
 
 [workspace.package]
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 rust-version = "1.92"
 license = "MIT OR Apache-2.0"
@@ -21,12 +20,12 @@ homepage = "https://github.com/t0rsion/leone"
 readme = "README.md"
 
 [workspace.dependencies]
-chrono = { version = "0.4.42", features = ["serde"] }
 ctrlc = "3.5.1"
-ed25519-dalek = "2.2.0"
+ed25519-dalek = "3.0.0"
 half = "2.7.1"
-serde = { version = "1.0.228", features = ["derive"] }
-serde_json = { version = "1.0.145", features = ["float_roundtrip"] }
+jiff = { version = "1.1.1", default-features = false, features = ["std"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 sha2 = "0.10.9"
 rayon = "1.11.0"
 tempfile = "3.23.0"
@@ -34,6 +33,7 @@ thiserror = "2.0.17"
 cc = "1.4.4"
 toml = "0.9.8"
 unicode-general-category = "1.1.0"
+unicode-normalization = "0.1.25"
 uuid = { version = "1.18.1", features = ["serde", "v4"] }
 
 # Cargo's release defaults, pinned so a toolchain change cannot alter the

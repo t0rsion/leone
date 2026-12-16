@@ -82,7 +82,7 @@ device=${6:-${LLAMA_ORACLE_DEVICE:-cpu}}
 threads=${7:-${LLAMA_ORACLE_THREADS:-16}}
 n_batch=${8:-${LLAMA_ORACLE_N_BATCH:-}}
 n_ubatch=${9:-${LLAMA_ORACLE_N_UBATCH:-512}}
-flash_attn=${10:-${LLAMA_ORACLE_FLASH_ATTN:-auto}}
+flash_attn=${10:-${LLAMA_ORACLE_FLASH_ATTN:-}}
 
 if [[ $llama_dir != /* ]]; then
   llama_dir="$root/$llama_dir"
@@ -155,7 +155,7 @@ if [[ $device != cpu && $device != cuda && $device != metal ]]; then
   echo "error: device must be cpu, cuda, or metal" >&2
   exit 2
 fi
-if [[ $flash_attn != auto && $flash_attn != on && $flash_attn != off ]]; then
+if [[ -n $flash_attn && $flash_attn != auto && $flash_attn != on && $flash_attn != off ]]; then
   echo "error: flash attention must be auto, on, or off" >&2
   exit 2
 fi
@@ -167,8 +167,8 @@ if (( window < 2 || n_batch < window || n_ubatch > n_batch )); then
   echo "error: require window >= 2, n_batch >= window, and n_ubatch <= n_batch" >&2
   exit 2
 fi
-if (( window >= token_count )); then
-  echo "error: window exceeds scored rows" >&2
+if (( window > token_count )); then
+  echo "error: window exceeds token count" >&2
   exit 2
 fi
 
@@ -181,13 +181,16 @@ fi
 
 oracle_log=${LLAMA_ORACLE_LOG:-}
 run_oracle() {
-  if [[ $(uname -s) == Darwin ]]; then
-    DYLD_LIBRARY_PATH="$library_dir${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}" \
-      "$oracle_binary" "$model" "$tokens" "$output" "$window" "$threads" "$device" "$n_batch" "$n_ubatch" "$flash_attn"
-  else
-    LD_LIBRARY_PATH="$library_dir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
-      "$oracle_binary" "$model" "$tokens" "$output" "$window" "$threads" "$device" "$n_batch" "$n_ubatch" "$flash_attn"
+  local args=("$model" "$tokens" "$output" "$window" "$threads" "$device" "$n_batch" "$n_ubatch")
+  if [[ -n $flash_attn ]]; then
+    args+=("$flash_attn")
   fi
+  if [[ $(uname -s) == Darwin ]]; then
+    export DYLD_LIBRARY_PATH="$library_dir${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"
+  else
+    export LD_LIBRARY_PATH="$library_dir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+  fi
+  "$oracle_binary" "${args[@]}"
 }
 if [[ -n $oracle_log ]]; then
   mkdir -p "$(dirname "$oracle_log")"
@@ -235,10 +238,6 @@ rows=$(jq -er '.rows' <<<"$run_info")
 vocab=$(jq -er '.vocab' <<<"$run_info")
 if [[ $rows != $((token_count - 1)) ]]; then
   echo "error: oracle emitted $rows rows, expected $((token_count - 1))" >&2
-  exit 1
-fi
-if (( window > rows )); then
-  echo "error: oracle window exceeds scored rows" >&2
   exit 1
 fi
 expected_bytes=$((rows * vocab * 4))

@@ -1,0 +1,37 @@
+{
+ "expected": {
+  "bytes": 17920696800,
+  "name": "Qwen3.5-9B-official-c2022362-BF16.gguf",
+  "sha256": "ced2454ea7b9caa94921cf95baa5ef0a61b4e2c1f0017bf393d1e81b68d0a7ec",
+  "storage_type": "BF16"
+ },
+ "converted": {
+  "bytes": 17920696800,
+  "sha256": "c2d15124e7da477d5aff6408d083d1fe0a4a711bdade23b17b3c73607027b532"
+ },
+ "patched_tensors": [
+  "blk.0.ssm_a",
+  "blk.1.ssm_a",
+  "blk.10.ssm_a",
+  "blk.12.ssm_a",
+  "blk.13.ssm_a",
+  "blk.16.ssm_a",
+  "blk.18.ssm_a",
+  "blk.2.ssm_a",
+  "blk.21.ssm_a",
+  "blk.24.ssm_a",
+  "blk.25.ssm_a",
+  "blk.26.ssm_a",
+  "blk.28.ssm_a",
+  "blk.29.ssm_a",
+  "blk.4.ssm_a",
+  "blk.5.ssm_a",
+  "blk.6.ssm_a",
+  "blk.9.ssm_a"
+ ],
+ "actual": {
+  "bytes": 17920696800,
+  "sha256": "ced2454ea7b9caa94921cf95baa5ef0a61b4e2c1f0017bf393d1e81b68d0a7ec"
+ },
+ "match": true
+}

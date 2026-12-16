@@ -1,0 +1,38 @@
+
+decode: 158.041 tok/s
+prefill: 205.908 tok/s
+tokens emitted: 128
+quality: unverified
+
+decode profile: 64 evaluations
+  operation            total ms       us/token GPU share
+  embed                   0.577          9.020     0.14%
+  qkv gemv               43.233        675.515    10.49%
+  qknorm                  8.087        126.364     1.96%
+  rope                    0.000          0.000     0.00%
+  kv append               2.783         43.480     0.68%
+  attention              24.195        378.041     5.87%
+  o gemv                 30.378        474.649     7.37%
+  ffn gemvs             238.650       3728.914    57.91%
+  swiglu                  2.707         42.290     0.66%
+  norms                  25.158        393.089     6.10%
+  lm_head gemv           34.286        535.716     8.32%
+  argmax                  2.082         32.533     0.51%
+  host gap                0.754         11.776          
+  wall                  412.889       6451.388
+
+GEMV weight traffic
+  format      rows   columns   calls  total ms  weight GB/s
+  Q4K      1024      4096    3456    10.413        783.0
+  Q6K      1024      4096    1152     5.057        783.8
+  Q4K      4096      4096    4608    58.140        748.0
+  Q4K      4096     12288    1152    37.969        859.0
+  Q6K      4096     12288    1152    54.101        879.2
+  Q4K     12288      4096    4608   146.580        890.0
+  Q6K    151936      4096      64    34.286        952.9
+
+kernel launches/token: 330.000
+H2D copies/token: 0.000
+D2H copies/token: 1.000
+stream synchronizations/token: 1.000
+receipt: receipts/2026-10-11T00:16:25Z-runtime-86c9ae50.json

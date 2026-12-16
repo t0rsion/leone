@@ -1,0 +1,6 @@
+model_sha256=0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9
+request=1 matches=true tokens=32 transcript=01f1fc00b022019ca9c2675537bc1c5b55e580011cce15bbdf5fadd73a3939c2
+request=2 matches=true tokens=32 transcript=b7437ee4c74ef463c32d45cc002f38bdcec0e823f69660e294b9052e7e685d83
+request=3 matches=true tokens=32 transcript=d57d30f6451e71d49c08e1be0337ee3d55ad993bd0508cc68ee50d440dafb2d3
+comparisons=3
+mismatches=0

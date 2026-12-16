@@ -208,7 +208,6 @@ class InstallHostGuardTests(unittest.TestCase):
                         str(repository / "scripts/package-release.sh"),
                         "--platform",
                         platform,
-                        "--runtime-only",
                     ],
                     cwd=repository,
                     env=environment,

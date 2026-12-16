@@ -1,7 +1,13 @@
+#[path = "support/constant_attention.rs"]
+mod constant_attention;
+#[path = "support/span_position_cases.rs"]
+mod span_position_cases;
+
 use half::f16;
+use leone::backend::{DecodeRow, DecodeRows, Rows, RowsMut};
 use leone::{
-    AttentionShape, Backend, BackendError, BufferLayout, BufferSnapshot, CpuBackend, CpuBuffer,
-    KvReadSpan, KvReadView, Position,
+    AttentionDecodeRow, AttentionShape, Backend, BackendError, BufferLayout, BufferSnapshot,
+    CpuBackend, CpuBuffer, KvReadSpan, KvReadView, Position,
 };
 
 const Q8_SCALE: f32 = 0.125;
@@ -40,6 +46,11 @@ struct EncodedSpan {
     logical_start: usize,
     tokens: usize,
     capacity: usize,
+}
+
+#[test]
+fn long_uniform_attention_preserves_constant_values() -> Result<(), BackendError> {
+    constant_attention::check_long_uniform_attention(&mut CpuBackend::new())
 }
 
 #[test]
@@ -111,10 +122,100 @@ fn cpu_span_attention_does_not_map_pending_capacity() {
     assert!(matches!(
         error,
         BackendError::PositionOutOfBounds {
-            position: 10,
+            position: 9,
             max_context: 9
         }
     ));
+}
+
+#[test]
+fn cpu_device_positions_past_mapped_tokens_report_zero_based_position() -> Result<(), BackendError>
+{
+    for span_count in [32, 33] {
+        for position in [64, 65] {
+            check_unmapped_device_position(span_count, position)?;
+        }
+    }
+    Ok(())
+}
+
+fn check_unmapped_device_position(span_count: usize, position: usize) -> Result<(), BackendError> {
+    let mut backend = CpuBackend::new();
+    let shape = AttentionShape::new(4, 1, 128, 256)?;
+    let mut specs: Vec<_> = (0..span_count - 1)
+        .map(|logical_start| SpanSpec {
+            logical_start,
+            tokens: 1,
+            capacity: 65,
+        })
+        .collect();
+    specs.push(SpanSpec {
+        logical_start: span_count - 1,
+        tokens: 65 - span_count,
+        capacity: 129 - span_count,
+    });
+    let spans = build_spans(&mut backend, CacheStorage::F16, shape, &specs)?;
+    let descriptors = read_spans(&spans)?;
+    let cache = KvReadView::new(&descriptors)?;
+    assert_eq!(cache.mapped_tokens(), 64);
+    check_device_position_error(&mut backend, cache, shape, position)
+}
+
+fn check_device_position_error(
+    backend: &mut CpuBackend,
+    cache: KvReadView<'_, CpuBuffer>,
+    shape: AttentionShape,
+    position: usize,
+) -> Result<(), BackendError> {
+    let width = shape.query_elements()?;
+    let layout = BufferLayout::f32(width)?;
+    let query = backend.upload(layout, &encode_query(&query_values(0, 1, shape)))?;
+    let device_position =
+        backend.upload(BufferLayout::u32(1)?, &(position as u32).to_le_bytes())?;
+    for rows in [false, true] {
+        let mut output = backend.allocate(layout)?;
+        let result = decode_device_position(
+            backend,
+            AttentionDecodeRow {
+                query: &query,
+                cache,
+                output: &mut output,
+                shape,
+                position: Position::Device(&device_position),
+            },
+            rows,
+        );
+        assert_eq!(
+            result,
+            Err(BackendError::PositionOutOfBounds {
+                position,
+                max_context: 64,
+            })
+        );
+    }
+    Ok(())
+}
+
+fn decode_device_position(
+    backend: &mut CpuBackend,
+    row: AttentionDecodeRow<'_, CpuBuffer>,
+    rows: bool,
+) -> Result<(), BackendError> {
+    if rows {
+        let width = row.shape.query_elements()?;
+        backend.attention_decode_rows(DecodeRows {
+            query: Rows::new(row.query, 1, width)?,
+            output: RowsMut::new(row.output, 1, width)?,
+            rows: &[DecodeRow {
+                cache: row.cache,
+                position: row.position,
+            }],
+            shared_tokens: 0,
+            shape: row.shape,
+        })
+    } else {
+        backend.attention_decode_spans(row.query, row.cache, row.output, row.shape, row.position)
+    }
 }
 
 fn run_storage_case(
@@ -508,4 +609,16 @@ fn assert_output_close(
             "{operation} {storage:?} position {position} index {index}: actual {actual:?}, expected {expected:?}, error {error}"
         );
     }
+}
+
+#[test]
+fn cpu_span_positions_report_capacity_bound() -> Result<(), leone::BackendError> {
+    let mut backend = CpuBackend::new();
+    span_position_cases::check_cases(&mut backend, span_position_cases::CAPACITY_BOUND_CASES)
+}
+
+#[test]
+fn cpu_span_positions_report_mapped_bound() -> Result<(), leone::BackendError> {
+    let mut backend = CpuBackend::new();
+    span_position_cases::check_cases(&mut backend, span_position_cases::MAPPED_BOUND_CASES)
 }

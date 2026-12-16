@@ -1,0 +1,109 @@
+{
+  "schema": "leone.dflash.trained-block-oracle.v1",
+  "status": "executed",
+  "quality": "unverified",
+  "device": "cpu",
+  "torch": "2.14.1",
+  "scope": "trained drafter numerical execution with deterministic feature inputs; no target quality claim",
+  "tf32": false,
+  "tolerance": {
+    "absolute": 4e-05,
+    "relative": 4e-05
+  },
+  "artifacts": [
+    {
+      "file": "model.safetensors",
+      "bytes": 2097259104,
+      "sha256": "c702878094f38ad5843e6ac40b327720b3147ffbf669a5d9ca1974865ca6c080"
+    },
+    {
+      "file": "Qwen3-8B-Q4_K_M.gguf",
+      "bytes": 5027783488,
+      "sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785"
+    }
+  ],
+  "config": {
+    "file": "qwen3-8b-dflash-config.json",
+    "sha256": "9834d608c9ca53d5548b415471ae9e8ebc9aab6cedfc2a7af95b6bd097373102"
+  },
+  "config_adapter": {
+    "rope_parameters": {
+      "rope_type": "default",
+      "rope_theta": 1000000
+    }
+  },
+  "sources": {
+    "cache": {
+      "url": "https://raw.githubusercontent.com/huggingface/transformers/536ecc007387a50e77603bb5d92100e9b07514cc/src/transformers/cache_utils.py",
+      "sha256": "2bef552bc39e8a4dc7ddfcf25740e6a4a7c4b836d92f5e56629a8ebfcd9cb246",
+      "definitions": [
+        "CacheLayerMixin",
+        "DynamicLayer",
+        "DynamicSlidingWindowLayer",
+        "LinearAttentionCacheLayerMixin",
+        "LinearAttentionLayer",
+        "Cache"
+      ]
+    },
+    "qwen3": {
+      "url": "https://raw.githubusercontent.com/huggingface/transformers/536ecc007387a50e77603bb5d92100e9b07514cc/src/transformers/models/qwen3/modeling_qwen3.py",
+      "sha256": "ca9535e36ea4e689c76d7d753b91aec9ea00da837fbf223c8ea4c01a3b50cac0",
+      "definitions": [
+        "Qwen3RMSNorm",
+        "Qwen3MLP",
+        "Qwen3RotaryEmbedding",
+        "rotate_half"
+      ]
+    },
+    "attention": {
+      "url": "https://raw.githubusercontent.com/huggingface/transformers/536ecc007387a50e77603bb5d92100e9b07514cc/src/transformers/integrations/sdpa_attention.py",
+      "sha256": "0523b9e7b375941b91c226aa850ffc18af709d8f697701fd16f2babaec32f23f",
+      "definitions": [
+        "repeat_kv",
+        "use_gqa_in_sdpa",
+        "create_position_bias_mask",
+        "sdpa_attention_forward"
+      ]
+    },
+    "dflash": {
+      "url": "https://raw.githubusercontent.com/z-lab/dflash/07ebd93db9f472af339b644bb70221ad8428328a/dflash/model.py",
+      "sha256": "f55b7fe0a4c0b3073e0f9cdce547cce29f4b8e2168c4d2818760007c43b7651e",
+      "definitions": [
+        "build_target_layer_ids",
+        "extract_context_feature",
+        "_sampling_probs",
+        "_sample_probs",
+        "_draft_config",
+        "_draft_value",
+        "_attention_mask",
+        "apply_rotary_pos_emb",
+        "Qwen3DFlashAttention",
+        "Qwen3DFlashDecoderLayer",
+        "_grouped_dynamic_convolve",
+        "GroupedDynamicCausalConv",
+        "CandidateSelector",
+        "DFlashDraftModel",
+        "DFlash2DraftModel"
+      ]
+    }
+  },
+  "scripts": {
+    "generate_dflash8b_bf16.py": "bf40a8a9c325048d36df6ae92aa0c262ee65b7290c294e996d4f673a0a7d3dfd",
+    "generate_dflash9b_bf16.py": "0249a003ba3830a7822ceabf01adefe0b08444c677954f7fd302b463faf741f2",
+    "dflash_source.py": "12af518c65b6ae715b46ae81a12ca75b17b34b55d69ab43ebb31fdddc4ec8b47",
+    "dflash_cases.py": "e5c8f229c10b2397f0f196785c43381c208a0ab7c90e5cdf6376da231976546c",
+    "qwen35_source.py": "31b4810a182ea77dc88f946fc87ffbad945f571996eb097bd55939b435670b8f",
+    "qwen35_cases.py": "9b9eeb0dc354e0e7a783b3e3da38244ff43967400df56dd69b41dc76ce263f59",
+    "generate_qwen35_layers.py": "556fbfe7ef43bbd633ea7a500bc2a457fdc0b1cd7e91839c401aa93136134a4b",
+    "gguf_reader.py": "d0ea743200e19d7ef0a4c969edcc4a6dba8e3656a790b217e3bdc7b31170718e",
+    "quants.py": "2c927a1b3d9f0920dcf4007fb686e1b0999333e9f65ce43dcc689900c0beae8b",
+    "constants.py": "4b209d6125a9a342cb168e6d24e51bcf552f14fb18f08bb44b488a4851e726bb"
+  },
+  "fixtures": [
+    {
+      "file": "dflash8b-bf16-block.json",
+      "bytes": 1812531,
+      "sha256": "6267cc48692ddd7bbbd387e3e6ee13a5deec2a1ece88271831a8f4520736d2e2"
+    }
+  ]
+}

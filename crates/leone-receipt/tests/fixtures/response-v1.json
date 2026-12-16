@@ -1,0 +1,28 @@
+{
+  "claim": {
+    "schema_version": 1,
+    "receipt_id": "00000000-0000-0000-0000-000000000000",
+    "created_utc": "2026-09-01T00:00:00Z",
+    "engine_version": "fixture",
+    "model_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "request_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "prompt_tokens_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "response_tokens_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "transcript_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "seed": 0,
+    "prompt_tokens": 1,
+    "generated_tokens": 1,
+    "finish_reason": "length",
+    "cancelled": false,
+    "session": {
+      "session_id": "fixture",
+      "reuse_class": "cold",
+      "cached_tokens": 0,
+      "reused_tokens": 0,
+      "replayed_tokens": 0,
+      "computed_tokens": 1
+    }
+  },
+  "public_key_ed25519": "ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c",
+  "signature_ed25519": "b444d7351f7cff9447e64e314c39e0378b845df4e6fce9f4b981514caac4c6c125e01877377fa614c143b8b3e86ea4972f91ab42b643b0576b4929b947b7360c"
+}

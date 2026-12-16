@@ -203,8 +203,10 @@ Options parse_options(int argc, char ** argv, const std::vector<llama_token> & t
     const Options::DeviceKind device = argc >= 7 ? parse_device(argv[6]) : Options::DeviceKind::Cpu;
     const uint32_t n_batch = argc >= 8 ? parse_batch_size(argv[7], "n_batch") : static_cast<uint32_t>(window_tokens);
     const uint32_t n_ubatch = argc >= 9 ? parse_batch_size(argv[8], "n_ubatch") : std::min<uint32_t>(512, n_batch);
-    const llama_flash_attn_type flash_attn =
-        argc >= 10 ? parse_flash_attn(argv[9]) : LLAMA_FLASH_ATTN_TYPE_AUTO;
+    // The pinned CPU flash kernel can accumulate F16 values in F16 even with FP32 precision requested.
+    const auto default_flash = device == Options::DeviceKind::Cpu
+        ? LLAMA_FLASH_ATTN_TYPE_DISABLED : LLAMA_FLASH_ATTN_TYPE_AUTO;
+    const auto flash_attn = argc >= 10 ? parse_flash_attn(argv[9]) : default_flash;
     validate_batch_sizes(window_tokens, n_batch, n_ubatch);
     return Options{window_tokens, threads, n_batch, n_ubatch, device, flash_attn};
 }

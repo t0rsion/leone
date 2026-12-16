@@ -1,0 +1,94 @@
+{
+  "schema_version": 5,
+  "receipt_id": "6ba7b810-9dad-41d1-80b4-00c04fd430c8",
+  "created_utc": "2026-09-01T00:00:00Z",
+  "corpus": {
+    "name": "synthetic audit",
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "n_prompts": 1,
+    "n_tokens_scored": 2
+  },
+  "oracle": {
+    "description": "synthetic reference",
+    "artifact_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "engine": {
+      "name": "fixture",
+      "git_commit": "0000000000000000000000000000000000000000"
+    },
+    "dtype": "f32"
+  },
+  "subject": {
+    "model_artifact": {
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "path": "fixture.gguf"
+    },
+    "engine": {
+      "name": "fixture",
+      "git_commit": "0000000000000000000000000000000000000000"
+    }
+  },
+  "execution": {
+    "backend": "cpu",
+    "platform": "linux-x86_64",
+    "target": "x86_64-unknown-linux-gnu",
+    "profile": "test",
+    "source_tree_dirty": false,
+    "source_commit": "0000000000000000000000000000000000000000"
+  },
+  "metrics": {
+    "kld": {
+      "mean": 0.25,
+      "p50": 0.25,
+      "p99": 0.495,
+      "max": 0.5,
+      "definition": "mean over scored positions of KL(P_oracle || P_subject) in nats, full softmax over full vocab"
+    },
+    "top1_agreement": 1.0
+  },
+  "audit": {
+    "kind": "served-output",
+    "outcome": "no-crossing",
+    "branch": {
+      "response_receipt_id": "00000000-0000-0000-0000-000000000000",
+      "response_claim_sha256": "3bb363126941ea0542203a6ecc68326f2986c0368969028c75607fe5b2e7674f",
+      "transcript_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "execution_record_sha256": "7731641f73757a8a0c26c1f8895e950d01416833d9805b2773b6abbd3c3fb52c",
+      "session_id": "fixture",
+      "choice": 0
+    },
+    "scope": {
+      "first_position": 1,
+      "positions": 2
+    },
+    "reference": "served-digests",
+    "threshold": {
+      "kind": "kld-nats",
+      "value": 0.5
+    },
+    "first_crossing_position": null,
+    "digests": {
+      "compared": 2,
+      "matched": 2,
+      "mismatched": 0,
+      "first_mismatch_position": null
+    },
+    "sampling_check": {
+      "sampler_definition": "leone-sampler-2",
+      "checked": 2,
+      "mismatched": 0
+    },
+    "scored_positions": 2,
+    "unscored_positions": 0,
+    "per_position_kld_nats": [
+      0.0,
+      0.5
+    ],
+    "top1_disagreement_positions": [],
+    "wall_time_ms": 0.0,
+    "gpu_time_ms": {
+      "status": "unavailable",
+      "reason": "synthetic fixture"
+    }
+  },
+  "sample_count": 2
+}

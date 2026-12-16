@@ -1,0 +1,25 @@
+Time (%),Total Time (ns),Instances,Avg (ns),Med (ns),Min (ns),Max (ns),StdDev (ns),Name
+35.8,35057790,108,324609.2,322644.0,319459,334180,4131.1,ampere_s1688gemm_fp16_64x128_sliced1x2_ldg8_tn
+24.3,23796760,216,110170.2,68832.5,15744,202755,78017.3,"void <unnamed>::dequant_k_f16_kernel<(bool)1>(const unsigned char *, __half *, unsigned long)"
+15.3,14985524,72,208132.3,207938.0,207778,210787,563.1,ampere_s16816gemm_fp16_256x128_ldg8_stages_32x3_tn
+3.9,3858572,36,107182.6,106913.5,15329,199714,93020.7,"void <unnamed>::dequant_k_f16_kernel<(bool)0>(const unsigned char *, __half *, unsigned long)"
+3.3,3263872,252,12951.9,5568.0,5376,40065,11534.3,"<unnamed>::f32_to_f16_kernel(const float *, __half *, unsigned long)"
+2.9,2810497,72,39034.7,39040.5,16256,62177,22900.8,"void <unnamed>::rope_at_frequencies_kernel<(bool)0>(float *, unsigned long, const unsigned int *, unsigned long, unsigned long, unsigned long, const double *, bool)"
+2.3,2302560,72,31980.0,31984.5,31649,32257,135.2,ampere_s16816gemm_fp16_64x64_ldg8_stages_64x5_tn
+2.1,2086843,36,57967.9,57984.5,57537,58433,185.6,"<unnamed>::swiglu_kernel(const float *, const float *, float *, unsigned long)"
+2.1,2038647,36,56629.1,56609.0,56417,56961,133.8,"<unnamed>::prefill_causal_softmax_kernel(const float *, __half *, unsigned long, unsigned long, unsigned long, unsigned long)"
+1.9,1861077,144,12924.1,10976.0,6112,23393,6479.7,"void <unnamed>::rms_norm_kernel<(bool)0, (bool)0>(const float *, const float *, const float *, float *, float *, unsigned long, unsigned long, float)"
+1.7,1693906,288,5881.6,5888.0,5760,6080,56.8,void cutlass::Kernel2<cutlass_80_wmma_tensorop_s161616gemm_f16_32x32_128x2_nn_align8>(T1::Params)
+1.6,1564116,288,5431.0,5440.0,5312,5600,32.6,ampere_s16816gemm_fp16_128x64_ldg8_stages_32x6_tn
+1.2,1203056,72,16709.1,16544.0,12032,21888,4527.7,"<unnamed>::residual_add_kernel(const float *, const float *, float *, unsigned long)"
+0.6,539495,1,539495.0,539495.0,539495,539495,0.0,"<unnamed>::q6_q8_gemv_warp(const unsigned char *, const <unnamed>::Q8_1Block *, const float *, float *, unsigned long)"
+0.3,290466,36,8068.5,8064.0,8032,8192,42.7,"<unnamed>::prefill_query_to_head_kernel(const float *, __half *, unsigned long, unsigned long, unsigned long)"
+0.3,289253,36,8034.8,8032.0,7968,8160,40.8,"<unnamed>::prefill_head_to_token_kernel(const float *, float *, unsigned long, unsigned long, unsigned long)"
+0.2,226402,36,6288.9,6304.0,6048,6560,121.5,"void <unnamed>::kv_append_chunk_span_kernel<(bool)1>(const float *, const float *, const <unnamed>::KvSpanDescriptor *, unsigned long, unsigned long, unsigned long, unsigned long)"
+0.1,142721,36,3964.5,3968.0,3936,4128,34.0,"void <unnamed>::prefill_span_cache_to_f16_kernel<(bool)1, (bool)0>(const <unnamed>::KvSpanDescriptor *, unsigned long, __half *, __half *, unsigned long, unsigned long, unsigned long)"
+0.0,10624,1,10624.0,10624.0,10624,10624,0.0,"void <unnamed>::embedding_batch_kernel<(bool)1>(const unsigned char *, const unsigned int *, float *, unsigned long, unsigned long, unsigned long)"
+0.0,3872,1,3872.0,3872.0,3872,3872,0.0,"<unnamed>::rms_norm_q8_parallel_kernel(const float *, const float *, float *, <unnamed>::Q8_1Block *, int *, unsigned long, float)"
+0.0,2016,1,2016.0,2016.0,2016,2016,0.0,"<unnamed>::argmax_partial_kernel(const float *, unsigned long, float *, unsigned int *)"
+0.0,1920,1,1920.0,1920.0,1920,1920,0.0,"<unnamed>::argmax_reduce_kernel(const float *, const unsigned int *, unsigned long, unsigned int *)"
+0.0,1824,2,912.0,912.0,896,928,22.6,"<unnamed>::write_u32_kernel(unsigned int *, unsigned int)"
+0.0,1184,1,1184.0,1184.0,1184,1184,0.0,"<unnamed>::copy_f32_row_kernel(const float *, float *, unsigned long, unsigned long)"

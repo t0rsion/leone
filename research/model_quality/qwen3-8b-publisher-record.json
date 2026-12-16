@@ -1,0 +1,183 @@
+{
+  "bf16_quality_oracle": {
+    "api_response": {
+      "path": "research/model_quality/qwen3-8b-api/bf16-unsloth.json",
+      "sha256": "43c9a3fc196238c0824f1db6fc146d91d4b988e065ed34d0dc5c261f6b515f7c",
+      "url": "https://huggingface.co/api/models/unsloth/Qwen3-8B-GGUF/revision/a6adef130ffb23ddaf1a62fec9dced968c9bc482?blobs=true"
+    },
+    "bytes": 16388044384,
+    "card_base_model": "Qwen/Qwen3-8B",
+    "filename": "Qwen3-8B-BF16.gguf",
+    "gguf_identity": {
+      "architecture": "qwen3",
+      "architecture_sha256": "e2ebd3f2b391661085e670a4c74d40d5294c67baf185487f55f9459ad808ad0c",
+      "tokenizer": "gpt2",
+      "tokenizer_keys": [
+        "tokenizer.ggml.model",
+        "tokenizer.ggml.pre",
+        "tokenizer.ggml.tokens",
+        "tokenizer.ggml.token_type",
+        "tokenizer.ggml.merges",
+        "tokenizer.ggml.eos_token_id"
+      ],
+      "tokenizer_sha256": "2f6c052316e2e5b0b413e26a75d09aad1fa73d113a9878702d3dbe6f63a42c26"
+    },
+    "path": "models/Qwen3-8B-BF16.gguf",
+    "publisher_lfs_sha256": "5e416a2020fe63e76ea13c8979be35fc6070aaf3578f7876400c55c2f5c3eb30",
+    "repository": "unsloth/Qwen3-8B-GGUF",
+    "revision": "a6adef130ffb23ddaf1a62fec9dced968c9bc482",
+    "sha256": "5e416a2020fe63e76ea13c8979be35fc6070aaf3578f7876400c55c2f5c3eb30"
+  },
+  "limits": [
+    "Qwen names Qwen/Qwen3-8B as the GGUF base model but does not publish the exact source revision or conversion command.",
+    "The official HF revision is a checked feature and tokenizer reference, not a claimed Q4 conversion input.",
+    "The five official HF weight shard hashes are publisher reported; the shards were not downloaded for this record.",
+    "The BF16 oracle comes from Unsloth. Its matching architecture and tokenizer do not prove equal weights."
+  ],
+  "method": {
+    "artifact_verification": "Local SHA-256 and byte count match publisher LFS object",
+    "gguf_identity_source": "research/prefix_attention/common_oracle.py",
+    "gguf_parser_commit": "d7fa69b7de2186b16c1024572273130d631038d7",
+    "gguf_parser_repository": "ggerganov/llama.cpp",
+    "source_metadata_verification": "Git blob SHA-1 or LFS SHA-256 and byte count"
+  },
+  "official_published_target": {
+    "api_response": {
+      "path": "research/model_quality/qwen3-8b-api/official-gguf.json",
+      "sha256": "531dbf310bd8f5316f6036ec2b43f08cc4f0791ba398270c664f9cc4f450d2fd",
+      "url": "https://huggingface.co/api/models/Qwen/Qwen3-8B-GGUF/revision/7c41481f57cb95916b40956ab2f0b139b296d974?blobs=true"
+    },
+    "bytes": 5027783488,
+    "card_base_model": "Qwen/Qwen3-8B",
+    "filename": "Qwen3-8B-Q4_K_M.gguf",
+    "gguf_identity": {
+      "architecture": "qwen3",
+      "architecture_sha256": "e2ebd3f2b391661085e670a4c74d40d5294c67baf185487f55f9459ad808ad0c",
+      "tokenizer": "gpt2",
+      "tokenizer_keys": [
+        "tokenizer.ggml.model",
+        "tokenizer.ggml.pre",
+        "tokenizer.ggml.tokens",
+        "tokenizer.ggml.token_type",
+        "tokenizer.ggml.merges",
+        "tokenizer.ggml.eos_token_id"
+      ],
+      "tokenizer_sha256": "2f6c052316e2e5b0b413e26a75d09aad1fa73d113a9878702d3dbe6f63a42c26"
+    },
+    "path": "models/Qwen3-8B-Q4_K_M.gguf",
+    "publisher_lfs_sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
+    "repository": "Qwen/Qwen3-8B-GGUF",
+    "revision": "7c41481f57cb95916b40956ab2f0b139b296d974",
+    "sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785"
+  },
+  "official_source_reference": {
+    "api_response": {
+      "path": "research/model_quality/qwen3-8b-api/official-hf.json",
+      "sha256": "8dcb857917f0dddc414edcac21c4efb3da75450eaf5f805655b203db8d99837d",
+      "url": "https://huggingface.co/api/models/Qwen/Qwen3-8B/revision/b968826d9c46dd6066d109eabc6255188de91218?blobs=true"
+    },
+    "feature_geometry": {
+      "qwen3.attention.head_count": 32,
+      "qwen3.attention.head_count_kv": 8,
+      "qwen3.attention.key_length": 128,
+      "qwen3.attention.layer_norm_rms_epsilon": 9.999999974752427e-07,
+      "qwen3.attention.value_length": 128,
+      "qwen3.block_count": 36,
+      "qwen3.context_length": 40960,
+      "qwen3.embedding_length": 4096,
+      "qwen3.feed_forward_length": 12288,
+      "qwen3.rope.freq_base": 1000000.0
+    },
+    "metadata_files": [
+      {
+        "bytes": 728,
+        "filename": "config.json",
+        "publisher_object_id": "d46195ac87f837ad233d02b2f80f148bf7c005e0",
+        "publisher_object_type": "git_blob_sha1",
+        "sha256": "f7c4eadfbbf522470667b797a3c89be2524832d2d599797248dc304fff447c30"
+      },
+      {
+        "bytes": 239,
+        "filename": "generation_config.json",
+        "publisher_object_id": "20a8a9156fc8c3f25295ca067f61fdf120d517c5",
+        "publisher_object_type": "git_blob_sha1",
+        "sha256": "2325da0f15bb848e018c5ae071b7943332e9f871d6b60e2ed22ca97d4cb993d2"
+      },
+      {
+        "bytes": 1671853,
+        "filename": "merges.txt",
+        "publisher_object_id": "31349551d90c7606f325fe0f11bbb8bd5fa0d7c7",
+        "publisher_object_type": "git_blob_sha1",
+        "sha256": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5"
+      },
+      {
+        "bytes": 32878,
+        "filename": "model.safetensors.index.json",
+        "publisher_object_id": "2b85c00f1b118961cd7a477e2bba0fe197a4ce1a",
+        "publisher_object_type": "git_blob_sha1",
+        "sha256": "f9fdbcb91c23971c13ec5d5f2573d2349e8f61f2f049371ec699281748fdb1bc"
+      },
+      {
+        "bytes": 11422654,
+        "filename": "tokenizer.json",
+        "publisher_object_id": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+        "publisher_object_type": "lfs_sha256",
+        "sha256": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
+      },
+      {
+        "bytes": 9732,
+        "filename": "tokenizer_config.json",
+        "publisher_object_id": "417d038a63fa3de29cfde265caedae14d1a58d92",
+        "publisher_object_type": "git_blob_sha1",
+        "sha256": "d5d09f07b48c3086c508b30d1c9114bd1189145b74e982a265350c923acd8101"
+      },
+      {
+        "bytes": 2776833,
+        "filename": "vocab.json",
+        "publisher_object_id": "4783fe10ac3adce15ac8f358ef5462739852c569",
+        "publisher_object_type": "git_blob_sha1",
+        "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+      }
+    ],
+    "repository": "Qwen/Qwen3-8B",
+    "revision": "b968826d9c46dd6066d109eabc6255188de91218",
+    "tokenizer_comparison": {
+      "matched_merges": 151387,
+      "matched_official_token_ids": 151669,
+      "reserved_gguf_placeholders": 267
+    },
+    "weight_shards": [
+      {
+        "bytes": 3996250744,
+        "filename": "model-00001-of-00005.safetensors",
+        "publisher_lfs_sha256": "31d6a825ae35f11fb85b195b4c42c146c051e446433125a215336abdf95cbf5f",
+        "verification": "publisher_reported_not_locally_downloaded"
+      },
+      {
+        "bytes": 3993160032,
+        "filename": "model-00002-of-00005.safetensors",
+        "publisher_lfs_sha256": "5991236cea6fe21f3d43cab0f0e84448734fbbe0789816202989f2ddc9d18282",
+        "verification": "publisher_reported_not_locally_downloaded"
+      },
+      {
+        "bytes": 3959604768,
+        "filename": "model-00003-of-00005.safetensors",
+        "publisher_lfs_sha256": "c5185c4794be2d8a9784d5753c9922db38df478ce11f9ed0b415b7304d896836",
+        "verification": "publisher_reported_not_locally_downloaded"
+      },
+      {
+        "bytes": 3187841392,
+        "filename": "model-00004-of-00005.safetensors",
+        "publisher_lfs_sha256": "b5ee7de71fbf17db3d5704e0c8f2bc7d005ca9e1d7ca2aeb19827b0cfcaa917a",
+        "verification": "publisher_reported_not_locally_downloaded"
+      },
+      {
+        "bytes": 1244659840,
+        "filename": "model-00005-of-00005.safetensors",
+        "publisher_lfs_sha256": "20c2d6366ab85c90786ccdd829cd2b9e7d30ef3b2ebbb998280e7e4014b542ff",
+        "verification": "publisher_reported_not_locally_downloaded"
+      }
+    ]
+  },
+  "schema_version": "leone.qwen3-8b-published-artifact.v1"
+}

@@ -83,6 +83,8 @@ fn run_llama_cuda_decode(token_path: &Path, logit_path: &Path, eager: bool) -> O
 #[ignore = "requires the Qwen3 model and an idle RTX 4090"]
 fn fixed_prompts_match_first_token_and_report_later_divergence() {
     let output = Command::new(root().join("scripts/token-match.sh"))
+        .arg(model())
+        .arg(env!("CARGO_BIN_EXE_leone"))
         .env("TOKENS", "64")
         .output()
         .expect("token oracle starts");
@@ -120,25 +122,27 @@ fn cpu_and_cuda_match_for_eight_tokens() {
     fs::remove_dir_all(&temporary).expect("temporary directory is removed");
 }
 
-#[test]
-#[ignore = "requires the Qwen3 model and an idle RTX 4090"]
-fn cuda_graph_and_eager_decode_match_for_32_tokens() {
-    let temporary = std::env::temp_dir().join(format!("leone-graph-{}", uuid::Uuid::new_v4()));
+fn assert_graph_matches_eager(
+    run_decode: fn(&Path, &Path, bool) -> Output,
+    prefix: &str,
+    label: &str,
+) {
+    let temporary = std::env::temp_dir().join(format!("{prefix}-{}", uuid::Uuid::new_v4()));
     fs::create_dir(&temporary).expect("temporary directory is created");
     let graph_path = temporary.join("graph.json");
     let eager_path = temporary.join("eager.json");
     let graph_logits = temporary.join("graph.logits");
     let eager_logits = temporary.join("eager.logits");
-    let graph = run_cuda_decode(&graph_path, &graph_logits, false);
+    let graph = run_decode(&graph_path, &graph_logits, false);
     assert!(
         graph.status.success(),
-        "CUDA graph generation failed: {}",
+        "{label}CUDA graph generation failed: {}",
         String::from_utf8_lossy(&graph.stderr)
     );
-    let eager = run_cuda_decode(&eager_path, &eager_logits, true);
+    let eager = run_decode(&eager_path, &eager_logits, true);
     assert!(
         eager.status.success(),
-        "eager CUDA generation failed: {}",
+        "{label}eager CUDA generation failed: {}",
         String::from_utf8_lossy(&eager.stderr)
     );
     assert_eq!(
@@ -153,36 +157,15 @@ fn cuda_graph_and_eager_decode_match_for_32_tokens() {
 }
 
 #[test]
+#[ignore = "requires the Qwen3 model and an idle RTX 4090"]
+fn cuda_graph_and_eager_decode_match_for_32_tokens() {
+    assert_graph_matches_eager(run_cuda_decode, "leone-graph", "");
+}
+
+#[test]
 #[ignore = "requires the Llama 3.2 model and an idle RTX 4090"]
 fn llama_cuda_graph_and_eager_decode_match_for_32_tokens() {
-    let temporary =
-        std::env::temp_dir().join(format!("leone-llama-graph-{}", uuid::Uuid::new_v4()));
-    fs::create_dir(&temporary).expect("temporary directory is created");
-    let graph_path = temporary.join("graph.json");
-    let eager_path = temporary.join("eager.json");
-    let graph_logits = temporary.join("graph.logits");
-    let eager_logits = temporary.join("eager.logits");
-    let graph = run_llama_cuda_decode(&graph_path, &graph_logits, false);
-    assert!(
-        graph.status.success(),
-        "Llama CUDA graph generation failed: {}",
-        String::from_utf8_lossy(&graph.stderr)
-    );
-    let eager = run_llama_cuda_decode(&eager_path, &eager_logits, true);
-    assert!(
-        eager.status.success(),
-        "Llama eager CUDA generation failed: {}",
-        String::from_utf8_lossy(&eager.stderr)
-    );
-    assert_eq!(
-        fs::read(&eager_path).expect("eager tokens are readable"),
-        fs::read(&graph_path).expect("graph tokens are readable")
-    );
-    assert_eq!(
-        fs::read(&eager_logits).expect("eager logits are readable"),
-        fs::read(&graph_logits).expect("graph logits are readable")
-    );
-    fs::remove_dir_all(&temporary).expect("temporary directory is removed");
+    assert_graph_matches_eager(run_llama_cuda_decode, "leone-llama-graph", "Llama ");
 }
 
 #[test]
@@ -207,8 +190,6 @@ fn repeated_generation_reproduces_one_transcript() {
         String::from_utf8_lossy(&second.stderr)
     );
 
-    // From schema v6, a runtime receipt claims that one model artifact and one
-    // prompt reproduce one token stream.
     assert_eq!(
         fs::read(&first_path).expect("first tokens are readable"),
         fs::read(&second_path).expect("second tokens are readable")
@@ -218,7 +199,7 @@ fn repeated_generation_reproduces_one_transcript() {
 
 /// Runs one generation and returns its token identifiers.
 fn generation_tokens(extra: &[&str], path: &Path) -> Vec<u8> {
-    let mut command = Command::new(root().join("target/release/leone"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_leone"));
     command.args([
         "generate",
         "-m",

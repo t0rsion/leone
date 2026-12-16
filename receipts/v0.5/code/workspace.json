@@ -1,0 +1,25 @@
+{
+  "gates": [
+    {
+      "command": "test",
+      "exit_code": 0,
+      "name": "test"
+    },
+    {
+      "command": "clippy",
+      "exit_code": 0,
+      "name": "clippy"
+    },
+    {
+      "command": "fmt",
+      "exit_code": 0,
+      "name": "fmt"
+    },
+    {
+      "command": "doc",
+      "exit_code": 0,
+      "name": "doc"
+    }
+  ],
+  "schema_version": "leone.release-workspace-gates.v1"
+}

@@ -1,0 +1,37 @@
+device: Mac16,10 Apple M4, memory_bytes 17179869184, macOS 27.0
+build_info: {"build_config_sha256":"4141ac9f5e53b52c03269d7c3f3408884fde2c3573cd97099469389a31df43d7","build_flags":"","build_flags_raw_sha256":"777f81de2c1eca7c44701e667dc911d16a68ccc2bdbd5f0aa379c6c42979cb17","build_flags_redacted":false,"build_flags_redaction_count":0,"build_flags_sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","features":"metal","host":"aarch64-apple-darwin","linker_inputs":"AR,ARFLAGS,CC,CFLAGS,CPPFLAGS,CXX,CXXFLAGS,DYLD_LIBRARY_PATH,LD,LDFLAGS,LD_LIBRARY_PATH,LIBRARY_PATH,OBJCFLAGS,RANLIB,RUSTC_LINKER,SDKROOT","linker_inputs_sha256":"19daa5c54c4a21021d4a046a7cad9a7fccddc037ec5c22d3b6aeaeb701651eec","metal_shader":{"bytes":131548,"name":"leone.metal","sha256":"d3e4c88f8ae9a457d5dd1ea6dca504f072871e801036f95e74c474a8164e290b"},"native_provenance":"complete","native_tool_versions":"compiler-source=default=cc;cc=Apple clang version 21.0.0 (clang-2100.3.34.2) Target: arm64-apple-darwin27.0.0 Thread model: posix InstalledDir: <redacted>;xcrun=xcrun version 72.;sdk=27.0","native_tools_sha256":"b1e48f831422eab3c02ab61fbe7edb7b6ba6009cf8514a2a9a93a2311cdd841f","profile":"release","profile_inputs":"none","profile_inputs_sha256":"af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc","provenance_unknown":false,"rustc":"rustc 1.92.0 (ded5c06cf 2025-12-08) binary: rustc commit-hash: ded5c06cf21d2b93bffd5d884aa6e96934ee4234 commit-date: 2025-12-08 host: aarch64-apple-darwin release: 1.92.0 LLVM version: 21.1.3","rustc_sha256":"12cab30aa9890d54445e29149a1e82d18fbe457de12801bd11bbe7e5e7fe33a0","schema_version":"leone.build-info.v1","source_commit":"df70833e2e8f7e861272ac6cbd4a22052d19e3fb","source_paths":["Cargo.toml","Cargo.lock","crates","fixtures",".cargo","rust-toolchain","rust-toolchain.toml","build-support"],"source_tree_dirty":false,"source_tree_sha256":"47747bb52bea17c0dbbfa73b9956bb752512b18f714772f440d7f4cac844ebdd","target":"aarch64-apple-darwin","tool_versions":"rustc=rustc 1.92.0 (ded5c06cf 2025-12-08) binary: rustc commit-hash: ded5c06cf21d2b93bffd5d884aa6e96934ee4234 commit-date: 2025-12-08 host: aarch64-apple-darwin release: 1.92.0 LLVM version: 21.1.3;rustc-wrapper=not-selected;rustc-workspace-wrapper=not-selected;linker=not-selected","toolchain_sha256":"7ccd037cfe3bb3261bece05114ddb861b1c79be5d10db08d1ab1557dfe8820f6","version":"0.5.0"}
+
+native suite: cargo +1.92 test --release -p leone-metal, plus ignored real-model tests (Qwen3.5-9B, Llama-3.2-1B, Qwen3-8B)
+native suite source: head c90b2b7; crates/leone-metal tree is identical at df70833e
+done passed 245 failed 0
+error_or_panic_lines 0
+test llama_metal_research_greedy_batch_matches_isolated_eager_decode ... ok
+test llama_metal_warm_prefill_fullmodel_bitwise ... ok
+test llama_metal_warm_prefill_session_lifecycle ... ok
+test qwen35_metal_batched_branches_match_isolated ... ok
+test qwen35_metal_chunked_prefill_matches_sequential ... ok
+test llama_metal_session_lifecycle ... ok
+
+leone-cli Metal tests: cargo +1.92 test --locked --no-fail-fast -p leone-cli --no-default-features --features metal (head df70833)
+passed 530 failed 0 ignored 14
+
+serve smoke: leone serve --backend metal, Llama-3.2-1B-Instruct-Q4_K_M, context 8192, 2 sessions; requests 1 and 2 plain, request 3 streamed
+head df70833
+ready_after_s 3 alive yes
+request 1 rc 0 bytes     1534 finish "finish_reason":"stop"
+"finish_reason":"stop"
+request 2 rc 0 bytes     1541 finish "finish_reason":"stop"
+"finish_reason":"stop"
+request 3 rc 0 bytes     5350 finish "finish_reason":"stop"
+"finish_reason":"stop"
+server_log_errors 0
+done
+
+serve smoke: Qwen3.5-9B Q4_K_M, context 4096, 1 session, --memory-budget-bytes 8500000000
+ready_after_s 4 alive no
+request 1 rc 7 bytes        0 finish 
+request 2 rc 7 bytes        0 finish 
+request 3 rc 7 bytes        0 finish 
+server_log_errors 1
+error: service memory policy is invalid: backend requests 8500000000 bytes above observed capacity 6869630976
+result: did not start; other desktop processes on the mini held unified memory, so observed capacity was below the budget

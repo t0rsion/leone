@@ -1,0 +1,14 @@
+{
+  "bf16_oracle_sha256": null,
+  "corpus_sha256": null,
+  "created_utc": "2026-10-11T03:36:20.247390Z",
+  "kld_definition": null,
+  "model_manifest_sha256": "4f73473c20b80d2bcb80fe8bb643db3613938c9ef25b7702d836d59458353f4b",
+  "oracle": null,
+  "reason": "No independent common BF16 oracle was run for the W4A16 target.",
+  "receipt_id": "qwen38-specbench-20261011T030528.386751Z-vllm-quality",
+  "runtime_receipt_id": "qwen38-specbench-20261011T030528.386751Z-vllm",
+  "sample_count": null,
+  "schema_version": "leone.experimental.external-quality.v1",
+  "status": "unverified"
+}

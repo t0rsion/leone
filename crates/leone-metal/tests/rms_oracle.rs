@@ -1,7 +1,7 @@
 mod oracle_support;
 
 use leone::{Backend, BackendError, BufferLayout, VectorShape};
-use oracle_support::{metal_backend, read_f32, upload_f32};
+use oracle_support::{bits_equal, metal_backend, read_f32, upload_f32};
 
 fn rms_oracle(input: &[f32], weight: &[f32], shape: VectorShape, epsilon: f32) -> Vec<f32> {
     let columns = shape.columns();
@@ -83,6 +83,52 @@ fn plain_rms_norm_matches_fp64_oracle_at_row_and_column_boundaries() {
         let expected = rms_oracle(&input, &weight, shape, epsilon);
         assert_oracle_close(&actual, &expected, 2e-5, 2e-4);
     }
+}
+
+#[test]
+fn prefill_rms_norm_accepts_capacity_buffers() {
+    let Some(mut metal) = metal_backend() else {
+        return;
+    };
+    let rows = 2;
+    let capacity = 5;
+    let columns = 257;
+    let shape = VectorShape::new(rows, columns).expect("RMSNorm shape");
+    let input = rms_inputs(rows, columns, 2);
+    let weight = rms_weights(columns);
+    let sentinel = f32::from_bits(0x7fc0_2345);
+
+    let exact_input = upload_f32(&mut metal, &input);
+    let weight_buffer = upload_f32(&mut metal, &weight);
+    let mut exact_output = upload_f32(&mut metal, &vec![sentinel; rows * columns]);
+    metal
+        .prefill_rms_norm(&exact_input, &weight_buffer, &mut exact_output, shape, 1e-5)
+        .expect("exact RMSNorm buffers");
+    let expected = read_f32(&mut metal, &exact_output, rows * columns);
+
+    let mut capacity_input_values = input.clone();
+    capacity_input_values.extend(std::iter::repeat_n(sentinel, (capacity - rows) * columns));
+    let capacity_input = upload_f32(&mut metal, &capacity_input_values);
+    let capacity_weight = upload_f32(&mut metal, &weight);
+    let mut capacity_output = upload_f32(&mut metal, &vec![sentinel; capacity * columns]);
+    metal
+        .prefill_rms_norm(
+            &capacity_input,
+            &capacity_weight,
+            &mut capacity_output,
+            shape,
+            1e-5,
+        )
+        .expect("capacity RMSNorm buffers");
+    let actual = read_f32(&mut metal, &capacity_output, capacity * columns);
+    bits_equal(&actual[..rows * columns], &expected);
+    assert!(actual[rows * columns..]
+        .iter()
+        .all(|value| value.to_bits() == sentinel.to_bits()));
+    bits_equal(
+        &read_f32(&mut metal, &capacity_input, capacity * columns),
+        &capacity_input_values,
+    );
 }
 
 #[test]

@@ -1,0 +1,41 @@
+{
+  "claim": {
+    "schema_version": 2,
+    "receipt_id": "4afb413f-ea57-430f-a85a-d70a377052ba",
+    "created_utc": "2026-10-17T19:47:30.645933593Z",
+    "engine_version": "0.4.0",
+    "model_sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+    "request_sha256": "0f21d09d34b1e07be5e17b3627f43e44904359436af42e20c110df433c5651a6",
+    "prompt_tokens_sha256": "72ad6202ca481eb81d0ad115e23cfaa5c63d85e9321e3f9589a8664d0ad08583",
+    "response_tokens_sha256": "e7223c5cfa8451a1ce021ce3f7b67c54472d761454787ecd564b2da66b333543",
+    "transcript_sha256": "c09183f07cc063c572f514640aefff645781a2b6454dae9615ac17a5bb180e75",
+    "seed": 0,
+    "prompt_tokens": 8190,
+    "generated_tokens": 1024,
+    "finish_reason": "length",
+    "cancelled": false,
+    "session": {
+      "session_id": "chatcmpl-326fe8dd0fbc4a99b1e370b344111dbe-0",
+      "reuse_class": "device-fork",
+      "cached_tokens": 8190,
+      "reused_tokens": 8190,
+      "replayed_tokens": 0,
+      "computed_tokens": 0
+    },
+    "prefill": {
+      "wall_ns": 0,
+      "quanta": 0,
+      "computed_tokens": 0,
+      "clock": "monotonic"
+    },
+    "sampler_definition": "leone-sampler-2",
+    "branch_group": {
+      "group_id": "chatcmpl-326fe8dd0fbc4a99b1e370b344111dbe",
+      "parent_session": "b2b3ed4a-b187-4d5b-b784-f42f013deb8f",
+      "choice": 0,
+      "choices": 5
+    }
+  },
+  "public_key_ed25519": "5fe8ae99b38fe08976e49b8fb15d352f587f0951b4ee5a70a5e88ae0642bd53c",
+  "signature_ed25519": "2108c6d093686263aa98e5bba0c93328fd78399d521037cdf5009db8af44886863b3b46146b5d48676f56131ed241d2cdb20f1aabffd495ce873ae714af0c50e"
+}

@@ -56,7 +56,7 @@ run_checker "$temporary/simple.swift" >/dev/null
 
 {
   printf '%s\n' 'func boundary(_ value: Int) -> Int {'
-  for branch in $(seq 1 10); do
+  for branch in $(seq 1 15); do
     printf '  if value == %d { return %d }\n' "$branch" "$branch"
   done
   printf '%s\n' '  return 0' '}'
@@ -65,7 +65,7 @@ run_checker "$temporary/boundary.swift" >/dev/null
 
 {
   printf '%s\n' 'func branchy(_ value: Int) -> Int {'
-  for branch in $(seq 1 11); do
+  for branch in $(seq 1 16); do
     printf '  if value == %d { return %d }\n' "$branch" "$branch"
   done
   printf '%s\n' '  return 0' '}'
@@ -79,7 +79,7 @@ grep -F 'cyclomatic_complexity' "$temporary/output" >/dev/null
 
 {
   printf '%s\n' 'func switchCases(_ value: Int) -> Int {' '  switch value {'
-  for branch in $(seq 1 10); do
+  for branch in $(seq 1 15); do
     printf '  case %d: return %d\n' "$branch" "$branch"
   done
   printf '%s\n' '  default: return 0' '  }' '}'

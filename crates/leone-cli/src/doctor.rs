@@ -1,8 +1,9 @@
 use crate::backend_choice::{default_backend, BackendChoice};
-use leone::{CpuBackend, Runtime};
+use crate::cli_args::{invalid_data_error as invalid, parse_flags_with_error, FlagCursor};
+use crate::model_capability::{inspect_gguf_model, GgufInspection};
+use leone::{Backend, CpuBackend, MemoryAccounting, MemoryClass, Runtime};
 #[cfg(feature = "cuda")]
 use leone_cuda::CudaBackend;
-use leone_gguf::model::ModelConfig;
 use leone_gguf::Gguf;
 #[cfg(feature = "metal")]
 use leone_metal::MetalBackend;
@@ -46,11 +47,15 @@ where
     println!("selected backend: {}", arguments.backend.name());
     validate_backend(arguments.backend)?;
     if let Some(model) = arguments.model.as_deref() {
-        check_model_metadata(model)?;
         if arguments.probe {
             probe_model(model, arguments.backend)?;
         } else {
-            println!("model load: skipped (use --probe to load weights)");
+            check_model_metadata(model).map_err(|error| {
+                invalid(format!(
+                    "model metadata check failed for {}: {error}",
+                    model.display()
+                ))
+            })?;
         }
     } else if arguments.probe {
         return Err(invalid("doctor --probe requires -m <gguf>").into());
@@ -91,43 +96,27 @@ fn print_backends() {
 }
 
 fn check_model_metadata(path: &Path) -> Result<(), Box<dyn Error>> {
-    let gguf = Gguf::open(path).map_err(|error| {
-        invalid(format!(
-            "model metadata check failed for {}: {error}",
-            path.display()
-        ))
-    })?;
-    let architecture = gguf
-        .metadata()
-        .get("general.architecture")
-        .and_then(|value| value.as_str())
-        .ok_or_else(|| {
-            invalid(format!(
-                "model metadata check failed for {}: GGUF metadata key \"general.architecture\" is missing or not a string; use `leone gguf inspect {}` for container metadata",
+    let gguf = Gguf::open(path)?;
+    let inspection = inspect_gguf_model(&gguf)?;
+    let config = match inspection {
+        GgufInspection::Text(config) => config,
+        GgufInspection::MetadataOnly(support) => {
+            return Err(invalid(format!(
+                "{} uses architecture {:?}. Only metadata inspection is available. Run `leone gguf inspect {}`.",
                 path.display(),
+                support.architecture,
                 path.display()
             ))
-        })?;
-    let support = leone_gguf::architecture_support(architecture);
-    if support.metadata_probe && !support.text_runtime {
-        return Err(invalid(format!(
-            "model metadata check failed for {}: architecture {architecture:?} has no text runtime; use `leone gguf inspect {}` for metadata-only inspection",
-            path.display(),
-            path.display()
-        ))
-        .into());
-    }
-    let config = ModelConfig::from_metadata(gguf.metadata()).map_err(|error| {
-        invalid(format!(
-            "model metadata check failed for {}: {error}; use `leone gguf inspect {}` for container metadata",
-            path.display(),
-            path.display(),
-        ))
-    })?;
+            .into());
+        }
+    };
+    let layout = config.tensor_layout_status(gguf.tensors())?;
     println!("model: {}", path.display());
-    println!("architecture: {}", config.architecture);
-    println!("context limit: {}", config.context_length);
+    println!("architecture: {}", config.architecture());
+    println!("context limit: {}", config.context_length());
     println!("model metadata: ready");
+    println!("model tensor layout: {layout}");
+    println!("model load: skipped (use --probe to load weights)");
     Ok(())
 }
 
@@ -171,14 +160,7 @@ fn probe_cuda_device() -> Result<(), Box<dyn Error>> {
 }
 
 fn probe_cpu_model(path: &Path) -> Result<(), Box<dyn Error>> {
-    Runtime::load(CpuBackend::new(), path).map_err(|error| {
-        invalid(format!(
-            "CPU model probe failed for {}: {error}",
-            path.display()
-        ))
-    })?;
-    println!("cpu model probe: ready");
-    Ok(())
+    load_probe_model(CpuBackend::new(), path, "CPU", "cpu")
 }
 
 #[cfg(feature = "cuda")]
@@ -188,14 +170,7 @@ fn probe_cuda_model(path: &Path) -> Result<(), Box<dyn Error>> {
             "CUDA probe failed: {error}. Check the NVIDIA driver and CUDA 13 runtime libraries"
         ))
     })?;
-    Runtime::load(backend, path).map_err(|error| {
-        invalid(format!(
-            "CUDA model probe failed for {}: {error}",
-            path.display()
-        ))
-    })?;
-    println!("cuda model probe: ready");
-    Ok(())
+    load_probe_model(backend, path, "CUDA", "cuda")
 }
 
 #[cfg(not(feature = "cuda"))]
@@ -207,14 +182,57 @@ fn probe_cuda_model(_path: &Path) -> Result<(), Box<dyn Error>> {
 fn probe_metal_model(path: &Path) -> Result<(), Box<dyn Error>> {
     let backend =
         MetalBackend::new().map_err(|error| invalid(format!("Metal probe failed: {error}")))?;
-    Runtime::load(backend, path).map_err(|error| {
+    load_probe_model(backend, path, "Metal", "metal")
+}
+
+fn load_probe_model<B: Backend>(
+    backend: B,
+    path: &Path,
+    label: &str,
+    name: &str,
+) -> Result<(), Box<dyn Error>> {
+    let runtime = Runtime::load(backend, path).map_err(|error| {
         invalid(format!(
-            "Metal model probe failed for {}: {error}",
+            "{label} model probe failed for {}: {error}",
             path.display()
         ))
     })?;
-    println!("metal model probe: ready");
+    let config = runtime.model().config();
+    println!("model: {}", path.display());
+    println!("architecture: {}", config.architecture.name());
+    println!("context limit: {}", config.context_length);
+    println!("model metadata: ready");
+    println!("model tensor layout: loaded");
+    println!("{name} model probe: ready");
+    print_probe_memory(&runtime);
     Ok(())
+}
+
+fn print_probe_memory<B: Backend>(runtime: &Runtime<B>) {
+    println!(
+        "{}",
+        format_probe_memory(&runtime.backend().memory_accounting())
+    );
+}
+
+fn format_probe_memory(accounting: &MemoryAccounting) -> String {
+    let model_weight_bytes = u128::from(accounting.class(MemoryClass::ModelWeight).live_bytes)
+        + u128::from(accounting.class(MemoryClass::RepackedWeight).live_bytes);
+    let untracked = accounting.untracked;
+    format!(
+        "probe tracked model weight bytes: {model_weight_bytes}\n\
+         probe tracked live backend bytes: {}\n\
+         probe tracked peak backend bytes: {}\n\
+         probe untracked backend objects: {} (graphs {}, library handles {}, streams {}, events {}; byte sizes unknown)\n\
+         probe memory scope: model load only; session, drafter, host staging, and external object bytes excluded",
+        accounting.live_bytes,
+        accounting.peak_live_bytes,
+        untracked.object_count(),
+        untracked.graph_objects,
+        untracked.library_handles,
+        untracked.execution_streams,
+        untracked.execution_events,
+    )
 }
 
 #[cfg(not(feature = "metal"))]
@@ -301,76 +319,57 @@ fn nvidia_smi(arguments: &[&str]) -> Result<String, io::Error> {
 }
 
 fn parse(arguments: &[String]) -> Result<DoctorArgs, io::Error> {
+    const USAGE: &str = "usage: leone doctor [-m <gguf>] [--backend cpu|cuda|metal] [--probe]";
     let mut parsed = DoctorArgs {
         model: None,
         probe: false,
         backend: default_backend(),
     };
-    let mut index = 0;
-    while index < arguments.len() {
-        if parse_argument(&mut parsed, arguments, &mut index)? {
-            index += 1;
-            continue;
-        }
-        return Err(invalid(format!(
-            "usage: leone doctor [-m <gguf>] [--backend cpu|cuda|metal] [--probe], found {}",
-            arguments[index]
-        )));
-    }
+    parse_flags_with_error(
+        arguments,
+        |name| invalid(format!("{USAGE}, found {name}")),
+        |flags| parsed.parse_flag(flags),
+    )?;
     Ok(parsed)
 }
 
-fn parse_argument(
-    parsed: &mut DoctorArgs,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    match arguments[*index].as_str() {
-        "-m" | "--model" => {
-            *index += 1;
-            let value = arguments
-                .get(*index)
-                .ok_or_else(|| invalid("doctor model flag is missing its value"))?;
-            parsed.model = Some(PathBuf::from(value));
-            Ok(true)
+impl DoctorArgs {
+    fn parse_flag(&mut self, flags: &mut FlagCursor<'_>) -> io::Result<bool> {
+        match flags.name() {
+            "-m" | "--model" => {
+                let value = flags
+                    .value()
+                    .map_err(|_| invalid("doctor model flag is missing its value"))?;
+                self.model = Some(value.into());
+            }
+            "--probe" => self.probe = true,
+            "--backend" => {
+                let value = flags
+                    .value()
+                    .map_err(|_| invalid("doctor backend flag is missing its value"))?;
+                self.backend = parse_backend(value)?;
+            }
+            _ => return Ok(false),
         }
-        "--probe" => {
-            parsed.probe = true;
-            Ok(true)
-        }
-        "--backend" => {
-            *index += 1;
-            let value = arguments
-                .get(*index)
-                .ok_or_else(|| invalid("doctor backend flag is missing its value"))?;
-            parsed.backend = parse_backend(value)?;
-            Ok(true)
-        }
-        _ => Ok(false),
+        Ok(true)
     }
 }
 
 fn parse_backend(value: &str) -> Result<BackendChoice, io::Error> {
-    match value {
-        "cpu" => Ok(BackendChoice::Cpu),
-        "cuda" => Ok(BackendChoice::Cuda),
-        "metal" => Ok(BackendChoice::Metal),
-        value => Err(invalid(format!("doctor backend is invalid: {value}"))),
-    }
-}
-
-fn invalid(message: impl Into<String>) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, message.into())
+    crate::cli_args::parse_backend(value)
+        .map_err(|_| invalid(format!("doctor backend is invalid: {value}")))
 }
 
 #[cfg(test)]
 mod tests {
     use super::{
-        default_backend, parse, parse_backend, run_with_backend_validator, BackendChoice,
-        DoctorArgs,
+        check_model_metadata, default_backend, format_probe_memory, parse, parse_backend,
+        run_with_backend_validator, BackendChoice, DoctorArgs,
     };
+    use crate::cli_args::test_flags;
+    use leone::{MemoryClass, MemoryTracker, UntrackedMemory};
     use leone_gguf::ValueType;
-    use std::io::Write;
+    use std::io::{self, Write};
     use std::path::PathBuf;
     use tempfile::NamedTempFile;
 
@@ -420,6 +419,31 @@ mod tests {
     }
 
     #[test]
+    fn doctor_flag_order_and_diagnostics() {
+        let parsed = parse(&test_flags("-m first.gguf --model --probe --backend cpu")).unwrap();
+        assert_eq!(
+            parsed.model.as_deref(),
+            Some(std::path::Path::new("--probe"))
+        );
+        assert!(!parsed.probe);
+        assert_eq!(parsed.backend, BackendChoice::Cpu);
+
+        for (args, message) in [
+            ("--model", "doctor model flag is missing its value"),
+            ("--backend", "doctor backend flag is missing its value"),
+            ("--backend other", "doctor backend is invalid: other"),
+            (
+                "--other",
+                "usage: leone doctor [-m <gguf>] [--backend cpu|cuda|metal] [--probe], found --other",
+            ),
+        ] {
+            let error = parse(&test_flags(args)).unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{args}");
+            assert_eq!(error.to_string(), message, "{args}");
+        }
+    }
+
+    #[test]
     fn default_doctor_rejects_an_injected_unavailable_selected_backend() {
         let result = run_with_backend_validator(&[], |backend| {
             assert_eq!(backend, default_backend());
@@ -442,6 +466,12 @@ mod tests {
             Ok(())
         })
         .expect("CPU metadata check");
+    }
+
+    #[test]
+    fn qwen35_metadata_check_uses_the_hybrid_config() {
+        let file = crate::model_capability::qwen35_fixture();
+        check_model_metadata(file.path()).expect("Qwen3.5 metadata check");
     }
 
     #[test]
@@ -473,6 +503,30 @@ mod tests {
                 )
             );
         }
+    }
+
+    #[test]
+    fn probe_memory_reports_tracked_classes_and_scope() {
+        let tracker = MemoryTracker::default();
+        let _model = tracker.allocate(MemoryClass::ModelWeight, 100).unwrap();
+        let _repacked = tracker.allocate(MemoryClass::RepackedWeight, 50).unwrap();
+        let _scratch = tracker.allocate(MemoryClass::BackendScratch, 25).unwrap();
+        let temporary = tracker.allocate(MemoryClass::BackendScratch, 50).unwrap();
+        drop(temporary);
+        let accounting = tracker.snapshot().with_untracked(UntrackedMemory {
+            library_handles: 2,
+            execution_streams: 1,
+            ..UntrackedMemory::default()
+        });
+
+        assert_eq!(
+            format_probe_memory(&accounting),
+            "probe tracked model weight bytes: 150\n\
+             probe tracked live backend bytes: 175\n\
+             probe tracked peak backend bytes: 225\n\
+             probe untracked backend objects: 3 (graphs 0, library handles 2, streams 1, events 0; byte sizes unknown)\n\
+             probe memory scope: model load only; session, drafter, host staging, and external object bytes excluded"
+        );
     }
 
     fn minimal_qwen3_gguf() -> NamedTempFile {

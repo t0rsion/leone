@@ -1,0 +1,18 @@
+[package]
+name = "e4-sampler"
+version = "0.1.0"
+publish = false
+edition = "2021"
+
+[workspace]
+
+[dependencies]
+leone = { path = "../../crates/leone" }
+thiserror = "2"
+rand = { version = "0.9.2", features = ["small_rng"] }
+rayon = "1.11.0"
+serde_json = { version = "1.0.145", features = ["float_roundtrip"] }
+sha2 = "0.10.9"
+
+[profile.release]
+debug = false

@@ -1,0 +1,103 @@
+{
+  "binary_sha256": "c34c868c2a81d0312fc7b691cb77bec0eb1d91e1af147060a1c187a2d62eaea5",
+  "build_config_sha256": "7258df8adf5318c0315d5a78721138a5d975f2ad44afd57cd0a6df5711b7edff",
+  "capture_delay_seconds": 1,
+  "command": [
+    "nsys",
+    "profile",
+    "--trace=cuda",
+    "--sample=none",
+    "--cpuctxsw=none",
+    "--delay=1",
+    "--force-overwrite=false",
+    "--output=<raw-prefix>",
+    "<binary>",
+    "serve",
+    "-m",
+    "<model>",
+    "--backend",
+    "cuda",
+    "--bind",
+    "127.0.0.1:<port>",
+    "--sessions",
+    "4",
+    "--batch-size",
+    "4",
+    "--context-limit",
+    "2048",
+    "--kv",
+    "f16",
+    "--request-timeout-ms",
+    "60000",
+    "--receipt-dir",
+    "<receipt-dir>"
+  ],
+  "config_sha256": "debfa3ac1dd59d5bb86bedbb54cd858b8aeead12a472c494a98595bd83437936",
+  "d2h_copy_sizes": [
+    {
+      "bytes_per_copy": 4,
+      "copy_kind": 2,
+      "count": 60,
+      "total_bytes": 240
+    },
+    {
+      "bytes_per_copy": 28,
+      "copy_kind": 2,
+      "count": 21,
+      "total_bytes": 588
+    }
+  ],
+  "d2h_total_bytes": 828,
+  "f32_logit_row_bytes": 607744,
+  "full_logit_copy_rows_inferred_from_size": [],
+  "gpu": [
+    "NVIDIA GeForce RTX 4090",
+    "GPU-553e444b-c01e-b887-d639-401498d697e9",
+    "615.78.08",
+    "24564",
+    "8.9"
+  ],
+  "limits": [
+    "Nsight perturbs time, so this profile supplies no throughput claim.",
+    "Row counts derive from transfer size and the model vocabulary, not a scheduler counter.",
+    "The report includes model startup transfers, and its capture may omit early operations."
+  ],
+  "model_sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
+  "nsys_version": "NVIDIA Nsight Systems version 2026.3.2.476-263238834031v0",
+  "profile_script_sha256": "06dcb4ebffbdf5c75c9b5baec8df110dba991ff1c2db11a52c8c96a854b9d1c6",
+  "quality": "unverified",
+  "raw_log_sha256": "ac25e4b4cea0f71142e195c117e78cf3a8d671b8b9e0662ae1aba2cb732995d7",
+  "raw_report_sha256": "1eb6177d7f09e29cc52a206d1e2296a696c5e69c0136368a06681cfa1673ff7f",
+  "reproducer_argv": [
+    "taskset",
+    "-c",
+    "0-3,12-15",
+    "python3",
+    "scripts/profile-greedy-batch.py",
+    "--config",
+    "benchmarks/greedy-batch-v1.json",
+    "--binary",
+    "<binary>",
+    "--port",
+    "<free-port>",
+    "--output",
+    "<new-profile-record>",
+    "--raw-prefix",
+    "<new-raw-prefix>",
+    "--service-receipt",
+    "<service-receipt>"
+  ],
+  "request_completion_tokens": [
+    64,
+    64,
+    64,
+    64
+  ],
+  "request_count": 4,
+  "request_start_not_before_seconds": 10,
+  "request_transcript_sha256": "88d29da33fbe7ba322fc3fa78868bdc3caa925177a40f5438818cbe8220619a5",
+  "schema_version": "leone.greedy-batch-cuda-profile.v1",
+  "service_receipt_sha256": "0fe4ef7633de4f8a5f568e3702a637da138ff91b30a8c99a924547625e26dc17",
+  "study_script_sha256": "99a9832b282de9da43807e7727e398cc101a7ff044eb444200574a1826ce8455",
+  "vocab_size": 151936
+}

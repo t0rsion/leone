@@ -1,0 +1,187 @@
+{
+  "schema_version": 10,
+  "receipt_id": "7b19f72e-0976-4e8d-9d41-ca799a5fb194",
+  "created_utc": "2026-10-11T00:16:05.554964980Z",
+  "machine": {
+    "hostname": "redacted",
+    "gpu_name": "NVIDIA GeForce RTX 4090",
+    "gpu_vram_mib": 24141,
+    "compute_cap": "8.9",
+    "driver": "13.4",
+    "cuda": "13.4",
+    "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900KS",
+    "ram_gib": 188,
+    "active_compute": {
+      "backend": "cuda",
+      "device": "NVIDIA GeForce RTX 4090",
+      "vram_mib": {
+        "status": "measured",
+        "value": 24141
+      },
+      "compute_cap": "8.9",
+      "driver": "13.4",
+      "cuda": "13.4",
+      "clocks_mhz": {
+        "status": "unavailable",
+        "reason": "CUDA runtime metadata does not expose current clocks"
+      },
+      "power_limit_w": {
+        "status": "unavailable",
+        "reason": "CUDA runtime metadata does not expose the power limit"
+      }
+    }
+  },
+  "workload": {
+    "engine": {
+      "name": "llama.cpp",
+      "git_commit": "d7fa69b7de2186b16c1024572273130d631038d7",
+      "build_flags": [
+        "capture=llama-bench"
+      ]
+    },
+    "model_artifact": {
+      "path": "models/Qwen3-8B-Q4_K_M.gguf",
+      "sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
+      "file_bytes": 5027783488,
+      "format": "GGUF Q4_K_M"
+    },
+    "context_tokens": 512,
+    "generated_tokens": 128,
+    "batch": 1,
+    "reps": 5
+  },
+  "results": {
+    "decode_tok_s": {
+      "median": 168.074,
+      "p10": 167.5366,
+      "p90": 168.1564,
+      "reps": [
+        167.257,
+        168.109,
+        167.956,
+        168.188,
+        168.074
+      ]
+    },
+    "prefill_tok_s": {
+      "median": 12935.2,
+      "p10": 12232.36,
+      "p90": 12950.34,
+      "reps": [
+        11779.8,
+        12911.2,
+        12943.5,
+        12954.9,
+        12935.2
+      ]
+    },
+    "ttft_ms": {
+      "median": 39.58191601212196,
+      "p10": 39.53564888928551,
+      "p90": 41.94073839375365,
+      "reps": [
+        43.464235385999764,
+        39.65549290538447,
+        39.55653416772898,
+        39.521725370323196,
+        39.58191601212196
+      ]
+    },
+    "ttft_context_tokens": 512,
+    "prefill_method": "external-batched",
+    "tokens_emitted": 640,
+    "bytes_per_token_by_class": {
+      "attn": 869437440,
+      "ffn": 3291807744,
+      "embed": 2304,
+      "head": 510504960,
+      "kv": 85008384,
+      "other": 16384
+    },
+    "bytes_per_token_total": 4756777216,
+    "weights_resident_bytes_by_class": {
+      "attn": 869437440,
+      "ffn": 3291807744,
+      "embed": 350060544,
+      "head": 510504960,
+      "kv": 0,
+      "other": 16384
+    },
+    "model_bytes_total": 5021827072,
+    "roofline": {
+      "bandwidth_gbs_assumed": 1008.0,
+      "ceiling_tok_s": 211.9081794727466,
+      "eta": 0.7931454105178414,
+      "denominator_definition": "Quantized matrix bytes and non-quantized weight bytes read once per decode evaluation, KV cache bytes at the average live depth and declared dtype, and one embedding row; excludes re-reads, metadata, and storage padding."
+    },
+    "bandwidth": {
+      "status": "specification",
+      "device": "NVIDIA GeForce RTX 4090",
+      "bandwidth_gbs": 1008.0,
+      "source": "RTX 4090 specification"
+    },
+    "memory": {
+      "process": {
+        "resident_bytes": {
+          "status": "unavailable",
+          "reason": "llama-bench conversion has no process and system memory samples"
+        },
+        "virtual_bytes": {
+          "status": "unavailable",
+          "reason": "llama-bench conversion has no process and system memory samples"
+        }
+      },
+      "system": {
+        "used_bytes": {
+          "status": "unavailable",
+          "reason": "llama-bench conversion has no process and system memory samples"
+        },
+        "available_bytes": {
+          "status": "unavailable",
+          "reason": "llama-bench conversion has no process and system memory samples"
+        }
+      },
+      "backend_owned": {
+        "live_bytes": {
+          "status": "unavailable",
+          "reason": "llama-bench conversion has no process and system memory samples"
+        },
+        "peak_live_bytes": {
+          "status": "unavailable",
+          "reason": "llama-bench conversion has no process and system memory samples"
+        },
+        "reserved_bytes": {
+          "status": "unavailable",
+          "reason": "llama-bench conversion has no process and system memory samples"
+        },
+        "bytes_by_class": {
+          "status": "unavailable",
+          "reason": "llama-bench conversion has no process and system memory samples"
+        },
+        "budget": {
+          "status": "unavailable",
+          "reason": "llama-bench conversion has no process and system memory samples"
+        },
+        "peak_owned_and_reserved_bytes": {
+          "status": "unavailable",
+          "reason": "llama-bench conversion has no process and system memory samples"
+        }
+      }
+    }
+  },
+  "quality_ref": null,
+  "determinism": {
+    "status": "not-measured",
+    "reason": "llama-bench does not report a token stream"
+  },
+  "notes": [
+    "The spec roofline uses 1008 GB/s for the active CUDA device.",
+    "Achievable eta is unverified without a matching device bandwidth receipt.",
+    "The roofline denominator counts weights read, depth-dependent KV reads, and one embedding row per decode evaluation.",
+    "Decode starts with 512 KV cache entries.",
+    "Comparator cache types are f16 and f16.",
+    "Comparator uses devices=auto, n_batch=2048, n_ubatch=512, n_gpu_layers=99, n_cpu_moe=0, no_op_offload=0, no_kv_offload=0, tensor_buft_overrides=none, fit_target=0, fit_min_ctx=0, embeddings=0.",
+    "Raw llama-bench JSON SHA-256: 230e71c2a038aabb7bf14be505c0877b0bfc216bbf9000a1a29d07cfdb458a8c.",
+    "Prefill measures 512 tokens with external batched llama.cpp evaluation."
+  ]
+}

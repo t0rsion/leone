@@ -1,3 +1,5 @@
+mod oracle_support;
+
 use half::f16;
 use leone::{
     AttentionShape, Backend, BufferLayout, CpuBackend, MemoryBudget, MemoryClass, Position,
@@ -413,11 +415,7 @@ fn random_quantized_gemv_matches_scalar_decoder() {
         for (row, actual) in actual.iter().copied().enumerate() {
             let start = row * shape.layout().unwrap().bytes() / 2;
             let end = start + shape.layout().unwrap().bytes() / 2;
-            let decoded = match format {
-                QuantFormat::Q4K => ref_dequant::q4_k::dequant_row(&bytes[start..end], 256),
-                QuantFormat::Q6K => ref_dequant::q6_k::dequant_row(&bytes[start..end], 256),
-            }
-            .unwrap();
+            let decoded = oracle_support::decode_rows(format, &bytes[start..end], 1, 256);
             let expected = decoded
                 .iter()
                 .zip(&input_values)
@@ -820,6 +818,11 @@ fn assert_argmax_case(
     values: &[f32],
     expected: u32,
 ) {
+    assert_eq!(
+        argmax_expected(values),
+        expected,
+        "FP64 oracle failed for {name}"
+    );
     let layout = BufferLayout::f32(values.len()).unwrap();
     let bytes = f32_bytes(values);
     let metal_input = metal.upload(layout, &bytes).unwrap();
@@ -832,12 +835,25 @@ fn assert_argmax_case(
     let mut cpu_index = [0_u32];
     metal.read_u32(&metal_output, &mut metal_index).unwrap();
     cpu.read_u32(&cpu_output, &mut cpu_index).unwrap();
-    assert_eq!(cpu_index[0], expected, "CPU oracle failed for {name}");
-    assert_eq!(metal_index, cpu_index, "Metal argmax failed for {name}");
+    assert_eq!(cpu_index[0], expected, "CPU argmax failed for {name}");
+    assert_eq!(metal_index[0], expected, "Metal argmax failed for {name}");
+}
+
+fn argmax_expected(values: &[f32]) -> u32 {
+    let maximum = values
+        .iter()
+        .copied()
+        .map(f64::from)
+        .filter(|value| value.is_finite())
+        .reduce(f64::max);
+    maximum
+        .and_then(|maximum| values.iter().position(|value| f64::from(*value) == maximum))
+        .map(|index| u32::try_from(index).unwrap())
+        .unwrap_or(u32::MAX)
 }
 
 #[test]
-fn parallel_argmax_matches_cpu_for_tails_ties_and_non_finite_values() {
+fn parallel_argmax_matches_fp64_oracle_for_tails_ties_and_non_finite_values() {
     let Ok(mut metal) = MetalBackend::new() else {
         #[cfg(target_os = "macos")]
         panic!("Metal initialization failed on macOS");
@@ -863,7 +879,7 @@ fn parallel_argmax_matches_cpu_for_tails_ties_and_non_finite_values() {
     model_vocabulary[65 + 256 * 300] = 43.0;
     model_vocabulary[131_071] = 42.0;
     for (name, values, expected) in [
-        ("length 1", vec![f32::NEG_INFINITY], 0),
+        ("length 1", vec![f32::NEG_INFINITY], u32::MAX),
         ("length 255", ties_255, 3),
         ("length 256", ties_256, 0),
         ("length 257", ties_257, 7),
@@ -871,7 +887,7 @@ fn parallel_argmax_matches_cpu_for_tails_ties_and_non_finite_values() {
         ("model vocabulary", model_vocabulary, 65),
         ("NaN first", vec![f32::NAN, -1.0, 3.0, f32::NAN], 2),
         ("NaN later", vec![4.0, f32::NAN, 4.0, f32::NAN, 3.0], 0),
-        ("all NaN", vec![f32::NAN; 257], 0),
+        ("all NaN", vec![f32::NAN; 257], u32::MAX),
         (
             "infinities",
             vec![
@@ -880,11 +896,25 @@ fn parallel_argmax_matches_cpu_for_tails_ties_and_non_finite_values() {
                 f32::INFINITY,
                 f32::NEG_INFINITY,
             ],
-            1,
+            u32::MAX,
+        ),
+        (
+            "finite and infinities",
+            vec![f32::NAN, f32::INFINITY, -3.0, f32::NEG_INFINITY, -3.0],
+            2,
         ),
         ("signed zero", vec![-0.0, 0.0, -0.0, 0.0], 0),
+        ("positive zero first", vec![0.0, -0.0, 0.0, -0.0], 0),
     ] {
         assert_argmax_case(&mut metal, &mut cpu, name, &values, expected);
+    }
+    for elements in [255, 256, 257, 1023, 1024, 1025, 1378] {
+        let mut values = vec![f32::NAN; elements];
+        values[0] = f32::INFINITY;
+        values[elements - 1] = 7.0;
+        assert_argmax_case(&mut metal, &mut cpu, "tail", &values, (elements - 1) as u32);
+        values[11] = 7.0;
+        assert_argmax_case(&mut metal, &mut cpu, "tail tie", &values, 11);
     }
 }
 

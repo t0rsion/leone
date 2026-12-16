@@ -113,11 +113,6 @@ impl<'a, T> KvReadSpan<'a, T> {
     pub fn mapped_end(&self) -> usize {
         self.logical_start + self.tokens.get()
     }
-
-    /// Returns the exclusive physical end of the segment.
-    pub fn capacity_end(&self) -> usize {
-        self.logical_start + self.capacity_tokens.get()
-    }
 }
 
 /// Provides ordered immutable KV cache segments for attention.
@@ -270,6 +265,16 @@ impl<'a, T> KvWriteSpan<'a, T> {
             ));
         }
         Ok(local_start..local_end)
+    }
+
+    /// Borrows the same target again for a shorter lifetime.
+    pub fn reborrow(&mut self) -> KvWriteSpan<'_, T> {
+        KvWriteSpan {
+            key: self.key,
+            value: self.value,
+            logical_start: self.logical_start,
+            capacity_tokens: self.capacity_tokens,
+        }
     }
 
     /// Splits the descriptor into its mutable buffers and physical address data.

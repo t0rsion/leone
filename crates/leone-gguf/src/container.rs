@@ -10,6 +10,10 @@ use std::hash::{Hash, Hasher};
 use std::io::{BufReader, Read};
 use std::path::Path;
 
+mod verified;
+pub use verified::VerifiedGgufIdentity;
+use verified::{CoreTokenizerHashes, TrackingRead, VerifiedReadAudit};
+
 const GGUF_MAGIC: [u8; 4] = *b"GGUF";
 const GGUF_VERSION: u32 = 3;
 const DEFAULT_ALIGNMENT: u32 = 32;
@@ -97,63 +101,6 @@ pub enum MetadataArray {
     Float64(Vec<f64>),
 }
 
-impl MetadataArray {
-    /// Returns the number of values in the array.
-    pub fn len(&self) -> usize {
-        match self {
-            Self::Uint8(values) => values.len(),
-            Self::Int8(values) => values.len(),
-            Self::Uint16(values) => values.len(),
-            Self::Int16(values) => values.len(),
-            Self::Uint32(values) => values.len(),
-            Self::Int32(values) => values.len(),
-            Self::Float32(values) => values.len(),
-            _ => self.len_remaining(),
-        }
-    }
-
-    fn len_remaining(&self) -> usize {
-        match self {
-            Self::Bool(values) => values.len(),
-            Self::String(values) => values.len(),
-            Self::Uint64(values) => values.len(),
-            Self::Int64(values) => values.len(),
-            Self::Float64(values) => values.len(),
-            _ => unreachable!(),
-        }
-    }
-
-    /// Returns true when the array has no values.
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
-
-    /// Returns the scalar type stored in the array.
-    pub const fn element_type(&self) -> ValueType {
-        match self {
-            Self::Uint8(_) => ValueType::Uint8,
-            Self::Int8(_) => ValueType::Int8,
-            Self::Uint16(_) => ValueType::Uint16,
-            Self::Int16(_) => ValueType::Int16,
-            Self::Uint32(_) => ValueType::Uint32,
-            Self::Int32(_) => ValueType::Int32,
-            Self::Float32(_) => ValueType::Float32,
-            _ => self.element_type_remaining(),
-        }
-    }
-
-    const fn element_type_remaining(&self) -> ValueType {
-        match self {
-            Self::Bool(_) => ValueType::Bool,
-            Self::String(_) => ValueType::String,
-            Self::Uint64(_) => ValueType::Uint64,
-            Self::Int64(_) => ValueType::Int64,
-            Self::Float64(_) => ValueType::Float64,
-            _ => unreachable!(),
-        }
-    }
-}
-
 /// A typed GGUF metadata value.
 #[derive(Debug, Clone, PartialEq)]
 pub enum MetadataValue {
@@ -197,14 +144,6 @@ impl MetadataValue {
     pub fn as_str(&self) -> Option<&str> {
         match self {
             Self::String(value) => Some(value),
-            _ => None,
-        }
-    }
-
-    /// Returns the array when this is an array value.
-    pub const fn as_array(&self) -> Option<&MetadataArray> {
-        match self {
-            Self::Array(value) => Some(value),
             _ => None,
         }
     }
@@ -328,13 +267,6 @@ pub struct TensorInfo {
     pub n_bytes: u64,
 }
 
-impl TensorInfo {
-    /// Returns the number of logical tensor elements.
-    pub fn n_elements(&self) -> Result<u64> {
-        checked_product(&self.shape, "tensor element count")
-    }
-}
-
 /// A parsed GGUF v3 file with lazy tensor reads.
 #[derive(Debug)]
 pub struct Gguf {
@@ -344,6 +276,10 @@ pub struct Gguf {
     metadata: BTreeMap<String, MetadataValue>,
     tensors: Vec<TensorInfo>,
     source: ReadOnlyFile,
+    parsed_prefix_len: u64,
+    parsed_prefix_sha256: Option<[u8; 32]>,
+    tokenizer_sha256: Option<[u8; 32]>,
+    audit: Option<VerifiedReadAudit>,
     _allocations: Vec<Box<dyn AllocationGuard>>,
     _reservations: Vec<Box<dyn AllocationReservation>>,
 }
@@ -357,6 +293,22 @@ impl Gguf {
 
     /// Opens and validates a GGUF file with checked parser allocations.
     pub fn open_with_budget(path: impl AsRef<Path>, budget: &dyn AllocationBudget) -> Result<Self> {
+        Self::open_with_policy(path, budget, false)
+    }
+
+    /// Opens a GGUF and records every complete tensor read for later identity verification.
+    pub fn open_verified_with_budget(
+        path: impl AsRef<Path>,
+        budget: &dyn AllocationBudget,
+    ) -> Result<Self> {
+        Self::open_with_policy(path, budget, true)
+    }
+
+    fn open_with_policy(
+        path: impl AsRef<Path>,
+        budget: &dyn AllocationBudget,
+        verified: bool,
+    ) -> Result<Self> {
         let source = ReadOnlyFile::open(path.as_ref())?;
         let reservations = prepare_reservation_storage(budget)?;
         let buffer_reservation = budget
@@ -372,7 +324,11 @@ impl Gguf {
             budget,
             Some(buffer_reservation),
             reservations,
+            verified,
         )?;
+        let audit = verified
+            .then(|| VerifiedReadAudit::new(parsed.tensors.len(), budget))
+            .transpose()?;
         Ok(Self {
             version: parsed.version,
             alignment: parsed.alignment,
@@ -380,6 +336,10 @@ impl Gguf {
             metadata: parsed.metadata,
             tensors: parsed.tensors,
             source,
+            parsed_prefix_len: parsed.prefix_len,
+            parsed_prefix_sha256: parsed.prefix_sha256,
+            tokenizer_sha256: parsed.tokenizer_sha256,
+            audit,
             _allocations: parsed.allocations,
             _reservations: parsed.reservations,
         })
@@ -388,6 +348,11 @@ impl Gguf {
     /// Returns the GGUF version. A parsed file always returns 3.
     pub const fn version(&self) -> u32 {
         self.version
+    }
+
+    /// Returns the size of the opened file descriptor.
+    pub const fn file_bytes(&self) -> u64 {
+        self.source.len()
     }
 
     /// Returns the tensor data alignment in bytes.
@@ -417,18 +382,28 @@ impl Gguf {
 
     /// Reads one complete tensor into an owned byte buffer.
     pub fn tensor_data(&self, name: &str) -> Result<Vec<u8>> {
-        let tensor = self
-            .tensor(name)
+        let (index, tensor) = self
+            .tensors
+            .iter()
+            .enumerate()
+            .find(|(_, tensor)| tensor.name == name)
             .ok_or_else(|| Error::TensorNotFound(name.to_owned()))?;
         let offset = self
             .data_offset
             .checked_add(tensor.offset)
             .ok_or(Error::IntegerOverflow("tensor absolute offset"))?;
-        self.source.read(offset, tensor.n_bytes)
+        let bytes = self.source.read(offset, tensor.n_bytes)?;
+        if let Some(audit) = &self.audit {
+            audit.record(index, &bytes)?;
+        }
+        Ok(bytes)
     }
 
     /// Reads a byte range relative to the start of a tensor.
     pub fn tensor_range(&self, name: &str, offset: u64, len: u64) -> Result<Vec<u8>> {
+        if self.audit.is_some() {
+            return Err(Error::PartialVerifiedRead);
+        }
         let tensor = self
             .tensor(name)
             .ok_or_else(|| Error::TensorNotFound(name.to_owned()))?;
@@ -455,8 +430,16 @@ struct Parsed {
     data_offset: u64,
     metadata: BTreeMap<String, MetadataValue>,
     tensors: Vec<TensorInfo>,
+    prefix_len: u64,
+    prefix_sha256: Option<[u8; 32]>,
+    tokenizer_sha256: Option<[u8; 32]>,
     allocations: ParserAllocations,
     reservations: ParserReservations,
+}
+
+struct ParsedMetadata {
+    values: BTreeMap<String, MetadataValue>,
+    tokenizer_sha256: Option<[u8; 32]>,
 }
 
 type ParserAllocations = Vec<Box<dyn AllocationGuard>>;
@@ -491,7 +474,7 @@ fn prepare_reservation_storage(budget: &dyn AllocationBudget) -> Result<ParserRe
 }
 
 struct Input<'a, R> {
-    reader: R,
+    reader: TrackingRead<R>,
     position: u64,
     file_len: u64,
     budget: &'a dyn AllocationBudget,
@@ -509,9 +492,10 @@ impl<'a, R: Read> Input<'a, R> {
         budget: &'a dyn AllocationBudget,
         buffer_reservation: Option<Box<dyn AllocationReservation>>,
         reservations: ParserReservations,
+        verified: bool,
     ) -> Self {
         Self {
-            reader,
+            reader: TrackingRead::new(reader, verified),
             position: 0,
             file_len,
             budget,
@@ -739,17 +723,17 @@ impl<'a, R: Read> Input<'a, R> {
         Ok((clone, Some(allocation)))
     }
 
-    fn take_allocations(self) -> (ParserAllocations, ParserReservations) {
+    fn take_allocations(self) -> (ParserAllocations, ParserReservations, u64, Option<[u8; 32]>) {
         let Self {
             reader,
+            position,
             allocations,
             buffer_reservation,
             reservations,
             ..
         } = self;
-        drop(reader);
         drop(buffer_reservation);
-        (allocations, reservations)
+        (allocations, reservations, position, reader.finish())
     }
 
     fn bool(&mut self) -> Result<bool> {
@@ -876,7 +860,7 @@ fn parse_with_budget(
     budget: &dyn AllocationBudget,
 ) -> Result<Parsed> {
     let reservations = prepare_reservation_storage(budget)?;
-    parse_with_prepared_budget(reader, file_len, budget, None, reservations)
+    parse_with_prepared_budget(reader, file_len, budget, None, reservations, false)
 }
 
 fn parse_with_prepared_budget(
@@ -885,10 +869,20 @@ fn parse_with_prepared_budget(
     budget: &dyn AllocationBudget,
     buffer_reservation: Option<Box<dyn AllocationReservation>>,
     reservations: ParserReservations,
+    verified: bool,
 ) -> Result<Parsed> {
-    let mut input = Input::new(reader, file_len, budget, buffer_reservation, reservations);
+    let mut input = Input::new(
+        reader,
+        file_len,
+        budget,
+        buffer_reservation,
+        reservations,
+        verified,
+    );
     let (tensor_count, metadata_count) = parse_header(&mut input)?;
-    let metadata = parse_metadata(&mut input, metadata_count)?;
+    let parsed_metadata = parse_metadata(&mut input, metadata_count)?;
+    let metadata = parsed_metadata.values;
+    let tokenizer_sha256 = parsed_metadata.tokenizer_sha256;
     let alignment = parse_alignment(&metadata)?;
     let tensors = parse_tensors(&mut input, tensor_count, alignment)?;
     let data_offset = if tensor_count == 0 {
@@ -897,13 +891,16 @@ fn parse_with_prepared_budget(
         align_up(input.position, u64::from(alignment))?
     };
     validate_tensor_ranges(&tensors, data_offset, file_len, budget)?;
-    let (allocations, reservations) = input.take_allocations();
+    let (allocations, reservations, prefix_len, prefix_sha256) = input.take_allocations();
     Ok(Parsed {
         version: GGUF_VERSION,
         alignment,
         data_offset,
         metadata,
         tensors,
+        prefix_len,
+        prefix_sha256,
+        tokenizer_sha256,
         allocations,
         reservations,
     })
@@ -925,17 +922,13 @@ fn parse_header<R: Read>(input: &mut Input<R>) -> Result<(u64, u64)> {
     Ok((tensor_count, metadata_count))
 }
 
-fn parse_metadata<R: Read>(
-    input: &mut Input<R>,
-    metadata_count: u64,
-) -> Result<BTreeMap<String, MetadataValue>> {
+fn parse_metadata<R: Read>(input: &mut Input<R>, metadata_count: u64) -> Result<ParsedMetadata> {
     let reservation = input
         .reserve_ordered_collection::<(String, MetadataValue)>(metadata_count, "metadata map")?;
     let mut metadata = BTreeMap::new();
+    let mut tokenizer = CoreTokenizerHashes::new();
     for _ in 0..metadata_count {
-        let key = input.string("metadata key")?;
-        let value_type = ValueType::try_from(input.u32()?)?;
-        let value = parse_value(input, value_type)?;
+        let (key, value) = parse_metadata_entry(input, &mut tokenizer)?;
         if metadata.contains_key(&key) {
             return Err(Error::DuplicateMetadata(key));
         }
@@ -944,7 +937,27 @@ fn parse_metadata<R: Read>(
     if let Some(reservation) = reservation {
         input.retain_reservation(reservation)?;
     }
-    Ok(metadata)
+    Ok(ParsedMetadata {
+        values: metadata,
+        tokenizer_sha256: tokenizer.finish(),
+    })
+}
+
+fn parse_metadata_entry<R: Read>(
+    input: &mut Input<R>,
+    tokenizer: &mut CoreTokenizerHashes,
+) -> Result<(String, MetadataValue)> {
+    let key = input.string("metadata key")?;
+    let value_type = ValueType::try_from(input.u32()?)?;
+    let tracked = input.reader.tracks_identity() && CoreTokenizerHashes::contains(&key);
+    if tracked {
+        input.reader.start_value();
+    }
+    let value = parse_value(input, value_type)?;
+    if tracked {
+        tokenizer.record(&key, input.reader.finish_value());
+    }
+    Ok((key, value))
 }
 
 fn parse_alignment(metadata: &BTreeMap<String, MetadataValue>) -> Result<u32> {
@@ -1475,7 +1488,9 @@ mod tests {
     use super::*;
     use crate::AllocationBudgetError;
     use proptest::prelude::*;
+    use sha2::{Digest, Sha256};
     use std::io::Cursor;
+    use std::io::{Seek, SeekFrom, Write};
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     #[derive(Debug, Default)]
@@ -1569,6 +1584,118 @@ mod tests {
         bytes.extend_from_slice(&0_u64.to_le_bytes());
         bytes.extend_from_slice(&0_u64.to_le_bytes());
         bytes
+    }
+
+    fn verified_file() -> Vec<u8> {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"GGUF");
+        bytes.extend_from_slice(&3_u32.to_le_bytes());
+        bytes.extend_from_slice(&1_u64.to_le_bytes());
+        bytes.extend_from_slice(&6_u64.to_le_bytes());
+        for (key, value) in [
+            ("tokenizer.ggml.model", "gpt2"),
+            ("tokenizer.ggml.pre", "qwen2"),
+        ] {
+            put_string(&mut bytes, key);
+            bytes.extend_from_slice(&(ValueType::String as u32).to_le_bytes());
+            put_string(&mut bytes, value);
+        }
+        for (key, values) in [
+            ("tokenizer.ggml.tokens", ["x", "y"].as_slice()),
+            ("tokenizer.ggml.merges", ["x y"].as_slice()),
+        ] {
+            put_string(&mut bytes, key);
+            bytes.extend_from_slice(&(ValueType::Array as u32).to_le_bytes());
+            bytes.extend_from_slice(&(ValueType::String as u32).to_le_bytes());
+            bytes.extend_from_slice(&(values.len() as u64).to_le_bytes());
+            for value in values {
+                put_string(&mut bytes, value);
+            }
+        }
+        put_string(&mut bytes, "tokenizer.ggml.token_type");
+        bytes.extend_from_slice(&(ValueType::Array as u32).to_le_bytes());
+        bytes.extend_from_slice(&(ValueType::Int32 as u32).to_le_bytes());
+        bytes.extend_from_slice(&2_u64.to_le_bytes());
+        bytes.extend_from_slice(&1_i32.to_le_bytes());
+        bytes.extend_from_slice(&3_i32.to_le_bytes());
+        put_string(&mut bytes, "tokenizer.ggml.eos_token_id");
+        bytes.extend_from_slice(&(ValueType::Uint32 as u32).to_le_bytes());
+        bytes.extend_from_slice(&1_u32.to_le_bytes());
+        put_string(&mut bytes, "weight");
+        bytes.extend_from_slice(&1_u32.to_le_bytes());
+        bytes.extend_from_slice(&4_u64.to_le_bytes());
+        bytes.extend_from_slice(&GgmlType::F32.code().to_le_bytes());
+        bytes.extend_from_slice(&0_u64.to_le_bytes());
+        bytes.resize(align_up(bytes.len() as u64, 32).unwrap() as usize, 0);
+        for value in [1_f32, 2.0, 3.0, 4.0] {
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+        bytes
+    }
+
+    #[test]
+    fn verified_identity_binds_parsed_metadata_and_uploaded_tensor_bytes() {
+        let bytes = verified_file();
+        let file = tempfile::NamedTempFile::new().unwrap();
+        std::fs::write(file.path(), &bytes).unwrap();
+        let ordinary = Gguf::open_with_budget(file.path(), &UnlimitedAllocationBudget).unwrap();
+        assert!(ordinary.parsed_prefix_sha256.is_none());
+        assert!(ordinary.tokenizer_sha256.is_none());
+        assert!(ordinary.audit.is_none());
+        let gguf =
+            Gguf::open_verified_with_budget(file.path(), &UnlimitedAllocationBudget).unwrap();
+        assert!(matches!(
+            gguf.verified_identity(&UnlimitedAllocationBudget),
+            Err(Error::IncompleteVerifiedRead)
+        ));
+        assert_eq!(gguf.tensor_data("weight").unwrap().len(), 16);
+        let identity = gguf.verified_identity(&UnlimitedAllocationBudget).unwrap();
+        assert_eq!(
+            identity.artifact_sha256(),
+            <[u8; 32]>::from(Sha256::digest(&bytes))
+        );
+        assert_eq!(identity.file_bytes(), bytes.len() as u64);
+        let tokenizer_sha256: String = identity
+            .tokenizer_sha256()
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        assert_eq!(
+            tokenizer_sha256,
+            "244a188b045053159d8fc09e83e722c884581f11e5d56eaf0ca439cab23f1f5a"
+        );
+        assert!(matches!(
+            gguf.tensor_range("weight", 0, 4),
+            Err(Error::PartialVerifiedRead)
+        ));
+    }
+
+    #[test]
+    fn verified_identity_rejects_in_place_tensor_and_metadata_mutations() {
+        for change_prefix in [false, true] {
+            let bytes = verified_file();
+            let file = tempfile::NamedTempFile::new().unwrap();
+            std::fs::write(file.path(), &bytes).unwrap();
+            let gguf =
+                Gguf::open_verified_with_budget(file.path(), &UnlimitedAllocationBudget).unwrap();
+            gguf.tensor_data("weight").unwrap();
+            let mut writer = std::fs::OpenOptions::new()
+                .write(true)
+                .open(file.path())
+                .unwrap();
+            let position = if change_prefix {
+                32
+            } else {
+                gguf.data_offset()
+            };
+            writer.seek(SeekFrom::Start(position)).unwrap();
+            writer.write_all(&[0x7f]).unwrap();
+            writer.flush().unwrap();
+            assert!(matches!(
+                gguf.verified_identity(&UnlimitedAllocationBudget),
+                Err(Error::ChangedDuringVerifiedRead)
+            ));
+        }
     }
 
     #[test]
@@ -1708,7 +1835,7 @@ mod tests {
     fn parser_guard_storage_grows_at_reserved_boundaries() {
         let budget = UnlimitedAllocationBudget;
         let reservations = prepare_reservation_storage(&budget).unwrap();
-        let mut input = Input::new(Cursor::new([]), 0, &budget, None, reservations);
+        let mut input = Input::new(Cursor::new([]), 0, &budget, None, reservations, false);
         for index in 0usize..1024 {
             let reservation = input.reserve(0, "test guard").unwrap();
             input.commit_retained(reservation).unwrap();

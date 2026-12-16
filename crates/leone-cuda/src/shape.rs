@@ -3,9 +3,6 @@ use crate::{Error, Result};
 /// The CUDA thread count used by reduction and elementwise kernels.
 pub const CUDA_BLOCK_SIZE: usize = 256;
 
-/// The thread count in one decode attention context split.
-pub const ATTENTION_BLOCK_SIZE: usize = 128;
-
 /// The target context length covered by one decode attention split.
 pub const ATTENTION_KV_TILE: usize = 192;
 
@@ -18,28 +15,48 @@ pub const ARGMAX_ITEMS_PER_THREAD: usize = 4;
 const K_BLOCK_ELEMENTS: usize = 256;
 const Q4_K_BLOCK_BYTES: usize = 144;
 const Q6_K_BLOCK_BYTES: usize = 210;
-const ATTENTION_HEAD_DIM_MAX: usize = 128;
+const Q8_ZERO_BLOCK_ELEMENTS: usize = 32;
+const Q8_ZERO_BLOCK_BYTES: usize = 34;
+const ATTENTION_HEAD_DIM_MAX: usize = 256;
 const CUDA_GRID_X_MAX: usize = i32::MAX as usize;
-const ARGMAX_ELEMENT_MAX: usize = u32::MAX as usize + 1;
+const ARGMAX_ELEMENT_MAX: usize = u32::MAX as usize;
 
-/// A K-quant storage format supported by the CUDA kernels.
+/// A model-weight storage format supported by the CUDA kernels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum QuantFormat {
     Q4K,
     Q6K,
+    Q8Zero,
 }
 
 impl QuantFormat {
-    /// Returns the byte count for one 256-value block.
+    /// Returns the byte count for one quantized block.
     pub const fn block_bytes(self) -> usize {
         match self {
             Self::Q4K => Q4_K_BLOCK_BYTES,
             Self::Q6K => Q6_K_BLOCK_BYTES,
+            Self::Q8Zero => Q8_ZERO_BLOCK_BYTES,
+        }
+    }
+
+    /// Returns the logical element count for one quantized block.
+    pub const fn block_elements(self) -> usize {
+        match self {
+            Self::Q4K | Self::Q6K => K_BLOCK_ELEMENTS,
+            Self::Q8Zero => Q8_ZERO_BLOCK_ELEMENTS,
+        }
+    }
+
+    pub(crate) const fn prefill_marker(self) -> i32 {
+        match self {
+            Self::Q6K => 0,
+            Self::Q4K => 1,
+            Self::Q8Zero => 2,
         }
     }
 }
 
-/// The checked logical and storage shape of a row-major K-quant matrix.
+/// The checked logical and storage shape of a row-major quantized matrix.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct QuantizedMatrixShape {
     rows: usize,
@@ -50,21 +67,10 @@ pub struct QuantizedMatrixShape {
 }
 
 impl QuantizedMatrixShape {
-    /// Checks a row-major matrix whose rows contain complete 256-value blocks.
+    /// Checks a row-major matrix whose rows contain complete quantized blocks.
     pub fn new(rows: usize, columns: usize, format: QuantFormat) -> Result<Self> {
-        nonzero("rows", rows)?;
-        nonzero("columns", columns)?;
-        at_most("rows", rows, CUDA_GRID_X_MAX)?;
-        divisible("columns", columns, K_BLOCK_ELEMENTS)?;
-        let row_bytes = columns
-            .checked_div(K_BLOCK_ELEMENTS)
-            .and_then(|blocks| blocks.checked_mul(format.block_bytes()))
-            .ok_or(Error::SizeOverflow {
-                field: "quantized row bytes",
-            })?;
-        let bytes = rows.checked_mul(row_bytes).ok_or(Error::SizeOverflow {
-            field: "quantized matrix bytes",
-        })?;
+        validate_quantized_dimensions(rows, columns, format)?;
+        let (row_bytes, bytes) = quantized_bytes(rows, columns, format)?;
         Ok(Self {
             rows,
             columns,
@@ -97,6 +103,25 @@ impl QuantizedMatrixShape {
     pub(crate) fn output_elements(self) -> usize {
         self.rows
     }
+}
+
+fn validate_quantized_dimensions(rows: usize, columns: usize, format: QuantFormat) -> Result<()> {
+    nonzero("rows", rows)?;
+    nonzero("columns", columns)?;
+    at_most("rows", rows, CUDA_GRID_X_MAX)?;
+    divisible("columns", columns, format.block_elements())
+}
+
+fn quantized_bytes(rows: usize, columns: usize, format: QuantFormat) -> Result<(usize, usize)> {
+    let row_bytes = (columns / format.block_elements())
+        .checked_mul(format.block_bytes())
+        .ok_or(Error::SizeOverflow {
+            field: "quantized row bytes",
+        })?;
+    let bytes = rows.checked_mul(row_bytes).ok_or(Error::SizeOverflow {
+        field: "quantized matrix bytes",
+    })?;
+    Ok((row_bytes, bytes))
 }
 
 /// The checked shape of one or more row vectors.
@@ -387,6 +412,40 @@ mod tests {
     }
 
     #[test]
+    fn q8_0_shapes_use_complete_32_value_blocks() {
+        let shape = QuantizedMatrixShape::new(3, 96, QuantFormat::Q8Zero).unwrap();
+        assert_eq!(shape.row_bytes(), 102);
+        assert_eq!(shape.bytes(), 306);
+        assert_eq!(shape.format().block_elements(), 32);
+        assert_eq!(shape.format().block_bytes(), 34);
+        assert!(matches!(
+            QuantizedMatrixShape::new(3, 31, QuantFormat::Q8Zero),
+            Err(Error::NotDivisible {
+                field: "columns",
+                value: 31,
+                divisor: 32
+            })
+        ));
+    }
+
+    #[test]
+    fn q8_0_shape_checks_byte_overflow() {
+        assert!(matches!(
+            QuantizedMatrixShape::new(1, usize::MAX - 31, QuantFormat::Q8Zero),
+            Err(Error::SizeOverflow {
+                field: "quantized row bytes"
+            })
+        ));
+        let columns = (usize::MAX / 34 / 32) * 32;
+        assert!(matches!(
+            QuantizedMatrixShape::new(64, columns, QuantFormat::Q8Zero),
+            Err(Error::SizeOverflow {
+                field: "quantized matrix bytes"
+            })
+        ));
+    }
+
+    #[test]
     fn partial_shapes_are_rejected() {
         assert!(matches!(
             QuantizedMatrixShape::new(1, 255, QuantFormat::Q4K),
@@ -401,7 +460,7 @@ mod tests {
             Err(Error::InvalidGqa { .. })
         ));
         assert!(matches!(
-            AttentionShape::new(32, 8, 256, 8_192),
+            AttentionShape::new(32, 8, 257, 8_192),
             Err(Error::TooLarge { .. })
         ));
     }
@@ -416,7 +475,28 @@ mod tests {
     }
 
     #[test]
+    fn wide_attention_bounds_every_partial_vector() {
+        let shape = AttentionShape::new(24, 4, 256, 32_768).unwrap();
+        assert_eq!(shape.partial_rows().unwrap(), 24 * ATTENTION_SPLIT_KV_MAX);
+        assert_eq!(
+            shape.partial_elements().unwrap(),
+            24 * ATTENTION_SPLIT_KV_MAX * 256
+        );
+        assert_eq!(shape.cache_elements(), 4 * 32_768 * 256);
+        assert!(AttentionShape::new(1, 1, 256, usize::MAX / 128).is_err());
+    }
+
+    #[test]
     fn argmax_grid_covers_the_qwen_vocabulary() {
         assert_eq!(argmax_blocks(151_936).unwrap(), 149);
+    }
+
+    #[test]
+    fn argmax_shape_reserves_the_invalid_row_sentinel() {
+        assert!(argmax_blocks(u32::MAX as usize).is_ok());
+        assert!(matches!(
+            argmax_blocks(u32::MAX as usize + 1),
+            Err(Error::TooLarge { .. })
+        ));
     }
 }

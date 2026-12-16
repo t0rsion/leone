@@ -1,0 +1,47 @@
+{
+  "schema_version": "leone.model-quality-long-policy.v1",
+  "status": "frozen_before_modern_model_measurement",
+  "families": ["qwen3.8-27b", "qwen3.5-9b"],
+  "model_identity_policy": "research/model_quality/frozen-policy.json",
+  "corpus": {
+    "path": "corpus/quality-long-v3.txt",
+    "sha256": "a4f81b97182b0fb2f48c1e58c14e9ffee8f8e4472aa2742ecf39dd84ac8d95b8"
+  },
+  "tokenization": {
+    "producer": "llama-tokenize",
+    "source_commit": "d7fa69b7de2186b16c1024572273130d631038d7",
+    "add_bos": false,
+    "parse_special": false,
+    "escape_processing": false,
+    "selection": "first_8192_token_ids",
+    "token_count": 8192,
+    "token_streams": {
+      "qwen3.8-27b": {"status": "pending_verified_model_artifact"},
+      "qwen3.5-9b": {"status": "pending_verified_model_artifact"}
+    }
+  },
+  "evaluation": {
+    "context_tokens": 8192,
+    "window_state": "one_cold_context",
+    "available_logit_rows": 8191,
+    "scored_row_first": 7935,
+    "scored_row_last": 8190,
+    "scored_positions": 256,
+    "row_meaning": "row i predicts target token i+1",
+    "logit_encoding": "row-major-f32-le",
+    "logit_scope": "full_vocabulary_pre_softmax",
+    "kld_definition": "mean over scored positions of KL(P_oracle || P_subject) in nats, full softmax over full vocab",
+    "kld_accumulation": "fp64",
+    "per_position_kld": true
+  },
+  "bounds": {
+    "absolute_mean_kld_nats_max": 0.10,
+    "same_artifact_leone_excess_mean_kld_nats_max": 0.001,
+    "quality_matched_peer_mean_kld_gap_nats_max": 0.005
+  },
+  "limits": [
+    "The long-context comparison scores exactly 256 rows from one cold 8192-token context.",
+    "The comparison does not reuse the 512-token reset-window result.",
+    "A small corpus cannot establish identical source revisions for separately published artifacts."
+  ]
+}

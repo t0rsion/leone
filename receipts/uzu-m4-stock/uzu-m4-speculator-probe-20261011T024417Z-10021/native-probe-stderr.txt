@@ -1,0 +1,3 @@
+   Compiling uzu-engine v0.6.1 (<local-path>/crates/uzu-engine)
+    Finished `test` profile [optimized + debuginfo] target(s) in 31.94s
+     Running unittests src/lib.rs (<local-path>/debug/build/uzu-engine/7d18dac50d5166c8/out/uzu_engine-7d18dac50d5166c8)

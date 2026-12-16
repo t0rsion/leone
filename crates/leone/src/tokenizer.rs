@@ -1,9 +1,12 @@
 use crate::backend::{HostStaging, MemoryError, MemoryReservation};
+use crate::constraint::JsonPiece;
 use leone_gguf::{MetadataArray, MetadataValue};
-use std::cmp::Ordering;
+use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
+use std::ops::Range;
 use thiserror::Error;
 use unicode_general_category::{get_general_category, GeneralCategory};
+use unicode_normalization::UnicodeNormalization;
 
 /// The GGUF token type used by the GPT-2 vocabulary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,7 +26,7 @@ pub enum TokenizerError {
     Missing(String),
     #[error("GGUF tokenizer key {key:?} has the wrong type, expected {expected}")]
     WrongType { key: String, expected: &'static str },
-    #[error("tokenizer model {0:?} is not supported; expected gpt2 with qwen2 or llama-bpe pre-tokenization")]
+    #[error("tokenizer model {0:?} is not supported; expected gpt2 with qwen2, qwen35, or llama-bpe pre-tokenization")]
     Unsupported(String),
     #[error("tokenizer has {tokens} tokens but {types} token types")]
     TypeCount { tokens: usize, types: usize },
@@ -56,30 +59,24 @@ pub enum TokenizerError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum PreTokenizer {
     Qwen2,
+    Qwen35,
     Llama3,
 }
 
 /// A supported GPT-2 byte-level BPE loaded from GGUF metadata.
 #[derive(Debug)]
 pub struct Tokenizer {
-    tokens: Vec<String>,
+    decoded: PieceTable,
     token_types: Vec<TokenType>,
     token_to_id: HashMap<String, u32>,
-    merges: HashMap<(String, String), u32>,
+    merges: HashMap<String, u32>,
     byte_encoder: [char; 256],
-    byte_decoder: HashMap<char, u8>,
     bos: Option<u32>,
     eos: Option<u32>,
     add_bos: bool,
     add_eos: bool,
     pre_tokenizer: PreTokenizer,
     _host_reservation: Option<MemoryReservation>,
-}
-
-struct Vocabulary {
-    tokens: Vec<String>,
-    token_types: Vec<TokenType>,
-    token_to_id: HashMap<String, u32>,
 }
 
 impl Tokenizer {
@@ -105,21 +102,26 @@ impl Tokenizer {
         metadata: &std::collections::BTreeMap<String, MetadataValue>,
     ) -> Result<Self, TokenizerError> {
         let pre_tokenizer = load_pre_tokenizer(metadata)?;
-        let Vocabulary {
-            tokens,
-            token_types,
-            token_to_id,
-        } = load_vocabulary(metadata)?;
+        let tokens = required_strings(metadata, "tokenizer.ggml.tokens")?;
+        let type_codes = required_i32(metadata, "tokenizer.ggml.token_type")?;
+        if tokens.len() != type_codes.len() {
+            return Err(TokenizerError::TypeCount {
+                tokens: tokens.len(),
+                types: type_codes.len(),
+            });
+        }
+        u32::try_from(tokens.len()).map_err(|_| TokenizerError::TooManyTokens)?;
+        let token_types = load_token_types(type_codes)?;
+        let token_to_id = load_token_ids(tokens)?;
         let merges = load_merges(metadata)?;
         let (byte_encoder, byte_decoder) = byte_maps()?;
         let (bos, eos, add_bos, add_eos) = load_special_tokens(metadata, tokens.len())?;
         Ok(Self {
-            tokens,
+            decoded: decode_pieces(tokens, &token_types, &byte_decoder)?,
             token_types,
             token_to_id,
             merges,
             byte_encoder,
-            byte_decoder,
             bos,
             eos,
             add_bos,
@@ -130,11 +132,11 @@ impl Tokenizer {
     }
 
     pub fn len(&self) -> usize {
-        self.tokens.len()
+        self.decoded.ranges.len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.tokens.is_empty()
+        self.decoded.ranges.is_empty()
     }
 
     pub const fn bos_token(&self) -> Option<u32> {
@@ -180,25 +182,38 @@ impl Tokenizer {
             .ok_or_else(|| TokenizerError::MissingToken(token.to_owned()))
     }
 
+    /// Returns the GGUF type of one token ID.
+    pub(crate) fn token_type(&self, id: u32) -> Result<TokenType, TokenizerError> {
+        let index = usize::try_from(id).map_err(|_| TokenizerError::TokenOutOfRange {
+            id,
+            tokens: self.decoded.ranges.len(),
+        })?;
+        self.token_types
+            .get(index)
+            .copied()
+            .ok_or(TokenizerError::TokenOutOfRange {
+                id,
+                tokens: self.decoded.ranges.len(),
+            })
+    }
+
     fn encode_piece_into(&self, text: &str, output: &mut Vec<u32>) -> Result<(), TokenizerError> {
+        let normalized;
+        let text = if self.pre_tokenizer == PreTokenizer::Qwen35 {
+            normalized = text.nfc().collect::<String>();
+            normalized.as_str()
+        } else {
+            text
+        };
         let digit_limit = match self.pre_tokenizer {
-            PreTokenizer::Qwen2 => 1,
+            PreTokenizer::Qwen2 | PreTokenizer::Qwen35 => 1,
             PreTokenizer::Llama3 => 3,
         };
-        for piece in bpe_split(text, digit_limit) {
-            let encoded: String = piece
-                .as_bytes()
-                .iter()
-                .map(|byte| self.byte_encoder[usize::from(*byte)])
-                .collect();
-            for token in self.merge_word(&encoded) {
-                let id = self
-                    .token_to_id
-                    .get(&token)
-                    .copied()
-                    .ok_or_else(|| TokenizerError::MissingPiece(token.clone()))?;
-                output.push(id);
-            }
+        let marks_in_words = self.pre_tokenizer == PreTokenizer::Qwen35;
+        let characters: Vec<char> = text.chars().collect();
+        let mut word = BpeWord::default();
+        for piece in pieces(&characters, digit_limit, marks_in_words) {
+            word.encode(self, piece, output)?;
         }
         Ok(())
     }
@@ -207,139 +222,151 @@ impl Tokenizer {
     ///
     /// Control and unused tokens return no bytes.
     pub fn token_bytes(&self, id: u32) -> Result<Vec<u8>, TokenizerError> {
-        let mut output = Vec::new();
-        self.token_bytes_into(id, &mut output)?;
-        Ok(output)
+        self.piece(id).map(|(bytes, _)| bytes.to_vec())
     }
 
     /// Writes decoded bytes for one token into a reusable buffer.
     ///
     /// Control and unused tokens write no bytes.
     pub fn token_bytes_into(&self, id: u32, output: &mut Vec<u8>) -> Result<(), TokenizerError> {
-        let index = usize::try_from(id).map_err(|_| TokenizerError::TokenOutOfRange {
-            id,
-            tokens: self.tokens.len(),
-        })?;
-        let token = self
-            .tokens
-            .get(index)
+        let (bytes, range) = self.lookup(id)?;
+        output.clear();
+        output.extend_from_slice(bytes);
+        range.check(id)
+    }
+
+    pub(crate) fn piece(&self, id: u32) -> Result<(&[u8], JsonPiece), TokenizerError> {
+        let (bytes, range) = self.lookup(id)?;
+        range.check(id)?;
+        Ok((bytes, range.json))
+    }
+
+    fn lookup(&self, id: u32) -> Result<(&[u8], &PieceRange), TokenizerError> {
+        let entry = usize::try_from(id)
+            .ok()
+            .and_then(|index| self.decoded.ranges.get(index))
             .ok_or(TokenizerError::TokenOutOfRange {
                 id,
-                tokens: self.tokens.len(),
+                tokens: self.len(),
             })?;
-        if matches!(
-            self.token_types[index],
-            TokenType::Control | TokenType::Unused
-        ) {
-            output.clear();
-            return Ok(());
+        Ok((&self.decoded.bytes[entry.range.clone()], entry))
+    }
+
+    /// Returns the largest decoded token size in bytes.
+    pub fn max_token_bytes(&self) -> usize {
+        self.decoded.max_len
+    }
+
+    pub(crate) fn valid_byte_pieces(&self) -> bool {
+        self.decoded.valid
+    }
+
+    /// Decodes tokens to UTF-8 text and omits control and unused tokens.
+    pub fn decode(&self, tokens: &[u32]) -> Result<String, TokenizerError> {
+        String::from_utf8(self.decode_bytes(tokens)?).map_err(|_| TokenizerError::InvalidUtf8)
+    }
+
+    /// Concatenates token bytes and omits control and unused tokens.
+    ///
+    /// A token boundary can split a UTF-8 character.
+    pub fn decode_bytes(&self, tokens: &[u32]) -> Result<Vec<u8>, TokenizerError> {
+        let mut bytes = Vec::new();
+        for token in tokens {
+            bytes.extend_from_slice(self.piece(*token)?.0);
         }
-        output.clear();
-        for character in token.chars() {
+        Ok(bytes)
+    }
+}
+
+#[derive(Default)]
+struct BpeWord {
+    text: String,
+    key: String,
+    symbols: Vec<Symbol>,
+    pairs: BinaryHeap<Reverse<Pair>>,
+}
+
+impl BpeWord {
+    fn encode(
+        &mut self,
+        tokenizer: &Tokenizer,
+        piece: &[char],
+        output: &mut Vec<u32>,
+    ) -> Result<(), TokenizerError> {
+        self.text.clear();
+        self.symbols.clear();
+        for c in piece {
+            for byte in c.encode_utf8(&mut [0; 4]).bytes() {
+                let start = self.text.len();
+                self.text.push(tokenizer.byte_encoder[usize::from(byte)]);
+                let i = self.symbols.len();
+                self.symbols.push(Symbol {
+                    start,
+                    end: self.text.len(),
+                    previous: i.checked_sub(1),
+                    next: Some(i + 1),
+                    live: true,
+                });
+            }
+        }
+        self.symbols.last_mut().expect("nonempty BPE piece").next = None;
+        for right in 1..self.symbols.len() {
+            self.queue_pair(tokenizer, right - 1, right);
+        }
+        self.merge(tokenizer);
+        for symbol in self.symbols.iter().filter(|symbol| symbol.live) {
+            let piece = &self.text[symbol.start..symbol.end];
             output.push(
-                self.byte_decoder
-                    .get(&character)
-                    .copied()
-                    .ok_or(TokenizerError::InvalidBytePiece { id })?,
+                *tokenizer
+                    .token_to_id
+                    .get(piece)
+                    .ok_or_else(|| TokenizerError::MissingPiece(piece.to_owned()))?,
             );
         }
         Ok(())
     }
 
-    /// Returns the largest decoded token size in bytes.
-    pub fn max_token_bytes(&self) -> usize {
-        self.tokens
-            .iter()
-            .zip(&self.token_types)
-            .filter(|(_, kind)| !matches!(kind, TokenType::Control | TokenType::Unused))
-            .map(|(token, _)| token.chars().count())
-            .max()
-            .unwrap_or(0)
-    }
-
-    /// Decodes tokens to UTF-8 text and omits control and unused tokens.
-    pub fn decode(&self, tokens: &[u32]) -> Result<String, TokenizerError> {
-        let mut bytes = Vec::new();
-        for token in tokens {
-            bytes.extend(self.token_bytes(*token)?);
+    fn queue_pair(&mut self, tokenizer: &Tokenizer, left: usize, right: usize) {
+        let end = self.symbols[right].end;
+        let split = self.symbols[right].start;
+        self.key.clear();
+        self.key
+            .push_str(&self.text[self.symbols[left].start..split]);
+        self.key.push(' ');
+        self.key.push_str(&self.text[split..end]);
+        if let Some(&rank) = tokenizer.merges.get(&self.key) {
+            self.pairs.push(Reverse(Pair {
+                rank,
+                left,
+                right,
+                end,
+            }));
         }
-        String::from_utf8(bytes).map_err(|_| TokenizerError::InvalidUtf8)
     }
 
-    fn merge_word(&self, word: &str) -> Vec<String> {
-        let symbol_count = word.chars().count();
-        let mut symbols: Vec<Symbol> = word
-            .chars()
-            .enumerate()
-            .map(|(index, character)| Symbol {
-                text: character.to_string(),
-                previous: index.checked_sub(1),
-                next: (index + 1 < symbol_count).then_some(index + 1),
-                live: true,
-            })
-            .collect();
-        let mut queue = BinaryHeap::new();
-        for right in 1..symbols.len() {
-            self.push_pair(&symbols, right - 1, right, &mut queue);
-        }
-        self.merge_pairs(&mut symbols, &mut queue);
-        symbols
-            .into_iter()
-            .filter(|symbol| symbol.live)
-            .map(|symbol| symbol.text)
-            .collect()
-    }
-
-    fn merge_pairs(&self, symbols: &mut [Symbol], queue: &mut BinaryHeap<Pair>) {
-        while let Some(pair) = queue.pop() {
-            if !symbols[pair.left].live
-                || !symbols[pair.right].live
-                || symbols[pair.left].next != Some(pair.right)
+    fn merge(&mut self, tokenizer: &Tokenizer) {
+        while let Some(Reverse(Pair {
+            left, right, end, ..
+        })) = self.pairs.pop()
+        {
+            // Merges keep the left start. The right symbol can grow while the pair is queued.
+            if !self.symbols[left].live
+                || !self.symbols[right].live
+                || self.symbols[right].end != end
             {
                 continue;
             }
-            let current_rank = self
-                .merges
-                .get(&(
-                    symbols[pair.left].text.clone(),
-                    symbols[pair.right].text.clone(),
-                ))
-                .copied();
-            if current_rank != Some(pair.rank) {
-                continue;
+            debug_assert_eq!(self.symbols[left].next, Some(right));
+            self.symbols[left].end = end;
+            self.symbols[right].live = false;
+            self.symbols[left].next = self.symbols[right].next;
+            if let Some(next) = self.symbols[left].next {
+                self.symbols[next].previous = Some(left);
+                self.queue_pair(tokenizer, left, next);
             }
-            let right_text = symbols[pair.right].text.clone();
-            symbols[pair.left].text.push_str(&right_text);
-            symbols[pair.right].live = false;
-            symbols[pair.left].next = symbols[pair.right].next;
-            if let Some(next) = symbols[pair.right].next {
-                symbols[next].previous = Some(pair.left);
+            if let Some(previous) = self.symbols[left].previous {
+                self.queue_pair(tokenizer, previous, left);
             }
-            if let Some(previous) = symbols[pair.left].previous {
-                self.push_pair(symbols, previous, pair.left, queue);
-            }
-            if let Some(next) = symbols[pair.left].next {
-                self.push_pair(symbols, pair.left, next, queue);
-            }
-        }
-    }
-
-    fn push_pair(
-        &self,
-        symbols: &[Symbol],
-        left: usize,
-        right: usize,
-        queue: &mut BinaryHeap<Pair>,
-    ) {
-        if let Some(rank) = self
-            .merges
-            .get(&(symbols[left].text.clone(), symbols[right].text.clone()))
-        {
-            queue.push(Pair {
-                rank: *rank,
-                left,
-                right,
-            });
         }
     }
 }
@@ -351,46 +378,78 @@ fn load_pre_tokenizer(
     let pre = required_string(metadata, "tokenizer.ggml.pre")?;
     match (model, pre) {
         ("gpt2", "qwen2") => Ok(PreTokenizer::Qwen2),
+        ("gpt2", "qwen35") => Ok(PreTokenizer::Qwen35),
         ("gpt2", "llama-bpe") => Ok(PreTokenizer::Llama3),
         _ => Err(TokenizerError::Unsupported(format!("{model}/{pre}"))),
     }
 }
 
-fn load_vocabulary(
-    metadata: &std::collections::BTreeMap<String, MetadataValue>,
-) -> Result<Vocabulary, TokenizerError> {
-    let source_tokens = required_strings(metadata, "tokenizer.ggml.tokens")?;
-    let tokens = clone_strings(source_tokens, "tokens", "token string")?;
-    let type_codes = required_i32(metadata, "tokenizer.ggml.token_type")?;
-    if tokens.len() != type_codes.len() {
-        return Err(TokenizerError::TypeCount {
-            tokens: tokens.len(),
-            types: type_codes.len(),
-        });
-    }
-    u32::try_from(tokens.len()).map_err(|_| TokenizerError::TooManyTokens)?;
-    let token_types = load_token_types(type_codes)?;
-    let token_to_id = load_token_ids(&tokens)?;
-    Ok(Vocabulary {
-        tokens,
-        token_types,
-        token_to_id,
-    })
+// The encoder needs the original GPT-2 strings. The decoder stores one contiguous byte
+// table. A malformed vocabulary entry fails only if the caller asks for that piece.
+#[derive(Debug)]
+struct PieceTable {
+    ranges: Vec<PieceRange>,
+    bytes: Vec<u8>,
+    max_len: usize,
+    valid: bool,
 }
 
-fn clone_strings(
-    source: &[String],
-    collection: &'static str,
-    element: &'static str,
-) -> Result<Vec<String>, TokenizerError> {
-    let mut values = Vec::new();
-    values
-        .try_reserve_exact(source.len())
-        .map_err(|_| TokenizerError::Allocation { what: collection })?;
-    for value in source {
-        values.push(clone_string(value, element)?);
+#[derive(Debug)]
+struct PieceRange {
+    range: Range<usize>,
+    valid: bool,
+    json: JsonPiece,
+}
+
+impl PieceRange {
+    fn check(&self, id: u32) -> Result<(), TokenizerError> {
+        self.valid
+            .then_some(())
+            .ok_or(TokenizerError::InvalidBytePiece { id })
     }
-    Ok(values)
+}
+
+fn decode_pieces(
+    tokens: &[String],
+    kinds: &[TokenType],
+    decoder: &HashMap<char, u8>,
+) -> Result<PieceTable, TokenizerError> {
+    let mut ranges = Vec::new();
+    let mut pieces = Vec::new();
+    let allocation = || TokenizerError::Allocation {
+        what: "token bytes",
+    };
+    ranges
+        .try_reserve_exact(tokens.len())
+        .map_err(|_| allocation())?;
+    let size = tokens
+        .iter()
+        .try_fold(0usize, |sum, t| sum.checked_add(t.len()))
+        .ok_or_else(allocation)?;
+    pieces.try_reserve_exact(size).map_err(|_| allocation())?;
+    let mut max_len = 0;
+    for (token, kind) in tokens.iter().zip(kinds) {
+        let start = pieces.len();
+        let text = match kind {
+            TokenType::Control | TokenType::Unused => "",
+            _ => token.as_str(),
+        };
+        // token_bytes_into leaves any bytes before the first invalid character.
+        pieces.extend(text.chars().map_while(|c| decoder.get(&c)));
+        let length = text.chars().count();
+        max_len = max_len.max(length);
+        ranges.push(PieceRange {
+            range: start..pieces.len(),
+            valid: pieces.len() - start == length,
+            json: JsonPiece::new(&pieces[start..]),
+        });
+    }
+    Ok(PieceTable {
+        valid: ranges.iter().all(|piece| piece.valid),
+        ranges,
+        bytes: pieces,
+        max_len,
+    })
 }
 
 fn load_token_types(type_codes: &[i32]) -> Result<Vec<TokenType>, TokenizerError> {
@@ -420,24 +479,18 @@ fn load_token_ids(tokens: &[String]) -> Result<HashMap<String, u32>, TokenizerEr
 
 fn load_merges(
     metadata: &std::collections::BTreeMap<String, MetadataValue>,
-) -> Result<HashMap<(String, String), u32>, TokenizerError> {
+) -> Result<HashMap<String, u32>, TokenizerError> {
     let mut merges = HashMap::new();
     let source_merges = required_strings(metadata, "tokenizer.ggml.merges")?;
     merges
         .try_reserve(source_merges.len())
         .map_err(|_| TokenizerError::Allocation { what: "merges" })?;
     for (index, merge) in source_merges.iter().enumerate() {
-        let (left, right) = merge
+        merge
             .split_once(' ')
             .ok_or(TokenizerError::InvalidMerge { index })?;
         let rank = u32::try_from(index).map_err(|_| TokenizerError::TooManyMerges)?;
-        merges.insert(
-            (
-                clone_string(left, "merge left string")?,
-                clone_string(right, "merge right string")?,
-            ),
-            rank,
-        );
+        merges.insert(clone_string(merge, "merge string")?, rank);
     }
     Ok(merges)
 }
@@ -455,77 +508,64 @@ fn load_special_tokens(
 
 #[derive(Debug)]
 struct Symbol {
-    text: String,
+    start: usize,
+    end: usize,
     previous: Option<usize>,
     next: Option<usize>,
     live: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+// Lower ranks merge first. Equal ranks merge from left to right.
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Pair {
     rank: u32,
     left: usize,
     right: usize,
+    end: usize,
 }
 
-impl Ord for Pair {
-    fn cmp(&self, other: &Self) -> Ordering {
-        other
-            .rank
-            .cmp(&self.rank)
-            .then_with(|| other.left.cmp(&self.left))
-    }
+fn pieces(
+    characters: &[char],
+    digit_limit: usize,
+    marks_in_words: bool,
+) -> impl Iterator<Item = &[char]> {
+    let mut start = 0;
+    std::iter::from_fn(move || {
+        if start == characters.len() {
+            return None;
+        }
+        let end = contraction_end(characters, start)
+            .or_else(|| letter_end(characters, start, marks_in_words))
+            .or_else(|| number_end(characters, start, digit_limit))
+            .or_else(|| punctuation_end(characters, start, marks_in_words))
+            .unwrap_or_else(|| whitespace_end(characters, start));
+        let piece = &characters[start..end];
+        start = end;
+        Some(piece)
+    })
 }
 
-impl PartialOrd for Pair {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-fn bpe_split(text: &str, digit_limit: usize) -> Vec<String> {
-    let characters: Vec<char> = text.chars().collect();
-    let mut pieces = Vec::new();
-    let mut position = 0;
-    while position < characters.len() {
-        pieces.push(bpe_piece(&characters, &mut position, digit_limit));
-    }
-    pieces
-}
-
-fn bpe_piece(characters: &[char], position: &mut usize, digit_limit: usize) -> String {
-    let start = *position;
-    if let Some(end) = contraction_end(characters, start) {
-        *position = end;
-        return characters[start..end].iter().collect();
-    }
-    if let Some(end) = letter_end(characters, start) {
-        *position = end;
-        return characters[start..end].iter().collect();
-    }
-    if let Some(end) = number_end(characters, start, digit_limit) {
-        *position = end;
-        return characters[start..end].iter().collect();
-    }
-    if let Some(end) = punctuation_end(characters, start) {
-        *position = end;
-        return characters[start..end].iter().collect();
-    }
-    let end = whitespace_end(characters, start);
-    *position = end;
-    characters[start..end].iter().collect()
+#[cfg(test)]
+fn bpe_split(text: &str, digit_limit: usize, marks_in_words: bool) -> Vec<String> {
+    pieces(
+        &text.chars().collect::<Vec<_>>(),
+        digit_limit,
+        marks_in_words,
+    )
+    .map(|piece| piece.iter().collect())
+    .collect()
 }
 
 fn contraction_end(characters: &[char], position: usize) -> Option<usize> {
     if characters[position] != '\'' || position + 1 >= characters.len() {
         return None;
     }
-    let next = characters[position + 1].to_ascii_lowercase();
+    let next = contraction_case_fold(characters[position + 1]);
     if matches!(next, 's' | 't' | 'm' | 'd') {
         return Some(position + 2);
     }
     if position + 2 < characters.len() {
-        let last = characters[position + 2].to_ascii_lowercase();
+        let last = contraction_case_fold(characters[position + 2]);
         if matches!((next, last), ('r', 'e') | ('v', 'e') | ('l', 'l')) {
             return Some(position + 3);
         }
@@ -533,17 +573,34 @@ fn contraction_end(characters: &[char], position: usize) -> Option<usize> {
     None
 }
 
-fn letter_end(characters: &[char], position: usize) -> Option<usize> {
+fn contraction_case_fold(value: char) -> char {
+    // The Unicode case-insensitive contraction rule also matches long s.
+    if value == '\u{017f}' {
+        's'
+    } else {
+        value.to_ascii_lowercase()
+    }
+}
+
+fn letter_end(characters: &[char], position: usize, marks_in_words: bool) -> Option<usize> {
     let character = characters[position];
     if character == '\r'
         || character == '\n'
         || is_number(character)
-        || (!is_letter(character) && !characters.get(position + 1).copied().is_some_and(is_letter))
+        || (!is_word_character(character, marks_in_words)
+            && !characters
+                .get(position + 1)
+                .copied()
+                .is_some_and(|value| is_word_character(value, marks_in_words)))
     {
         return None;
     }
     let mut end = position + 1;
-    while characters.get(end).copied().is_some_and(is_letter) {
+    while characters
+        .get(end)
+        .copied()
+        .is_some_and(|value| is_word_character(value, marks_in_words))
+    {
         end += 1;
     }
     Some(end)
@@ -560,20 +617,20 @@ fn number_end(characters: &[char], position: usize, digit_limit: usize) -> Optio
     Some(end)
 }
 
-fn punctuation_end(characters: &[char], position: usize) -> Option<usize> {
+fn punctuation_end(characters: &[char], position: usize, marks_in_words: bool) -> Option<usize> {
     let start = if characters[position] == ' ' {
         position + 1
     } else {
         position
     };
-    if !is_punctuation_at(characters, start) {
+    if !is_punctuation_at(characters, start, marks_in_words) {
         return None;
     }
     let mut end = start;
     while characters
         .get(end)
         .copied()
-        .is_some_and(is_punctuation_character)
+        .is_some_and(|value| is_punctuation_character(value, marks_in_words))
     {
         end += 1;
     }
@@ -583,15 +640,28 @@ fn punctuation_end(characters: &[char], position: usize) -> Option<usize> {
     Some(end)
 }
 
-fn is_punctuation_at(characters: &[char], position: usize) -> bool {
+fn is_punctuation_at(characters: &[char], position: usize, marks_in_words: bool) -> bool {
     characters
         .get(position)
         .copied()
-        .is_some_and(is_punctuation_character)
+        .is_some_and(|value| is_punctuation_character(value, marks_in_words))
 }
 
-fn is_punctuation_character(value: char) -> bool {
-    !is_whitespace(value) && !is_letter(value) && !is_number(value)
+fn is_punctuation_character(value: char, marks_in_words: bool) -> bool {
+    !is_whitespace(value) && !is_word_character(value, marks_in_words) && !is_number(value)
+}
+
+fn is_word_character(value: char, marks_in_words: bool) -> bool {
+    is_letter(value) || (marks_in_words && is_mark(value))
+}
+
+fn is_mark(character: char) -> bool {
+    matches!(
+        get_general_category(character),
+        GeneralCategory::NonspacingMark
+            | GeneralCategory::SpacingMark
+            | GeneralCategory::EnclosingMark
+    )
 }
 
 fn whitespace_end(characters: &[char], position: usize) -> usize {
@@ -734,9 +804,10 @@ fn collection_count(count: usize, what: &'static str) -> Result<u64, TokenizerEr
 }
 
 fn tokenizer_table_bytes(mut bytes: u64, sizes: TokenizerSizes) -> Result<u64, TokenizerError> {
-    bytes = add_sized_count(bytes, sizes.token_count, std::mem::size_of::<String>())?;
+    bytes = add_sized_count(bytes, sizes.token_count, std::mem::size_of::<PieceRange>())?;
     bytes = add_sized_count(bytes, sizes.type_count, std::mem::size_of::<TokenType>())?;
-    bytes = add_sized_count(bytes, 1, std::mem::size_of::<Vec<String>>())?;
+    bytes = add_sized_count(bytes, 1, std::mem::size_of::<Vec<PieceRange>>())?;
+    bytes = add_sized_count(bytes, 1, std::mem::size_of::<Vec<u8>>())?;
     bytes = add_sized_count(bytes, 1, std::mem::size_of::<Vec<TokenType>>())?;
     bytes = bytes
         .checked_add(hash_map_bytes::<(String, u32)>(
@@ -747,7 +818,7 @@ fn tokenizer_table_bytes(mut bytes: u64, sizes: TokenizerSizes) -> Result<u64, T
             what: "tokenizer layout",
         })?;
     bytes = bytes
-        .checked_add(hash_map_bytes::<((String, String), u32)>(
+        .checked_add(hash_map_bytes::<(String, u32)>(
             sizes.merge_count,
             "merge map",
         )?)
@@ -915,15 +986,70 @@ mod tests {
     #[test]
     fn qwen2_split_keeps_expected_boundaries() {
         assert_eq!(
-            bpe_split("Hello,  world\n42's", 1),
+            bpe_split("Hello,  world\n42's", 1, false),
             ["Hello", ",", " ", " world", "\n", "4", "2", "'s"]
         );
-        assert_eq!(bpe_split("  x", 1), [" ", " x"]);
+        assert_eq!(bpe_split("  x", 1, false), [" ", " x"]);
     }
 
     #[test]
     fn llama3_split_groups_at_most_three_digits() {
-        assert_eq!(bpe_split("1234567", 3), ["123", "456", "7"]);
+        assert_eq!(bpe_split("1234567", 3, false), ["123", "456", "7"]);
+    }
+
+    #[test]
+    fn qwen35_split_keeps_marks_with_words() {
+        assert_eq!(
+            bpe_split("कि! a\u{035c}?", 1, true),
+            ["कि", "!", " a\u{035c}", "?"]
+        );
+        assert_eq!(bpe_split("123", 1, true), ["1", "2", "3"]);
+        assert_eq!(bpe_split("'ſt", 1, true), ["'ſ", "t"]);
+    }
+
+    #[test]
+    fn stale_pairs_do_not_merge_a_longer_right_symbol() {
+        let mut tokenizer = Tokenizer::from_metadata(&staged_metadata()).unwrap();
+        tokenizer.merges = HashMap::from([("b c".into(), 0), ("a b".into(), 1), ("a a".into(), 2)]);
+        tokenizer.token_to_id =
+            HashMap::from([("a".into(), 1), ("bc".into(), 2), ("aa".into(), 3)]);
+        assert_eq!(tokenizer.encode_piece("abc").unwrap(), [1, 2]);
+        assert_eq!(tokenizer.encode_piece("aaa").unwrap(), [3, 1]);
+    }
+
+    #[test]
+    fn qwen35_normalizes_plain_text_and_keeps_template_tokens_explicit() {
+        let (byte_encoder, _) = byte_maps().unwrap();
+        let mut metadata = staged_metadata();
+        let mut tokens: Vec<String> = byte_encoder.iter().map(char::to_string).collect();
+        tokens.push("<|im_end|>".to_owned());
+        metadata.insert(
+            "tokenizer.ggml.pre".to_owned(),
+            MetadataValue::String("qwen35".to_owned()),
+        );
+        metadata.insert(
+            "tokenizer.ggml.tokens".to_owned(),
+            MetadataValue::Array(MetadataArray::String(tokens)),
+        );
+        metadata.insert(
+            "tokenizer.ggml.token_type".to_owned(),
+            MetadataValue::Array(MetadataArray::Int32([vec![1; 256], vec![3]].concat())),
+        );
+        metadata.insert(
+            "tokenizer.ggml.eos_token_id".to_owned(),
+            MetadataValue::Uint32(256),
+        );
+        let tokenizer = Tokenizer::from_metadata(&metadata).unwrap();
+        let encoded = tokenizer.encode_piece("a\u{0301}").unwrap();
+        assert_eq!(tokenizer.decode(&encoded).unwrap(), "á");
+        assert_eq!(tokenizer.token_id("<|im_end|>").unwrap(), 256);
+        assert_ne!(tokenizer.encode_piece("<|im_end|>").unwrap(), [256]);
+        assert!(tokenizer.token_bytes(256).unwrap().is_empty());
+        assert_eq!(
+            tokenizer.encode("a").unwrap(),
+            tokenizer.encode_piece("a").unwrap()
+        );
+        assert_eq!(tokenizer.eos_token(), Some(256));
     }
 
     #[test]

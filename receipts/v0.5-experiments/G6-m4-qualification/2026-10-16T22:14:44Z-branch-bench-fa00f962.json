@@ -1,0 +1,208 @@
+{
+  "schema_version": 4,
+  "receipt_id": "fa00f962-9abf-4481-b457-613a017abbcf",
+  "created_utc": "2026-10-16T22:14:44.356810Z",
+  "machine": {
+    "hostname": "redacted",
+    "active_compute": {
+      "backend": "metal",
+      "chip": "Apple M4",
+      "os": "Version 27.0 (Build 26A428)",
+      "unified_memory": true,
+      "metal_families": [
+        "applegpu_g16g"
+      ],
+      "working_set_guidance_bytes": {
+        "status": "measured",
+        "value": 12713115648
+      },
+      "max_buffer_length_bytes": {
+        "status": "measured",
+        "value": 9534832640
+      },
+      "admitted_budget_bytes": {
+        "status": "unavailable",
+        "reason": "Metal backend has no explicit allocation budget"
+      },
+      "shader_hash": {
+        "status": "measured",
+        "value": "d3e4c88f8ae9a457d5dd1ea6dca504f072871e801036f95e74c474a8164e290b"
+      }
+    }
+  },
+  "engine": {
+    "name": "leone",
+    "git_commit": "d9459aa4f6e3481dd5238fc84646fd9fdc53a63e",
+    "build_flags": [
+      "",
+      "features=metal"
+    ]
+  },
+  "model_artifact": {
+    "path": "models/Qwen3.5-9B-official-c2022362-Q4_K_M.gguf",
+    "sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+    "file_bytes": 5629108704,
+    "format": "gguf"
+  },
+  "backend": "metal",
+  "gate": {
+    "sampler_definition": "leone-sampler-2",
+    "definition": "decode wall time of N continuations from one resident shared prefix against one continuation from the same prefix; same engine and precision; prefill excluded",
+    "branches": 5,
+    "decode_tokens": 1024,
+    "temperature": 0.8,
+    "top_p": 0.95,
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "eos_ignored": true,
+    "kv_dtype": "f16",
+    "ratio_limit": 1.5,
+    "repetitions": 5
+  },
+  "prefix": {
+    "corpus_name": "models/quality-long-v3.txt",
+    "corpus_sha256": "a4f81b97182b0fb2f48c1e58c14e9ffee8f8e4472aa2742ecf39dd84ac8d95b8",
+    "suffix_tokens": 2,
+    "suffix_sha256": "f3daf2941865055833e9db4c9bab5d1280281952bb1699514a28ee4c67256573"
+  },
+  "aggregation": "per context: median over repetitions of each arm's decode wall time; ratio = median N-branch time / median one-branch time",
+  "contexts": [
+    {
+      "context_tokens": 32768,
+      "prefix_tokens_sha256": "936eb2e7ae579d94ae3cd3f58964a02f28dd8eecce2403a58095d221252de4f6",
+      "one_branch_decode_ms": {
+        "median": 203390.01924999998,
+        "p10": 203318.0745336,
+        "p90": 203500.5597086,
+        "reps": [
+          203356.803459,
+          203520.548709,
+          203292.25525000002,
+          203470.576208,
+          203390.01924999998
+        ]
+      },
+      "branches_decode_ms": {
+        "median": 889261.1573750001,
+        "p10": 889225.633466,
+        "p90": 889272.9328172,
+        "reps": [
+          889213.648916,
+          889269.162167,
+          889261.1573750001,
+          889243.610291,
+          889275.4465839999
+        ]
+      },
+      "ratio": 4.372196633119696,
+      "gate_met": false,
+      "cold_prefill_ms": {
+        "median": 920320.144666,
+        "p10": 920320.144666,
+        "p90": 920320.144666,
+        "reps": [
+          920320.144666
+        ]
+      },
+      "warm_prefill_ms": {
+        "median": 921117.889291,
+        "p10": 921040.1873252001,
+        "p90": 922068.3942414001,
+        "reps": [
+          921117.889291,
+          922503.385875,
+          921013.406042,
+          921080.35925,
+          921415.906791
+        ]
+      },
+      "tokens_emitted": 30720,
+      "quality_ref": "3a9e5930-95e7-405e-b3b4-bf9224a13762",
+      "quality": {
+        "status": "verified",
+        "receipt_id": "3a9e5930-95e7-405e-b3b4-bf9224a13762",
+        "sha256": "131ec6adafe986bfc5f53ebf7b508255ed827df27b91ab01056dabcdd17664b7"
+      },
+      "variability": {
+        "one_branch_decode_ms": {
+          "range": {
+            "min": 203292.25525000002,
+            "max": 203520.548709
+          },
+          "aggregation": "median over recorded repetitions; range is the inclusive minimum to maximum"
+        },
+        "branches_decode_ms": {
+          "range": {
+            "min": 889213.648916,
+            "max": 889275.4465839999
+          },
+          "aggregation": "median over recorded repetitions; range is the inclusive minimum to maximum"
+        },
+        "cold_prefill_ms": {
+          "range": {
+            "min": 920320.144666,
+            "max": 920320.144666
+          },
+          "aggregation": "median over recorded repetitions; range is the inclusive minimum to maximum"
+        },
+        "warm_prefill_ms": {
+          "range": {
+            "min": 921013.406042,
+            "max": 922503.385875
+          },
+          "aggregation": "median over recorded repetitions; range is the inclusive minimum to maximum"
+        }
+      },
+      "decode_steps": {
+        "one_branch_serial_steps": 5120,
+        "branches_batched_steps": 5115,
+        "branches_serial_steps": 5,
+        "batch_width": 5
+      }
+    }
+  ],
+  "notes": [
+    "Suffix SHA-256 hashes UTF-8 text: Continue."
+  ],
+  "workload": "production",
+  "decode_execution": "eager",
+  "memory_peak": {
+    "definition": "Leone-owned tracked high-water marks since backend creation; sampled after the final arm, including N2 equivalence, across every context; includes admitted reservations; excludes physical-device and RSS peaks",
+    "peak_live_bytes": 9981607784,
+    "peak_owned_and_reserved_bytes": 9981607784,
+    "classes": {
+      "activation": {
+        "peak_live_bytes": 2026714708
+      },
+      "backend_scratch": {
+        "peak_live_bytes": 1209532688
+      },
+      "contract_buffer": {
+        "peak_live_bytes": 993280
+      },
+      "graph_buffer": {
+        "peak_live_bytes": 0
+      },
+      "kv_cache": {
+        "peak_live_bytes": 1241514008
+      },
+      "model_weight": {
+        "peak_live_bytes": 5618141184
+      },
+      "prefill_scratch": {
+        "peak_live_bytes": 0
+      },
+      "recurrent_state": {
+        "peak_live_bytes": 374341632
+      },
+      "repacked_weight": {
+        "peak_live_bytes": 0
+      }
+    }
+  }
+}

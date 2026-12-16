@@ -144,7 +144,7 @@ impl Penalties {
         counting_active || self.dry.is_active()
     }
 
-    fn validate(&self) -> Result<(), PenaltyError> {
+    pub(crate) fn validate(&self) -> Result<(), PenaltyError> {
         if !self.repetition.is_finite() || self.repetition <= 0.0 {
             return Err(PenaltyError::Repetition);
         }
@@ -178,7 +178,6 @@ impl Penalties {
                     continue;
                 };
                 let mut value = f64::from(*logit);
-                // Positive logits are divided, and negative logits are multiplied.
                 if value > 0.0 {
                     value /= self.repetition;
                 } else {

@@ -81,8 +81,8 @@
       "block_values": 32,
       "block_bytes": 34,
       "scalar_oracle": true,
-      "cpu_runtime": false,
-      "cuda_runtime": false
+      "cpu_runtime": true,
+      "cuda_runtime": true
     }
   ]
 }

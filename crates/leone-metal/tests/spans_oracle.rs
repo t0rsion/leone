@@ -1,3 +1,6 @@
+#[path = "../../leone/tests/support/span_position_cases.rs"]
+mod span_position_cases;
+
 mod oracle_support;
 
 use half::f16;
@@ -6,7 +9,116 @@ use leone::{
     MemoryBudget, MemoryClass, RopePairing, RopeShape, VectorShape,
 };
 
-use oracle_support::{assert_close, metal_backend, read_f16, read_f32, seeded_values, upload_f32};
+use oracle_support::{
+    assert_close, bits_equal, metal_backend, read_f16, read_f32, seeded_values, upload_f32,
+};
+
+#[test]
+fn kv_append_chunk_span_accepts_capacity_inputs_and_preserves_cache_tail() {
+    let Some(mut metal) = metal_backend() else {
+        return;
+    };
+    let shape = AttentionShape::new(1, 1, 4, 5).expect("attention shape");
+    let projected = shape
+        .projected_kv_elements()
+        .expect("projected KV elements");
+    let tokens = 2;
+    let capacity = 4;
+    let start_position = 1;
+    let sentinel = 19.0;
+    let keys = seeded_values(tokens * projected, 0x4b45_5951);
+    let values = seeded_values(tokens * projected, 0x5641_4c55);
+    let key_input = upload_f32(&mut metal, &keys);
+    let value_input = upload_f32(&mut metal, &values);
+    let mut capacity_keys = keys.clone();
+    capacity_keys.extend(std::iter::repeat_n(
+        sentinel,
+        (capacity - tokens) * projected,
+    ));
+    let mut capacity_values = values.clone();
+    capacity_values.extend(std::iter::repeat_n(
+        sentinel,
+        (capacity - tokens) * projected,
+    ));
+    let capacity_key_input = upload_f32(&mut metal, &capacity_keys);
+    let capacity_value_input = upload_f32(&mut metal, &capacity_values);
+    let physical_shape = AttentionShape::new(1, 1, 4, capacity).expect("physical shape");
+    let cache_elements = physical_shape.cache_elements().expect("cache elements");
+    let initial = vec![sentinel; cache_elements];
+    let mut exact_key_cache = metal
+        .upload(
+            BufferLayout::f16(cache_elements).expect("key cache layout"),
+            &f16_bytes(&initial),
+        )
+        .expect("key cache");
+    let mut exact_value_cache = metal
+        .upload(
+            BufferLayout::f16(cache_elements).expect("value cache layout"),
+            &f16_bytes(&initial),
+        )
+        .expect("value cache");
+    let mut capacity_key_cache = metal
+        .upload(
+            BufferLayout::f16(cache_elements).expect("key cache layout"),
+            &f16_bytes(&initial),
+        )
+        .expect("key cache");
+    let mut capacity_value_cache = metal
+        .upload(
+            BufferLayout::f16(cache_elements).expect("value cache layout"),
+            &f16_bytes(&initial),
+        )
+        .expect("value cache");
+    metal
+        .kv_append_chunk_span(
+            &key_input,
+            &value_input,
+            KvWriteSpan::new(&mut exact_key_cache, &mut exact_value_cache, 0, capacity)
+                .expect("exact write span"),
+            shape,
+            start_position,
+            tokens,
+        )
+        .expect("exact KV append");
+    metal
+        .kv_append_chunk_span(
+            &capacity_key_input,
+            &capacity_value_input,
+            KvWriteSpan::new(
+                &mut capacity_key_cache,
+                &mut capacity_value_cache,
+                0,
+                capacity,
+            )
+            .expect("capacity write span"),
+            shape,
+            start_position,
+            tokens,
+        )
+        .expect("capacity KV append");
+    let exact_key = read_f16(&mut metal, &exact_key_cache, cache_elements);
+    let actual_key = read_f16(&mut metal, &capacity_key_cache, cache_elements);
+    let exact_value = read_f16(&mut metal, &exact_value_cache, cache_elements);
+    let actual_value = read_f16(&mut metal, &capacity_value_cache, cache_elements);
+    bits_equal(&actual_key, &exact_key);
+    bits_equal(&actual_value, &exact_value);
+    bits_equal(
+        &read_f32(&mut metal, &capacity_key_input, capacity_keys.len()),
+        &capacity_keys,
+    );
+    bits_equal(
+        &read_f32(&mut metal, &capacity_value_input, capacity_values.len()),
+        &capacity_values,
+    );
+    assert!(actual_key[..start_position * projected]
+        .iter()
+        .chain(&actual_key[(start_position + tokens) * projected..])
+        .all(|value| value.to_bits() == sentinel.to_bits()));
+    assert!(actual_value[..start_position * projected]
+        .iter()
+        .chain(&actual_value[(start_position + tokens) * projected..])
+        .all(|value| value.to_bits() == sentinel.to_bits()));
+}
 
 #[test]
 fn segmented_kv_append_and_attention_match_cpu_oracle() {
@@ -415,6 +527,108 @@ fn gathered_scratch_stops_at_causal_end_for_mapped_future_tail() {
         expected_scratch,
         "prefill gather scratch includes only its causal end",
     );
+}
+
+#[test]
+fn prepared_span_scratch_follows_last_cache_owner() {
+    let Some(mut metal) = metal_backend() else {
+        return;
+    };
+    let shape = AttentionShape::new(4, 2, 256, 12).unwrap();
+    for span_count in [3, 5] {
+        let baseline = metal.memory_accounting();
+        let first = five_full_gather_segments(&mut metal, shape, 2, 0x4b45_5933, 0x5641_4c33);
+        let second = five_full_gather_segments(&mut metal, shape, 2, 0x4b45_5934, 0x5641_4c34);
+        for caches in [&first, &second] {
+            let spans = five_full_span_view(caches, 2);
+            metal
+                .prepare_kv_read_view(KvReadView::new(&spans[..span_count]).unwrap(), shape)
+                .unwrap();
+        }
+        let prepared = metal.memory_accounting();
+        let scratch_bytes = prepared.class(MemoryClass::BackendScratch).live_bytes;
+        assert!(scratch_bytes > baseline.class(MemoryClass::BackendScratch).live_bytes);
+        metal.synchronize().unwrap();
+        assert_eq!(metal.memory_accounting().allocations, prepared.allocations);
+        drop(first);
+        assert_eq!(
+            metal
+                .memory_accounting()
+                .class(MemoryClass::BackendScratch)
+                .live_bytes,
+            scratch_bytes,
+        );
+        drop(second);
+        let released = metal.memory_accounting();
+        assert_eq!(released.live_allocations, baseline.live_allocations);
+        assert_eq!(released.live_bytes, baseline.live_bytes);
+    }
+}
+
+#[test]
+fn prepared_span_prefill_reuses_scratch_and_hides_future_rows() {
+    let Some(mut metal) = metal_backend() else {
+        return;
+    };
+    for head_dim in [2, 256] {
+        for span_count in [3, 5] {
+            prepared_span_prefill_case(&mut metal, head_dim, span_count);
+        }
+    }
+}
+
+fn prepared_span_prefill_case(
+    metal: &mut leone_metal::MetalBackend,
+    head_dim: usize,
+    span_count: usize,
+) {
+    let mut cpu = CpuBackend::new();
+    let shape = AttentionShape::new(4, 2, head_dim, 12).unwrap();
+    let caches = five_full_gather_segments(metal, shape, 2, 0x4b45_5933, 0x5641_4c33);
+    let cpu_caches = five_full_gather_segments(&mut cpu, shape, 2, 0x4b45_5933, 0x5641_4c33);
+    let spans = five_full_span_view(&caches, 2);
+    let cpu_spans = five_full_span_view(&cpu_caches, 2);
+    let view = KvReadView::new(&spans[..span_count]).unwrap();
+    let width = shape.query_elements().unwrap();
+    let query_values = seeded_values(2 * width, 0x5052_4550);
+    let query = upload_f32(metal, &query_values);
+    let cpu_query = upload_f32(&mut cpu, &query_values);
+    let mut output = upload_f32(metal, &vec![0.0; 2 * width]);
+    let mut expected = upload_f32(&mut cpu, &vec![0.0; 2 * width]);
+    metal.prepare_kv_read_view(view, shape).unwrap();
+    let allocations = metal.memory_accounting().allocations;
+    for visible_end in [view.mapped_tokens(), 3, 5, view.mapped_tokens()] {
+        for mapped_spans in [span_count, visible_end.div_ceil(2)] {
+            metal
+                .attention_prefill_spans(
+                    &query,
+                    KvReadView::new(&spans[..mapped_spans]).unwrap(),
+                    &mut output,
+                    shape,
+                    visible_end - 2,
+                    2,
+                )
+                .unwrap();
+            metal.synchronize().unwrap();
+            assert_eq!(metal.memory_accounting().allocations, allocations);
+            cpu.attention_prefill_spans(
+                &cpu_query,
+                KvReadView::new(&cpu_spans[..mapped_spans]).unwrap(),
+                &mut expected,
+                shape,
+                visible_end - 2,
+                2,
+            )
+            .unwrap();
+            assert_close(
+                "prepared span prefill causal prefix",
+                &read_f32(metal, &output, 2 * width),
+                &read_f32(&mut cpu, &expected, 2 * width),
+                5e-3,
+                5e-3,
+            );
+        }
+    }
 }
 
 #[test]
@@ -1289,10 +1503,28 @@ fn run_span_case<B: Backend>(
                 .expect("read span")
         })
         .collect::<Vec<_>>();
-    let prefill_input = upload_f32(backend, prefill_query);
-    let mut prefill = backend
-        .allocate(BufferLayout::f32(prefill_query.len()).expect("span prefill layout"))
-        .expect("span prefill output");
+    let query_elements = shape.query_elements().expect("span query elements");
+    let sentinel = f32::from_bits(0x7fc0_2345);
+    let exact_input = upload_f32(backend, prefill_query);
+    let mut exact_output = upload_f32(backend, &vec![sentinel; prefill_query.len()]);
+    backend
+        .attention_prefill_spans(
+            &exact_input,
+            KvReadView::new(&spans).unwrap(),
+            &mut exact_output,
+            shape,
+            2,
+            3,
+        )
+        .unwrap();
+    let exact_values = read_f32(backend, &exact_output, prefill_query.len());
+    let mut capacity_query = prefill_query.to_vec();
+    capacity_query.extend(std::iter::repeat_n(sentinel, 2 * query_elements));
+    let prefill_input = upload_f32(backend, &capacity_query);
+    let mut prefill = upload_f32(
+        backend,
+        &vec![sentinel; prefill_query.len() + 2 * query_elements],
+    );
     backend
         .attention_prefill_spans(
             &prefill_input,
@@ -1316,9 +1548,19 @@ fn run_span_case<B: Backend>(
             leone::Position::Host(5),
         )
         .expect("span decode");
+    let mut prefill_values = read_f32(backend, &prefill, prefill_query.len() + 2 * query_elements);
+    assert!(prefill_values[prefill_query.len()..]
+        .iter()
+        .all(|value| value.to_bits() == sentinel.to_bits()));
+    prefill_values.truncate(prefill_query.len());
+    bits_equal(&prefill_values, &exact_values);
+    bits_equal(
+        &read_f32(backend, &prefill_input, capacity_query.len()),
+        &capacity_query,
+    );
     SpanCaseResult {
         decode: read_f32(backend, &decode, decode_query.len()),
-        prefill: read_f32(backend, &prefill, prefill_query.len()),
+        prefill: prefill_values,
     }
 }
 
@@ -1459,4 +1701,20 @@ fn f32_bytes(values: &[f32]) -> Vec<u8> {
         .iter()
         .flat_map(|value| value.to_bits().to_le_bytes())
         .collect()
+}
+
+#[test]
+fn metal_span_positions_report_capacity_bound() -> Result<(), leone::BackendError> {
+    let Some(mut backend) = metal_backend() else {
+        return Ok(());
+    };
+    span_position_cases::check_cases(&mut backend, span_position_cases::CAPACITY_BOUND_CASES)
+}
+
+#[test]
+fn metal_span_positions_report_mapped_bound() -> Result<(), leone::BackendError> {
+    let Some(mut backend) = metal_backend() else {
+        return Ok(());
+    };
+    span_position_cases::check_cases(&mut backend, span_position_cases::MAPPED_BOUND_CASES)
 }

@@ -1,0 +1,98 @@
+{
+  "schema": "leone.dflash.block-oracle.v1",
+  "status": "executed",
+  "quality": "unverified",
+  "scope": "Batch-one FP32 draft blocks with deterministic untrained weights; no pretrained model quality or speed claim.",
+  "device": "cpu",
+  "torch": "2.14.1",
+  "python": "3.14.8",
+  "sources": {
+    "cache": {
+      "url": "https://raw.githubusercontent.com/huggingface/transformers/536ecc007387a50e77603bb5d92100e9b07514cc/src/transformers/cache_utils.py",
+      "sha256": "2bef552bc39e8a4dc7ddfcf25740e6a4a7c4b836d92f5e56629a8ebfcd9cb246",
+      "definitions": [
+        "CacheLayerMixin",
+        "DynamicLayer",
+        "DynamicSlidingWindowLayer",
+        "LinearAttentionCacheLayerMixin",
+        "LinearAttentionLayer",
+        "Cache"
+      ]
+    },
+    "qwen3": {
+      "url": "https://raw.githubusercontent.com/huggingface/transformers/536ecc007387a50e77603bb5d92100e9b07514cc/src/transformers/models/qwen3/modeling_qwen3.py",
+      "sha256": "ca9535e36ea4e689c76d7d753b91aec9ea00da837fbf223c8ea4c01a3b50cac0",
+      "definitions": [
+        "Qwen3RMSNorm",
+        "Qwen3MLP",
+        "Qwen3RotaryEmbedding",
+        "rotate_half"
+      ]
+    },
+    "attention": {
+      "url": "https://raw.githubusercontent.com/huggingface/transformers/536ecc007387a50e77603bb5d92100e9b07514cc/src/transformers/integrations/sdpa_attention.py",
+      "sha256": "0523b9e7b375941b91c226aa850ffc18af709d8f697701fd16f2babaec32f23f",
+      "definitions": [
+        "repeat_kv",
+        "use_gqa_in_sdpa",
+        "create_position_bias_mask",
+        "sdpa_attention_forward"
+      ]
+    },
+    "dflash": {
+      "url": "https://raw.githubusercontent.com/z-lab/dflash/07ebd93db9f472af339b644bb70221ad8428328a/dflash/model.py",
+      "sha256": "f55b7fe0a4c0b3073e0f9cdce547cce29f4b8e2168c4d2818760007c43b7651e",
+      "definitions": [
+        "build_target_layer_ids",
+        "extract_context_feature",
+        "_sampling_probs",
+        "_sample_probs",
+        "_draft_config",
+        "_draft_value",
+        "_attention_mask",
+        "apply_rotary_pos_emb",
+        "Qwen3DFlashAttention",
+        "Qwen3DFlashDecoderLayer",
+        "_grouped_dynamic_convolve",
+        "GroupedDynamicCausalConv",
+        "CandidateSelector",
+        "DFlashDraftModel",
+        "DFlash2DraftModel"
+      ]
+    }
+  },
+  "scripts": {
+    "generate_dflash.py": "174e1112d8773bd29c1efd73d5869920483bf28d18a54eb797291544507e06fb",
+    "generate_qwen35_layers.py": "556fbfe7ef43bbd633ea7a500bc2a457fdc0b1cd7e91839c401aa93136134a4b",
+    "dflash_cases.py": "e5c8f229c10b2397f0f196785c43381c208a0ab7c90e5cdf6376da231976546c",
+    "dflash_source.py": "12af518c65b6ae715b46ae81a12ca75b17b34b55d69ab43ebb31fdddc4ec8b47",
+    "qwen35_cases.py": "9b9eeb0dc354e0e7a783b3e3da38244ff43967400df56dd69b41dc76ce263f59",
+    "qwen35_source.py": "31b4810a182ea77dc88f946fc87ffbad945f571996eb097bd55939b435670b8f"
+  },
+  "adaptations": [
+    "whole AST definitions execute unchanged; unrelated definitions and imports are omitted",
+    "Qwen3PreTrainedModel is torch.nn.Module with a no-op post_init; every parameter is assigned by the fixture generator",
+    "optional kernel decorators are identity decorators; default RoPE executes unchanged",
+    "the pinned SDPA function calls Torch CPU scaled_dot_product_attention",
+    "real pinned Cache, DynamicLayer, and DynamicSlidingWindowLayer own cache state and crop operations",
+    "trace wrappers record complete attention inputs and masks without changing tensor values",
+    "synthetic target embeddings and full-vocabulary output head are separate shared inputs"
+  ],
+  "fixtures": [
+    {
+      "file": "dflash_full.json",
+      "bytes": 138469,
+      "sha256": "c186ef31009061ff79175698350ce4080abf343dc1ee6bb7b89a0e7c4a444fc4"
+    },
+    {
+      "file": "dflash_mixed.json",
+      "bytes": 126416,
+      "sha256": "cbbd90e43f2f5623beafdfd605335639c01b89dbfdffdf778f93587e59bf3214"
+    },
+    {
+      "file": "dflash2.json",
+      "bytes": 129916,
+      "sha256": "928b33718f4beeefe03c001003ee6dd6fc594c155092435c83e118e7b0fa63ef"
+    }
+  ]
+}

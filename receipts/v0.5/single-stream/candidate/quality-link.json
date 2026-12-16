@@ -1,0 +1,30 @@
+{
+  "schema_version": "leone.runtime-quality-link.v1",
+  "engine_commit": "df70833e2e8f7e861272ac6cbd4a22052d19e3fb",
+  "quality": {
+    "receipt_id": "8b9d3334-d67f-41cf-8f32-b29ea43ffeca",
+    "sha256": "3667bb7418f6851cd4cd2a4fd0abf6fb4c4b9ff1157fe683d2f9c353ea1dfa34"
+  },
+  "runtime": [
+    {
+      "receipt_id": "900afb14-ae31-4ea6-9d1c-b6a3c96e5398",
+      "sha256": "a85f559129903fc2dac036240143b05e526080672573cb9fedba0185ffeaa562"
+    },
+    {
+      "receipt_id": "e8cc0347-eb86-4a43-bf1d-e843fc93777d",
+      "sha256": "d9f2ef7ab187d89e5a0d7a0b5512d596400a1da7af70b060ef057df123546f60"
+    },
+    {
+      "receipt_id": "5ebbf8b4-4a15-4d3b-be45-9c16923b442c",
+      "sha256": "89062425a850ad40bea59baec52d4138978ac133cf00ed546d145e454e65ed8e"
+    },
+    {
+      "receipt_id": "1beeeb3c-75e5-480d-b656-0f6d59fc2342",
+      "sha256": "4158deb521df7dbde1ef0b561c8c143485b7672acae721182d28a53e93e8ff82"
+    },
+    {
+      "receipt_id": "9c6cc001-83e8-4b6a-ac04-c5fbd4ff5663",
+      "sha256": "73d49da9c7f44602eac651a1fc9c14d5e21eabc49a9310bd8a5889e465581675"
+    }
+  ]
+}

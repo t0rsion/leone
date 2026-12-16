@@ -1,6 +1,6 @@
 use super::{
-    MemoryAccounting, MemoryAllocation, MemoryBudget, MemoryClass, MemoryError, MemoryReservation,
-    MemoryTracker,
+    AllocationContext, MemoryAccounting, MemoryAllocation, MemoryBudget, MemoryClass, MemoryError,
+    MemoryReservation, MemoryTracker, MemoryTrackerRoot,
 };
 use leone_gguf::{AllocationBudget, AllocationBudgetError, AllocationGuard, AllocationReservation};
 
@@ -30,6 +30,11 @@ impl HostStaging {
         Self::default()
     }
 
+    /// Returns this staging ledger's mutable allocation context.
+    pub fn allocation_context(&mut self) -> &mut AllocationContext {
+        self.tracker.allocation_context()
+    }
+
     /// Changes the budget when all staged bytes fit.
     pub fn set_budget(&self, budget: MemoryBudget) -> Result<(), MemoryError> {
         self.tracker.set_budget(budget)
@@ -48,6 +53,11 @@ impl HostStaging {
     /// Returns the checked host staging accounting snapshot.
     pub fn snapshot(&self) -> MemoryAccounting {
         self.tracker.snapshot()
+    }
+
+    /// Returns the parent ledger charged by host staging allocations.
+    pub fn root(&self) -> MemoryTrackerRoot {
+        self.tracker.root()
     }
 }
 
@@ -143,6 +153,23 @@ mod tests {
     }
 
     #[test]
+    fn root_accessor_distinguishes_shared_and_independent_staging() {
+        let root = MemoryTrackerRoot::new(MemoryBudget::limited(8).unwrap());
+        let first = HostStaging::from_tracker(MemoryTracker::child(
+            MemoryBudget::limited(8).unwrap(),
+            root.clone(),
+        ));
+        let second = HostStaging::from_tracker(MemoryTracker::child(
+            MemoryBudget::limited(8).unwrap(),
+            root.clone(),
+        ));
+        let separate = HostStaging::new(MemoryBudget::limited(8).unwrap());
+        assert!(first.root().same_root(&root));
+        assert!(first.root().same_root(&second.root()));
+        assert!(!first.root().same_root(&separate.root()));
+    }
+
+    #[test]
     fn parser_adapter_metadata_bounds_cover_current_layout() {
         let staging = HostStaging::unlimited();
         assert_eq!(
@@ -208,5 +235,49 @@ mod tests {
         assert_eq!(success_staging.snapshot().live_bytes, 0);
         assert_eq!(success_staging.snapshot().reserved_bytes, 0);
         fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn verified_scan_buffer_obeys_host_budget_and_releases_after_use() {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"GGUF");
+        bytes.extend_from_slice(&3_u32.to_le_bytes());
+        bytes.extend_from_slice(&0_u64.to_le_bytes());
+        bytes.extend_from_slice(&1_u64.to_le_bytes());
+        let key = b"tokenizer.ggml.tokens";
+        bytes.extend_from_slice(&(key.len() as u64).to_le_bytes());
+        bytes.extend_from_slice(key);
+        bytes.extend_from_slice(&9_u32.to_le_bytes());
+        bytes.extend_from_slice(&8_u32.to_le_bytes());
+        bytes.extend_from_slice(&1_u64.to_le_bytes());
+        bytes.extend_from_slice(&1_u64.to_le_bytes());
+        bytes.push(b'x');
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!("leone-verified-budget-{unique}.gguf"));
+        fs::write(&path, bytes).unwrap();
+        let staging = HostStaging::unlimited();
+        let gguf = leone_gguf::Gguf::open_verified_with_budget(&path, &staging).unwrap();
+        let live = staging.snapshot().live_bytes;
+        let committed = live + staging.snapshot().reserved_bytes;
+        staging
+            .set_budget(MemoryBudget::limited(committed + 65_535).unwrap())
+            .unwrap();
+        assert!(matches!(
+            gguf.verified_identity(&staging),
+            Err(leone_gguf::Error::AllocationBudget(error))
+                if error.what() == "verified scan buffer"
+        ));
+        assert_eq!(staging.snapshot().live_bytes, live);
+        staging
+            .set_budget(MemoryBudget::limited(committed + 65_536).unwrap())
+            .unwrap();
+        gguf.verified_identity(&staging).unwrap();
+        assert_eq!(staging.snapshot().live_bytes, live);
+        drop(gguf);
+        assert_eq!(staging.snapshot().live_bytes, 0);
+        fs::remove_file(path).unwrap();
     }
 }

@@ -1,6 +1,6 @@
 use leone::{
-    MemoryAccounting, MemoryAllocation, MemoryBudget, MemoryClass, MemoryError, MemoryReservation,
-    MemoryTracker, MemoryTrackerRoot,
+    AllocationContext, MemoryAccounting, MemoryAllocation, MemoryBudget, MemoryClass, MemoryError,
+    MemoryReservation, MemoryTracker, MemoryTrackerRoot,
 };
 use std::num::NonZeroU64;
 #[cfg(target_os = "macos")]
@@ -176,22 +176,11 @@ impl ServiceMemoryPools {
     }
 }
 
-/// Records which service settings replaced automatic policy values.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct BudgetOverrides {
-    pub memory: bool,
-    pub host: bool,
-    pub kv_reservation: bool,
-}
-
 /// A finite policy suitable for pre-load backend configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ServiceMemoryPolicy {
     pools: ServiceMemoryPools,
     kv_reservation: BudgetRequest,
-    overrides: BudgetOverrides,
-    backend_observation: BackendCapacityObservation,
-    host_observation: HostMemoryObservation,
 }
 
 impl ServiceMemoryPolicy {
@@ -221,43 +210,6 @@ impl ServiceMemoryPolicy {
     pub fn kv_reservation(self) -> BudgetRequest {
         self.kv_reservation
     }
-
-    /// Returns override flags for receipt construction.
-    pub fn overrides(self) -> BudgetOverrides {
-        self.overrides
-    }
-
-    /// Returns the observations used to resolve this policy.
-    pub fn observations(self) -> (BackendCapacityObservation, HostMemoryObservation) {
-        (self.backend_observation, self.host_observation)
-    }
-
-    /// Computes a diagnostic remainder from current host lease counters.
-    ///
-    /// Shared pools enforce the combined limit through the tracker root.
-    pub fn effective_backend_budget(
-        self,
-        host_owned_bytes: u64,
-        host_reserved_bytes: u64,
-    ) -> Result<MemoryBudget, MemoryPolicyError> {
-        match self.pools {
-            ServiceMemoryPools::Discrete { backend_bytes, .. } => {
-                limited_budget(backend_bytes, "backend")
-            }
-            ServiceMemoryPools::Shared { combined_bytes, .. } => {
-                let host_total =
-                    checked_add(host_owned_bytes, host_reserved_bytes, "host allocations")?;
-                let remaining = combined_bytes.get().checked_sub(host_total).ok_or(
-                    MemoryPolicyError::CombinedBelowHost {
-                        combined: combined_bytes.get(),
-                        host: host_total,
-                    },
-                )?;
-                let remaining = positive(remaining, "effective backend")?;
-                limited_budget(remaining, "effective backend")
-            }
-        }
-    }
 }
 
 /// Resolves finite service limits from observations and requests.
@@ -286,18 +238,36 @@ pub fn resolve_policy(
     Ok(result)
 }
 
-/// Resolves a logical KV reservation after model loading.
+/// Bytes that one admitted session promises, by term.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SessionPayload {
+    pub kv_bytes_per_token: u64,
+    /// KV growth unit. A session reserves its context rounded up to whole pages.
+    pub kv_page_tokens: u64,
+    /// Recurrent state bytes per sequence copy.
+    pub state_bytes: u64,
+    /// Sequence copies one single-choice request owns, such as a session and its candidate.
+    pub copies: u64,
+    /// Host KV metadata bound per sequence copy.
+    pub metadata_bytes: u64,
+    /// Row workspace bound per request.
+    pub request_workspace_bytes: u64,
+}
+
+/// Resolves a logical KV and recurrent state reservation after model loading.
+///
+/// Each session reserves the full context of KV, one request workspace, and
+/// `copies` sequence copies. Each copy holds state, metadata, and a device position.
 pub fn resolve_kv_reservation(
     request: BudgetRequest,
-    bytes_per_token: u64,
+    session_payload: SessionPayload,
     context_limit: u64,
     max_active_requests: u64,
     backend_limit: u64,
     owned_non_kv_bytes: u64,
     transient_headroom_bytes: u64,
 ) -> Result<NonZeroU64, MemoryPolicyError> {
-    let logical = checked_mul(bytes_per_token, context_limit, "KV reservation")?;
-    let logical = checked_mul(logical, max_active_requests, "KV reservation")?;
+    let logical = logical_session_reservation(session_payload, context_limit, max_active_requests)?;
     let non_kv = checked_add(
         owned_non_kv_bytes,
         transient_headroom_bytes,
@@ -319,6 +289,49 @@ pub fn resolve_kv_reservation(
             })
         }
         BudgetRequest::Bytes(requested) => Ok(requested),
+    }
+}
+
+fn logical_session_reservation(
+    payload: SessionPayload,
+    context_limit: u64,
+    max_active_requests: u64,
+) -> Result<u64, MemoryPolicyError> {
+    let session = checked_add(
+        payload.kv_bytes(context_limit)?,
+        payload.request_bytes()?,
+        "session state reservation",
+    )?;
+    checked_mul(session, max_active_requests, "KV reservation")
+}
+
+impl SessionPayload {
+    /// Returns the KV bytes of `context_limit` tokens rounded up to whole pages.
+    fn kv_bytes(&self, context_limit: u64) -> Result<u64, MemoryPolicyError> {
+        let page = self.kv_page_tokens;
+        if page == 0 {
+            return Err(MemoryPolicyError::ZeroCapacity {
+                field: "KV page tokens",
+            });
+        }
+        let tokens = checked_mul(context_limit.div_ceil(page), page, "KV reservation")?;
+        checked_mul(self.kv_bytes_per_token, tokens, "KV reservation")
+    }
+
+    /// Returns the sequence copies, each with state, position, and metadata, plus the request workspace.
+    fn request_bytes(&self) -> Result<u64, MemoryPolicyError> {
+        let position =
+            leone::session_position_bytes().map_err(|_| MemoryPolicyError::Overflow {
+                field: "session position reservation",
+            })?;
+        let copy = checked_add(self.state_bytes, position, "session state reservation")?;
+        let copy = checked_add(copy, self.metadata_bytes, "session metadata reservation")?;
+        let copies = checked_mul(copy, self.copies, "session state reservation")?;
+        checked_add(
+            copies,
+            self.request_workspace_bytes,
+            "request workspace reservation",
+        )
     }
 }
 
@@ -365,6 +378,18 @@ impl HostMemoryLedger {
         self.tracker.clone()
     }
 
+    pub(crate) fn allocation_context(&self) -> AllocationContext {
+        let mut tracker = self.tracker.clone();
+        tracker.allocation_context().clone()
+    }
+
+    pub(crate) fn replace_allocation_context(
+        &mut self,
+        context: AllocationContext,
+    ) -> AllocationContext {
+        std::mem::replace(self.tracker.allocation_context(), context)
+    }
+
     /// Returns the shared parent charged by this host ledger.
     pub fn root(&self) -> MemoryTrackerRoot {
         self.tracker.root()
@@ -388,6 +413,51 @@ impl HostMemoryLedger {
     /// Returns the host allocation accounting snapshot.
     pub fn snapshot(&self) -> MemoryAccounting {
         self.tracker.snapshot()
+    }
+}
+
+/// Reports that the cached request workspaces reserved at startup exceed the memory budget.
+///
+/// `shortfall_bytes` covers the first refused allocation, so the full reservation needs at
+/// least that many more bytes. Startup never lowers `--prefill-chunk` on its own.
+#[derive(Debug, Error, Clone, Copy, PartialEq, Eq)]
+#[error(
+    "request workspaces at --context-limit {context_limit} and --prefill-chunk {prefill_chunk} \
+     exceed memory budget {budget} by at least {shortfall_bytes} bytes; \
+     lower --prefill-chunk or --context-limit"
+)]
+pub struct WorkspaceBudgetError {
+    pub context_limit: usize,
+    pub prefill_chunk: usize,
+    pub budget: u64,
+    pub shortfall_bytes: u64,
+}
+
+impl WorkspaceBudgetError {
+    /// Returns the startup error for a budget refusal, or `None` for any other memory error.
+    pub fn from_refusal(
+        error: &MemoryError,
+        context_limit: usize,
+        prefill_chunk: usize,
+    ) -> Option<Self> {
+        let MemoryError::BudgetExceeded {
+            requested,
+            budget,
+            owned,
+            reserved,
+        } = *error
+        else {
+            return None;
+        };
+        let needed = u128::from(owned) + u128::from(reserved) + u128::from(requested);
+        let shortfall_bytes =
+            u64::try_from(needed.saturating_sub(u128::from(budget))).unwrap_or(u64::MAX);
+        Some(Self {
+            context_limit,
+            prefill_chunk,
+            budget,
+            shortfall_bytes,
+        })
     }
 }
 
@@ -436,8 +506,6 @@ pub enum MemoryPolicyError {
     HostExceedsCombined { requested: u64, combined: u64 },
     #[error("host limit {requested} is below {owned} owned bytes")]
     HostBelowOwned { requested: u64, owned: u64 },
-    #[error("shared limit {combined} is below {host} host bytes")]
-    CombinedBelowHost { combined: u64, host: u64 },
     #[error("requested KV reservation {requested} exceeds the allowed limit {limit}")]
     KvReservationExceedsLimit { requested: u64, limit: u64 },
     #[error("backend capacity observation does not match the selected topology")]
@@ -484,7 +552,7 @@ fn resolve_discrete(
         backend_bytes: backend_limit,
         host_bytes: host_limit,
     };
-    Ok(make_policy(args, pools, inputs.backend, inputs.host))
+    Ok(make_policy(args, pools))
 }
 
 fn resolve_unified(
@@ -501,7 +569,7 @@ fn resolve_unified(
         combined_bytes: combined,
         host_bytes: host_limit,
     };
-    Ok(make_policy(args, pools, inputs.backend, inputs.host))
+    Ok(make_policy(args, pools))
 }
 
 fn resolve_cpu(
@@ -521,25 +589,13 @@ fn resolve_cpu(
         combined_bytes: combined,
         host_bytes: host_limit,
     };
-    Ok(make_policy(args, pools, inputs.backend, inputs.host))
+    Ok(make_policy(args, pools))
 }
 
-fn make_policy(
-    args: ServiceBudgetArgs,
-    pools: ServiceMemoryPools,
-    backend_observation: BackendCapacityObservation,
-    host_observation: HostMemoryObservation,
-) -> ServiceMemoryPolicy {
+fn make_policy(args: ServiceBudgetArgs, pools: ServiceMemoryPools) -> ServiceMemoryPolicy {
     ServiceMemoryPolicy {
         pools,
         kv_reservation: args.kv_reservation,
-        overrides: BudgetOverrides {
-            memory: args.memory.is_explicit(),
-            host: args.host.is_explicit(),
-            kv_reservation: args.kv_reservation.is_explicit(),
-        },
-        backend_observation,
-        host_observation,
     }
 }
 
@@ -771,13 +827,6 @@ fn ensure_at_least(
     Ok(limit)
 }
 
-fn limited_budget(
-    limit: NonZeroU64,
-    field: &'static str,
-) -> Result<MemoryBudget, MemoryPolicyError> {
-    MemoryBudget::limited(limit.get()).map_err(|_| MemoryPolicyError::ZeroCapacity { field })
-}
-
 fn positive(value: u64, field: &'static str) -> Result<NonZeroU64, MemoryPolicyError> {
     NonZeroU64::new(value).ok_or(MemoryPolicyError::ZeroCapacity { field })
 }
@@ -940,386 +989,4 @@ fn unavailable_inconsistent() -> HostMemoryObservation {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn nz(value: u64) -> NonZeroU64 {
-        NonZeroU64::new(value).expect("test value is nonzero")
-    }
-
-    fn host(available_bytes: u64) -> HostMemoryObservation {
-        HostMemoryObservation::Available {
-            total_bytes: available_bytes.max(1),
-            available_bytes,
-            source: HostMemorySource::LinuxMeminfo,
-            semantics: HostMemorySemantics::KernelAvailableEstimate,
-        }
-    }
-
-    fn discrete_inputs(
-        backend: BackendCapacityObservation,
-        backend_owned_bytes: u64,
-        host_owned_bytes: u64,
-    ) -> ServiceMemoryInputs {
-        ServiceMemoryInputs {
-            topology: MemoryTopology::Discrete,
-            backend,
-            host: host(200),
-            backend_owned_bytes,
-            host_owned_bytes,
-        }
-    }
-
-    #[test]
-    fn requests_are_finite_and_parse_auto() {
-        assert_eq!(BudgetRequest::parse("auto"), Ok(BudgetRequest::Auto));
-        assert_eq!(BudgetRequest::parse("32"), Ok(BudgetRequest::Bytes(nz(32))));
-        assert_eq!(BudgetRequest::parse("0"), Err(BudgetRequestError::Zero));
-        assert_eq!(
-            BudgetRequest::parse("none"),
-            Err(BudgetRequestError::InvalidNumber)
-        );
-    }
-
-    #[test]
-    fn four_fifths_handles_large_values_without_multiplication_overflow() {
-        let value = u64::MAX - 1;
-        let expected = (value / AUTO_HEADROOM_DENOMINATOR) * AUTO_HEADROOM_NUMERATOR
-            + (value % AUTO_HEADROOM_DENOMINATOR) * AUTO_HEADROOM_NUMERATOR
-                / AUTO_HEADROOM_DENOMINATOR;
-        assert_eq!(four_fifths(value, "test"), Ok(expected));
-    }
-
-    #[test]
-    fn unavailable_backend_requires_an_explicit_finite_limit() {
-        let inputs = discrete_inputs(
-            BackendCapacityObservation::Unavailable {
-                reason: ObservationUnavailable::SourceUnavailable,
-            },
-            0,
-            0,
-        );
-        let error = resolve_policy(ServiceBudgetArgs::default(), inputs).unwrap_err();
-        assert_eq!(
-            error,
-            MemoryPolicyError::MissingObservation {
-                pool: "backend",
-                reason: ObservationUnavailable::SourceUnavailable,
-            }
-        );
-        let args = ServiceBudgetArgs {
-            memory: BudgetRequest::Bytes(nz(64)),
-            ..ServiceBudgetArgs::default()
-        };
-        let policy = resolve_policy(args, inputs).unwrap();
-        assert_eq!(policy.pools().combined_bytes(), nz(64));
-    }
-
-    #[test]
-    fn unavailable_host_requires_an_explicit_host_limit() {
-        let inputs = ServiceMemoryInputs {
-            topology: MemoryTopology::Discrete,
-            backend: BackendCapacityObservation::Discrete {
-                total_bytes: 200,
-                available_bytes: 100,
-            },
-            host: HostMemoryObservation::Unavailable {
-                reason: ObservationUnavailable::UnsupportedPlatform,
-            },
-            backend_owned_bytes: 0,
-            host_owned_bytes: 0,
-        };
-        let policy = resolve_policy(ServiceBudgetArgs::default(), inputs).unwrap_err();
-        assert_eq!(
-            policy,
-            MemoryPolicyError::MissingObservation {
-                pool: "host",
-                reason: ObservationUnavailable::UnsupportedPlatform,
-            }
-        );
-        let args = ServiceBudgetArgs {
-            host: BudgetRequest::Bytes(nz(32)),
-            ..ServiceBudgetArgs::default()
-        };
-        let policy = resolve_policy(args, inputs).unwrap();
-        assert_eq!(policy.pools().host_bytes(), nz(32));
-    }
-
-    #[test]
-    fn explicit_backend_override_is_checked_against_observed_capacity() {
-        let inputs = discrete_inputs(
-            BackendCapacityObservation::Discrete {
-                total_bytes: 1_000,
-                available_bytes: 100,
-            },
-            10,
-            20,
-        );
-        let args = ServiceBudgetArgs {
-            memory: BudgetRequest::Bytes(nz(50)),
-            ..ServiceBudgetArgs::default()
-        };
-        let policy = resolve_policy(args, inputs).unwrap();
-        assert_eq!(policy.pools().combined_bytes(), nz(50));
-        assert!(policy.overrides().memory);
-        assert_eq!(
-            policy.effective_backend_budget(20, 0),
-            Ok(MemoryBudget::Bytes(nz(50)))
-        );
-    }
-
-    #[test]
-    fn observed_total_caps_auto_and_explicit_limits() {
-        let inputs = discrete_inputs(
-            BackendCapacityObservation::Discrete {
-                total_bytes: 100,
-                available_bytes: 60,
-            },
-            80,
-            0,
-        );
-        let policy = resolve_policy(ServiceBudgetArgs::default(), inputs).unwrap();
-        assert_eq!(policy.pools().combined_bytes(), nz(100));
-        let args = ServiceBudgetArgs {
-            memory: BudgetRequest::Bytes(nz(120)),
-            ..ServiceBudgetArgs::default()
-        };
-        assert_eq!(
-            resolve_policy(args, inputs),
-            Err(MemoryPolicyError::ExplicitExceedsObserved {
-                field: "backend",
-                requested: 120,
-                maximum: 100,
-            })
-        );
-    }
-
-    #[test]
-    fn shared_policy_caps_host_limit_and_allows_guidance_override() {
-        let inputs = ServiceMemoryInputs {
-            topology: MemoryTopology::Unified,
-            backend: BackendCapacityObservation::Recommended {
-                working_set_bytes: 500,
-                current_allocated_bytes: 10,
-                unified_memory: true,
-            },
-            host: host(1_000),
-            backend_owned_bytes: 20,
-            host_owned_bytes: 30,
-        };
-        let auto = resolve_policy(ServiceBudgetArgs::default(), inputs).unwrap();
-        assert_eq!(
-            auto.pools(),
-            ServiceMemoryPools::Shared {
-                combined_bytes: nz(400),
-                host_bytes: nz(400),
-            }
-        );
-        assert_eq!(
-            auto.effective_backend_budget(30, 0),
-            Ok(MemoryBudget::Bytes(nz(370)))
-        );
-        let args = ServiceBudgetArgs {
-            memory: BudgetRequest::Bytes(nz(700)),
-            ..ServiceBudgetArgs::default()
-        };
-        let override_policy = resolve_policy(args, inputs).unwrap();
-        assert_eq!(override_policy.pools().combined_bytes(), nz(700));
-        assert_eq!(override_policy.pools().host_bytes(), nz(700));
-    }
-
-    #[test]
-    fn shared_policy_builds_one_parent_for_host_and_backend_children() {
-        let inputs = ServiceMemoryInputs {
-            topology: MemoryTopology::Unified,
-            backend: BackendCapacityObservation::Recommended {
-                working_set_bytes: 500,
-                current_allocated_bytes: 10,
-                unified_memory: true,
-            },
-            host: host(1_000),
-            backend_owned_bytes: 20,
-            host_owned_bytes: 30,
-        };
-        let policy = resolve_policy(ServiceBudgetArgs::default(), inputs).unwrap();
-        let root = MemoryTrackerRoot::new(policy.shared_budget().unwrap());
-        let host = HostMemoryLedger::child(policy.host_budget(), root.clone());
-        let device = MemoryTracker::child(
-            MemoryBudget::Bytes(policy.pools().combined_bytes()),
-            root.clone(),
-        );
-        let host_allocation = host.allocate(200).unwrap();
-        let device_allocation = device.allocate(MemoryClass::ModelWeight, 200).unwrap();
-        assert!(matches!(
-            host.reserve(1),
-            Err(MemoryError::BudgetExceeded { budget: 400, .. })
-        ));
-        drop(device_allocation);
-        drop(host_allocation);
-        assert_eq!(root.owned_bytes(), 0);
-    }
-
-    #[test]
-    fn working_set_guidance_is_advisory_for_explicit_limits() {
-        let inputs = ServiceMemoryInputs {
-            topology: MemoryTopology::Unified,
-            backend: BackendCapacityObservation::Recommended {
-                working_set_bytes: 50,
-                current_allocated_bytes: 80,
-                unified_memory: true,
-            },
-            host: host(1_000),
-            backend_owned_bytes: 10,
-            host_owned_bytes: 20,
-        };
-        let args = ServiceBudgetArgs {
-            memory: BudgetRequest::Bytes(nz(100)),
-            ..ServiceBudgetArgs::default()
-        };
-        let policy = resolve_policy(args, inputs).unwrap();
-        assert_eq!(policy.pools().combined_bytes(), nz(100));
-    }
-
-    #[test]
-    fn automatic_guidance_below_owned_bytes_is_rejected() {
-        let inputs = ServiceMemoryInputs {
-            topology: MemoryTopology::Unified,
-            backend: BackendCapacityObservation::Recommended {
-                working_set_bytes: 50,
-                current_allocated_bytes: 80,
-                unified_memory: true,
-            },
-            host: host(1_000),
-            backend_owned_bytes: 50,
-            host_owned_bytes: 20,
-        };
-        assert_eq!(
-            resolve_policy(ServiceBudgetArgs::default(), inputs),
-            Err(MemoryPolicyError::ResolvedBelowOwned {
-                field: "backend",
-                limit: 40,
-                owned: 70,
-            })
-        );
-    }
-
-    #[test]
-    fn cpu_combined_limit_is_independent_of_host_subquota() {
-        let inputs = ServiceMemoryInputs {
-            topology: MemoryTopology::Cpu,
-            backend: BackendCapacityObservation::Cpu,
-            host: HostMemoryObservation::Available {
-                total_bytes: 1_000,
-                available_bytes: 900,
-                source: HostMemorySource::LinuxMeminfo,
-                semantics: HostMemorySemantics::KernelAvailableEstimate,
-            },
-            backend_owned_bytes: 100,
-            host_owned_bytes: 20,
-        };
-        let args = ServiceBudgetArgs {
-            host: BudgetRequest::Bytes(nz(30)),
-            ..ServiceBudgetArgs::default()
-        };
-        let policy = resolve_policy(args, inputs).unwrap();
-        assert_eq!(policy.pools().combined_bytes(), nz(840));
-        assert_eq!(policy.pools().host_bytes(), nz(30));
-    }
-
-    #[test]
-    fn policy_rejects_checked_baseline_overflow() {
-        let inputs = discrete_inputs(
-            BackendCapacityObservation::Discrete {
-                total_bytes: u64::MAX,
-                available_bytes: 1,
-            },
-            u64::MAX,
-            0,
-        );
-        let error = resolve_policy(ServiceBudgetArgs::default(), inputs).unwrap_err();
-        assert_eq!(error, MemoryPolicyError::Overflow { field: "backend" });
-    }
-
-    #[test]
-    fn kv_reservation_cannot_enlarge_physical_capacity() {
-        let error = resolve_kv_reservation(BudgetRequest::Bytes(nz(50)), 4, 10, 2, 100, 60, 30)
-            .unwrap_err();
-        assert_eq!(
-            error,
-            MemoryPolicyError::KvReservationExceedsLimit {
-                requested: 50,
-                limit: 10,
-            }
-        );
-    }
-
-    #[test]
-    fn kv_reservation_overflow_is_typed() {
-        assert_eq!(
-            resolve_kv_reservation(BudgetRequest::Auto, u64::MAX, 2, 1, u64::MAX, 0, 0),
-            Err(MemoryPolicyError::Overflow {
-                field: "KV reservation",
-            })
-        );
-    }
-
-    #[test]
-    fn host_copy_denial_rolls_back_pending_bytes() {
-        let ledger = HostMemoryLedger::new(nz(64));
-        let source = ledger.allocate(40).unwrap();
-        let destination = ledger.reserve(24).unwrap();
-        assert!(matches!(
-            ledger.reserve(1),
-            Err(MemoryError::BudgetExceeded { .. })
-        ));
-        drop(destination);
-        assert_eq!(ledger.snapshot().reserved_bytes, 0);
-        assert_eq!(ledger.snapshot().live_bytes, 40);
-        let retry = ledger.allocate(24).unwrap();
-        assert_eq!(ledger.snapshot().live_bytes, 64);
-        drop(retry);
-        drop(source);
-        assert_eq!(ledger.snapshot().live_bytes, 0);
-    }
-
-    #[test]
-    fn host_limit_change_rejects_owned_bytes_atomically() {
-        let ledger = HostMemoryLedger::new(nz(64));
-        let allocation = ledger.allocate(32).unwrap();
-        assert_eq!(
-            ledger.set_limit(nz(16)),
-            Err(MemoryError::BudgetBelowOwned {
-                budget: 16,
-                owned: 32,
-                reserved: 0,
-            })
-        );
-        assert_eq!(ledger.snapshot().budget, MemoryBudget::Bytes(nz(64)));
-        drop(allocation);
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn linux_meminfo_parser_never_uses_mapped_bytes() {
-        let observation = parse_linux_meminfo(
-            "MemTotal:       100 kB\nMemAvailable:    40 kB\nMapped:          99 kB\n",
-        );
-        assert_eq!(
-            observation,
-            HostMemoryObservation::Available {
-                total_bytes: 102_400,
-                available_bytes: 40_960,
-                source: HostMemorySource::LinuxMeminfo,
-                semantics: HostMemorySemantics::KernelAvailableEstimate,
-            }
-        );
-    }
-
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn mac_vm_stat_parser_records_page_size_and_file_backed_estimate() {
-        let contents = "Mach Virtual Memory Statistics: (page size of 4096 bytes)\nPages free: 10.\nPages speculative: 3.\nFile-backed pages: 20.\n";
-        assert_eq!(parse_vm_stat_page_size(contents), Some(4096));
-        assert_eq!(parse_vm_stat(contents), Some((10, Some(20))));
-    }
-}
+mod tests;

@@ -1,0 +1,11 @@
+{
+  "schema_version": "leone.metal-quality.v1",
+  "receipt_id": "metal-profile-20261011T002701Z-2591-quality",
+  "created_utc": "2026-10-11T00:27:01.658538000Z",
+  "runtime_receipt_id": "metal-profile-20261011T002701Z-2591",
+  "status": "unverified",
+  "oracle": null,
+  "model_sha256": "1d0e9419ec4e12aef73ccf4ffd122703e94c48344a96bc7c5f0f2772c2152ce3",
+  "input_sha256": "460d85abf2dc0e39bac5457dfc70c3f7f29fe7e662eb5fa434a3a2b6c5efbdd5",
+  "reason": "No independent BF16 or scalar quality oracle was supplied."
+}

@@ -1,1167 +1,96 @@
+use crate::cuda::upload_ring::UploadRing;
 use crate::cuda::{
     clear_cuda_last_error, prefill_growth_recovery, rope_at_frequencies,
-    rope_at_frequencies_device_position, DeviceAllocationKeepalive, PrefillGrowthRecovery,
-    SPAN_ERROR_WORDS,
+    rope_at_frequencies_device_position, DeviceAllocationKeepalive, DeviceBufferRevision,
+    PrefillGrowthRecovery, SpanAttentionPosition, VerifierCache, VerifierStorage, SPAN_ERROR_WORDS,
 };
 use crate::{
-    argmax, attention_decode, attention_decode_batch_spans_f16, attention_decode_device_position,
-    attention_decode_f16, attention_decode_f16_device_position, attention_decode_q8,
-    attention_decode_q8_device_position, attention_decode_spans,
-    attention_decode_spans_device_position, attention_decode_spans_f16,
-    attention_decode_spans_f16_device_position, attention_decode_spans_q8,
-    attention_decode_spans_q8_device_position, attention_prefill_f16, attention_prefill_f32,
-    attention_prefill_q8, attention_prefill_spans_f16, attention_prefill_spans_f32,
-    attention_prefill_spans_q8, copy_f32_row, embedding_gather_batch,
-    embedding_gather_q4_k_device_row, embedding_gather_q6_k_device_row, gemv_pair_q4_k,
-    gemv_pair_swiglu_q4_k, gemv_q4_k, gemv_q4_k_residual, gemv_q6_k, gemv_q6_k_residual,
-    increment_u32_scalar, kv_append, kv_append_chunk, kv_append_chunk_f16, kv_append_chunk_q8,
-    kv_append_chunk_span, kv_append_chunk_span_f16, kv_append_chunk_span_q8,
-    kv_append_device_position, kv_append_f16, kv_append_f16_device_position, kv_append_q8,
-    kv_append_q8_device_position, kv_append_span, kv_append_span_device_position,
-    kv_append_span_f16, kv_append_span_f16_device_position, kv_append_span_q8,
-    kv_append_span_q8_device_position, kv_span_allocation, kv_span_owners, prefill_gemm,
-    qk_norm_rope, qk_norm_rope_kv_append, qk_norm_rope_kv_append_device_position,
-    qk_norm_rope_kv_append_f16, qk_norm_rope_kv_append_f16_device_position,
-    qk_norm_rope_kv_append_span, qk_norm_rope_kv_append_span_device_position,
-    qk_norm_rope_kv_append_span_f16, qk_norm_rope_kv_append_span_f16_device_position, qkv_gemv,
-    repack_q4_k, residual_add, rms_norm, rms_norm_q8_parallel, rms_norm_residual,
-    rms_norm_residual_store, rms_norm_rope, rms_norm_rope_device_position, swiglu,
-    verify_attention_spans, verify_attention_spans_f16, verify_qk_norm_rope_kv_append_span,
-    verify_qk_norm_rope_kv_append_span_f16, write_f32_row, write_u32_scalar, ArgmaxScratch,
-    AttentionScratch, BatchDecodeGroup, BatchDecodeRow, Context, CublasLt, DeviceBuffer, Event,
-    GemvScratch, Graph, KvSpanAllocation, KvSpanDescriptor, KvSpanOwners, KvSpanTable,
-    PrefillScratch, RopeScratch, Stream, PREPARED_ATTENTION_HEAD_DIM,
+    argmax, attention_decode, attention_decode_batch_spans_f16, attention_decode_spans,
+    attention_prefill_f16, attention_prefill_f32, attention_prefill_q8, copy_f32_row,
+    embedding_gather_batch, embedding_gather_q4_k_device_row, embedding_gather_q6_k_device_row,
+    embedding_gather_q8_0_device_row, gemv_pair_q4_k, gemv_pair_swiglu_q4_k, gemv_q4_k_residual,
+    gemv_q6_k_residual, gemv_q8_0_residual, increment_u32_scalar, kv_append, kv_append_chunk,
+    kv_append_chunk_f16, kv_append_chunk_q8, kv_append_chunk_span, kv_append_span,
+    kv_append_span_device_position, kv_span_allocation, kv_span_owners, prefill_gemm, qk_norm_rope,
+    qk_norm_rope_kv_append_span, qkv_gemv, repack_q4_k, residual_add, rms_norm,
+    rms_norm_q8_parallel, rms_norm_residual, rms_norm_residual_store, rms_norm_rope,
+    rms_norm_rope_device_position, swiglu, verify_qk_norm_rope_kv_append_span, write_f32_row,
+    write_u32_scalar, ArgmaxScratch, AttentionScratch, BatchDecodeGroup, BatchDecodeRow, Context,
+    CublasLt, DeviceBuffer, Event, GemvScratch, Graph, KvCacheMut, KvCacheRef, KvSpanAllocation,
+    KvSpanDescriptor, KvSpanOwners, KvSpanTable, PrefillScratch, RopeScratch, Stream,
+    PREPARED_ATTENTION_HEAD_DIM,
 };
 use leone::backend::{
-    HostStaging, KvReadView, KvWriteSpan, MemoryAccounting, MemoryAllocation, MemoryClass,
-    MemoryReservation, UntrackedMemory,
+    check_layout, storage_error, DecodeRows, HeadLayout, HeadNormRopeShape, HostStaging,
+    KvAppendRows, KvReadView, KvWriteSpan, MemoryAccounting, MemoryAllocation, MemoryClass,
+    MemoryReservation, RecurrentRowInputs, RecurrentRows, RecurrentSlabLayout, RowPositions,
+    RowWorkspacePlan, Rows, RowsMut, UntrackedMemory,
 };
 use leone::{
     AttentionDecodeRow, AttentionShape, Backend, BackendError, BufferLayout, BufferSnapshot,
     BufferStorage, DecodeOp, DecodeProfile, Determinism, GemvProfile, MemoryBudget, MemoryCapacity,
-    MemoryTracker, MemoryTrackerRoot, ModelImportMetrics, Position, PrefillMethod, PrefillNumerics,
-    PrefillPlan, PrefillWorkspace, QuantFormat, QuantMatrix, RopePairing, RopeShape, VectorShape,
+    MemoryTopology, MemoryTracker, MemoryTrackerRoot, ModelImportMetrics, Position, PrefillMethod,
+    PrefillNumerics, PrefillPlan, PrefillWorkspace, QuantFormat, QuantMatrix, RopePairing,
+    RopeShape, VectorShape,
 };
 use std::collections::{btree_map::Entry, BTreeMap};
 use std::num::NonZeroUsize;
 use std::time::{Duration, Instant};
 
-const MAX_GRAPH_SPAN_TABLES: usize = 512;
-const MAX_EAGER_SPAN_TABLES: usize = MAX_GRAPH_SPAN_TABLES;
+mod attention;
+mod batch_decode;
+mod convert;
+mod draft;
+mod graph;
+mod hybrid;
+mod launch_attention;
+mod launch_embedding;
+mod launch_gemv;
+mod launch_kv;
+mod launch_norm;
+mod launch_qk;
+mod prefill;
+mod profile;
+mod sampler;
+mod span;
+mod storage;
+
+pub use batch_decode::*;
+use convert::*;
+use launch_attention::*;
+use launch_embedding::*;
+use launch_gemv::*;
+use launch_kv::*;
+use launch_norm::*;
+use launch_qk::*;
+use prefill::*;
+use profile::*;
+use span::*;
+pub use storage::*;
+
+// One batch decode graph retains two KV span tables per layer and row, so Qwen3 8B at eight
+// rows retains 576. The limit covers 256 layers at the batch size limit.
+const MAX_GRAPH_SPAN_TABLES: usize = 2 * 256 * RESEARCH_BATCH_SIZE;
+const MAX_EAGER_SPAN_TABLES: usize = 512;
 // The limit covers one batch workspace, eight row workspaces, and eight positions.
 const MAX_DECODE_GRAPH_BUFFERS: usize = 256;
-const MAX_BATCH_DECODE_WORKSPACES: usize = MAX_GRAPH_SPAN_TABLES;
+const MAX_BATCH_DECODE_WORKSPACES: usize = 512;
 const BATCH_DECODE_TILE_TOKENS: usize = 32;
 const BATCH_DECODE_MAX_ROWS: usize = 32;
 const RESEARCH_BATCH_SIZE: usize = 8;
-
-/// Selects the opt-in CUDA batched attention path.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CudaAttentionBatchPath {
-    /// Runs the existing per-row span kernel for every row.
-    PerRow,
-    /// Runs the native fixed tile kernel with one group per row.
-    FixedTilePerRow,
-    /// Reuses shared-prefix tile loads with schedule-dependent tile order.
-    SharedReadUnconstrained,
-    /// Reuses shared-prefix tile loads with one absolute reduction order.
-    SharedReadFixedReduction,
-}
-
-/// Counts batched decode dispatches and row groups for one CUDA backend.
+/// Counts canonical `attention_decode_rows` launches for one CUDA backend.
+///
+/// A launch is counted after it returns success. Fallback calls leave every
+/// field unchanged. `shared_dispatches` counts launches with `shared_tokens`
+/// greater than zero. `shared_tokens` sums that field over those launches.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct CudaAttentionBatchStats {
-    /// Number of batch attention calls.
-    pub dispatches: usize,
-    /// Number of rows submitted to those calls.
-    pub rows: usize,
-    /// Number of native row groups launched.
-    pub groups: usize,
-    /// Number of native groups containing more than one row.
-    pub multi_row_groups: usize,
-}
-
-impl CudaAttentionBatchPath {
-    const fn uses_native_kernel(self) -> bool {
-        !matches!(self, Self::PerRow)
-    }
-
-    const fn uses_shared_reads(self) -> bool {
-        matches!(
-            self,
-            Self::SharedReadUnconstrained | Self::SharedReadFixedReduction
-        )
-    }
-
-    const fn fixed_reduction(self) -> bool {
-        matches!(self, Self::FixedTilePerRow | Self::SharedReadFixedReduction)
-    }
-
-    const fn max_batch_size(self) -> usize {
-        match self {
-            Self::PerRow
-            | Self::FixedTilePerRow
-            | Self::SharedReadUnconstrained
-            | Self::SharedReadFixedReduction => RESEARCH_BATCH_SIZE,
-        }
-    }
-}
-
-#[derive(Debug)]
-struct SpanTableInput {
-    descriptors: Vec<KvSpanDescriptor>,
-    allocations: Vec<KvSpanAllocation>,
-    owners: Vec<KvSpanOwners>,
-    mapped_tokens: usize,
-}
-
-#[derive(Debug)]
-struct BatchDecodeWorkspace {
-    rows: DeviceBuffer<BatchDecodeRow>,
-    spans: DeviceBuffer<KvSpanDescriptor>,
-    row_ids: DeviceBuffer<u32>,
-    groups: DeviceBuffer<BatchDecodeGroup>,
-    host_rows: Vec<BatchDecodeRow>,
-    host_spans: Vec<KvSpanDescriptor>,
-    host_row_ids: Vec<u32>,
-    host_groups: Vec<BatchDecodeGroup>,
-    allocations: Vec<KvSpanAllocation>,
-    owners: Vec<KvSpanOwners>,
-}
-
-#[derive(Debug)]
-struct BatchDecodeHostPlan {
-    rows: Vec<BatchDecodeRow>,
-    spans: Vec<KvSpanDescriptor>,
-    row_ids: Vec<u32>,
-    groups: Vec<BatchDecodeGroup>,
-    allocations: Vec<KvSpanAllocation>,
-    owners: Vec<KvSpanOwners>,
-}
-
-struct BatchDecodeRowsInput {
-    rows: Vec<BatchDecodeRow>,
-    spans: Vec<KvSpanDescriptor>,
-    allocations: Vec<KvSpanAllocation>,
-    owners: Vec<KvSpanOwners>,
-    ranges: Vec<(usize, usize)>,
-}
-
-fn batch_u32(value: usize, field: &'static str) -> Result<u32, BackendError> {
-    u32::try_from(value).map_err(|_| BackendError::SizeOverflow { field })
-}
-
-fn rows_use_host_positions(rows: &[AttentionDecodeRow<'_, CudaBuffer>]) -> bool {
-    rows.iter()
-        .all(|row| matches!(row.position, Position::Host(_)))
-}
-
-fn attention_decode_batch_scalar(
-    backend: &mut CudaBackend,
-    rows: &mut [AttentionDecodeRow<'_, CudaBuffer>],
-) -> Result<(), BackendError> {
-    for row in &mut *rows {
-        backend.attention_decode_spans(
-            row.query,
-            row.cache,
-            row.output,
-            row.shape,
-            row.position,
-        )?;
-    }
-    backend.record_batch_dispatch(rows.len(), 0, 0);
-    Ok(())
-}
-
-fn same_span_layout(left: &KvSpanDescriptor, right: &KvSpanDescriptor) -> bool {
-    left.key == right.key
-        && left.value == right.value
-        && left.logical_start == right.logical_start
-        && left.mapped_tokens == right.mapped_tokens
-        && left.capacity_tokens == right.capacity_tokens
-}
-
-fn common_span_count(first: &[KvSpanDescriptor], candidate: &[KvSpanDescriptor]) -> usize {
-    first
-        .iter()
-        .zip(candidate)
-        .take_while(|(left, right)| same_span_layout(left, right))
-        .count()
-}
-
-fn batch_position_descriptor(
-    position: Position<'_, CudaBuffer>,
-    shape: AttentionShape,
-) -> Result<(*const u32, u32, u32), BackendError> {
-    match position {
-        Position::Host(position) => {
-            let end = position.checked_add(1).ok_or(BackendError::SizeOverflow {
-                field: "batch attention context",
-            })?;
-            if end > shape.max_context() {
-                return Err(BackendError::PositionOutOfBounds {
-                    position: end,
-                    max_context: shape.max_context(),
-                });
-            }
-            Ok((
-                std::ptr::null(),
-                batch_u32(position, "batch attention position")?,
-                0,
-            ))
-        }
-        Position::Device(position) => {
-            let buffer = position.u32()?;
-            if buffer.len() != 1 {
-                return Err(BackendError::SizeMismatch {
-                    name: "batch attention device position",
-                    expected: 1,
-                    actual: buffer.len(),
-                });
-            }
-            Ok((buffer.const_ptr(), 0, 1))
-        }
-    }
-}
-
-fn check_batch_row_devices(
-    row: &AttentionDecodeRow<'_, CudaBuffer>,
-    device: i32,
-) -> Result<(), BackendError> {
-    if cuda_storage_device(&row.query.storage) != device
-        || cuda_storage_device(&row.output.storage) != device
-    {
-        return Err(BackendError::operation(
-            "prepare batched attention",
-            "query and output buffers use a different CUDA device",
-        ));
-    }
-    if let Position::Device(position) = row.position {
-        if position.u32()?.device() != device {
-            return Err(BackendError::operation(
-                "prepare batched attention",
-                "device position uses a different CUDA device",
-            ));
-        }
-    }
-    Ok(())
-}
-
-fn check_batch_span_devices(input: &SpanTableInput, device: i32) -> Result<(), BackendError> {
-    if input
-        .allocations
-        .iter()
-        .any(|allocation| allocation.device != device)
-    {
-        return Err(BackendError::operation(
-            "prepare batched attention",
-            "KV buffers use a different CUDA device",
-        ));
-    }
-    Ok(())
-}
-
-fn batch_row_pointers(
-    row: &AttentionDecodeRow<'_, CudaBuffer>,
-) -> Result<(*const f32, *mut f32), BackendError> {
-    Ok((
-        row.query.f32()?.const_ptr(),
-        row.output.f32()?.const_ptr().cast_mut(),
-    ))
-}
-
-fn batch_row_descriptor(
-    row: &AttentionDecodeRow<'_, CudaBuffer>,
-    shape: AttentionShape,
-    device: i32,
-    span_offset: usize,
-    span_count: usize,
-) -> Result<BatchDecodeRow, BackendError> {
-    check_batch_row_devices(row, device)?;
-    let query_elements = shape.query_elements()?;
-    let expected_layout = BufferLayout::f32(query_elements)?;
-    if row.query.layout != expected_layout || row.output.layout != expected_layout {
-        return Err(BackendError::operation(
-            "prepare batched attention",
-            "query and output layouts do not match attention shape",
-        ));
-    }
-    let (position, host_position, device_position) =
-        batch_position_descriptor(row.position, shape)?;
-    let (query, output) = batch_row_pointers(row)?;
-    Ok(BatchDecodeRow {
-        query,
-        output,
-        position,
-        host_position,
-        spans_offset: batch_u32(span_offset, "batch attention span offset")?,
-        span_count: batch_u32(span_count, "batch attention span count")?,
-        device_position,
-    })
-}
-
-fn prepare_batch_row(
-    row: &AttentionDecodeRow<'_, CudaBuffer>,
-    shape: AttentionShape,
-    device: i32,
-    span_offset: usize,
-) -> Result<(BatchDecodeRow, SpanTableInput), BackendError> {
-    if row.shape != shape {
-        return Err(BackendError::operation(
-            "prepare batched attention",
-            "all rows must use one attention shape",
-        ));
-    }
-    let cache_kind = span_cache_kind(row.cache, row.shape)?;
-    if cache_kind != BufferStorage::F16 {
-        return Err(BackendError::operation(
-            "prepare batched shared attention",
-            "the native path requires FP16 KV spans",
-        ));
-    }
-    validate_span_read_position(row.cache, shape, row.position)?;
-    let input = read_span_descriptors(row.cache, row.shape)?;
-    check_batch_span_devices(&input, device)?;
-    let descriptor =
-        batch_row_descriptor(row, shape, device, span_offset, input.descriptors.len())?;
-    Ok((descriptor, input))
-}
-
-fn collect_batch_rows(
-    rows: &[AttentionDecodeRow<'_, CudaBuffer>],
-    shape: AttentionShape,
-    device: i32,
-) -> Result<BatchDecodeRowsInput, BackendError> {
-    let mut plan_rows = Vec::with_capacity(rows.len());
-    let mut all_spans = Vec::new();
-    let mut allocations = Vec::new();
-    let mut owners = Vec::new();
-    let mut row_span_ranges = Vec::with_capacity(rows.len());
-    for row in rows {
-        let span_offset = all_spans.len();
-        let (descriptor, input) = prepare_batch_row(row, shape, device, span_offset)?;
-        all_spans.extend_from_slice(&input.descriptors);
-        allocations.extend_from_slice(&input.allocations);
-        owners.extend_from_slice(&input.owners);
-        row_span_ranges.push((span_offset, input.descriptors.len()));
-        plan_rows.push(descriptor);
-    }
-    Ok(BatchDecodeRowsInput {
-        rows: plan_rows,
-        spans: all_spans,
-        allocations,
-        owners,
-        ranges: row_span_ranges,
-    })
-}
-
-fn span_fully_visible(span: &KvSpanDescriptor, row: &BatchDecodeRow) -> bool {
-    span.logical_start
-        .checked_add(span.mapped_tokens)
-        .is_some_and(|end| end <= (row.host_position as usize).saturating_add(1))
-}
-
-fn collect_group_members(
-    seed: usize,
-    rows: &[BatchDecodeRow],
-    allow_shared_reads: bool,
-    assigned: &mut [bool],
-    all_spans: &[KvSpanDescriptor],
-    row_span_ranges: &[(usize, usize)],
-) -> Vec<usize> {
-    if !allow_shared_reads {
-        assigned[seed] = true;
-        return vec![seed];
-    }
-    let (seed_offset, seed_count) = row_span_ranges[seed];
-    let seed_spans = &all_spans[seed_offset..seed_offset + seed_count];
-    let Some(seed_span) = seed_spans.first() else {
-        assigned[seed] = true;
-        return vec![seed];
-    };
-    if !span_fully_visible(seed_span, &rows[seed]) {
-        assigned[seed] = true;
-        return vec![seed];
-    }
-    let mut members = Vec::new();
-    for candidate in seed..rows.len() {
-        if assigned[candidate] || members.len() == BATCH_DECODE_MAX_ROWS {
-            continue;
-        }
-        let (offset, count) = row_span_ranges[candidate];
-        let candidate_spans = &all_spans[offset..offset + count];
-        if seed_spans
-            .first()
-            .zip(candidate_spans.first())
-            .is_some_and(|(left, right)| {
-                same_span_layout(left, right)
-                    && span_fully_visible(seed_span, &rows[seed])
-                    && span_fully_visible(right, &rows[candidate])
-            })
-        {
-            assigned[candidate] = true;
-            members.push(candidate);
-        }
-    }
-    members
-}
-
-fn append_group_descriptors(
-    groups: &mut Vec<BatchDecodeGroup>,
-    row_offset: usize,
-    row_count: usize,
-    shared_span_offset: usize,
-    shared_span_count: usize,
-    shape: AttentionShape,
-) -> Result<(), BackendError> {
-    for query_head in 0..shape.n_head() {
-        groups.push(BatchDecodeGroup {
-            row_offset: batch_u32(row_offset, "batch attention row offset")?,
-            row_count: batch_u32(row_count, "batch attention row count")?,
-            shared_span_offset: batch_u32(
-                shared_span_offset,
-                "batch attention shared span offset",
-            )?,
-            shared_span_count: batch_u32(shared_span_count, "batch attention shared span count")?,
-            query_head: batch_u32(query_head, "batch attention query head")?,
-            kv_head: batch_u32(
-                query_head * shape.n_head_kv() / shape.n_head(),
-                "batch attention KV head",
-            )?,
-        });
-    }
-    Ok(())
-}
-
-fn append_batch_groups(
-    rows: &[BatchDecodeRow],
-    shape: AttentionShape,
-    allow_shared_reads: bool,
-    all_spans: &[KvSpanDescriptor],
-    row_span_ranges: &[(usize, usize)],
-) -> Result<(Vec<u32>, Vec<BatchDecodeGroup>), BackendError> {
-    let rows_len = rows.len();
-    let mut row_ids = Vec::new();
-    let mut groups = Vec::new();
-    let mut assigned = vec![false; rows_len];
-    for seed in 0..rows_len {
-        if assigned[seed] {
-            continue;
-        }
-        let members = collect_group_members(
-            seed,
-            rows,
-            allow_shared_reads,
-            &mut assigned,
-            all_spans,
-            row_span_ranges,
-        );
-        let (seed_offset, seed_count) = row_span_ranges[seed];
-        let seed_spans = &all_spans[seed_offset..seed_offset + seed_count];
-        let shared_count = members
-            .iter()
-            .map(|member| {
-                let (offset, count) = row_span_ranges[*member];
-                let candidate_spans = &all_spans[offset..offset + count];
-                common_span_count(seed_spans, candidate_spans)
-                    .min(visible_span_count(seed_spans, &rows[seed]))
-                    .min(visible_span_count(candidate_spans, &rows[*member]))
-            })
-            .min()
-            .unwrap_or(0);
-        let row_offset = row_ids.len();
-        row_ids.extend(members.iter().map(|member| *member as u32));
-        append_group_descriptors(
-            &mut groups,
-            row_offset,
-            members.len(),
-            seed_offset,
-            shared_count,
-            shape,
-        )?;
-    }
-    Ok((row_ids, groups))
-}
-
-fn visible_span_count(spans: &[KvSpanDescriptor], row: &BatchDecodeRow) -> usize {
-    spans
-        .iter()
-        .take_while(|span| span_fully_visible(span, row))
-        .count()
-}
-
-fn build_batch_decode_plan(
-    rows: &[AttentionDecodeRow<'_, CudaBuffer>],
-    device: i32,
-    allow_shared_reads: bool,
-) -> Result<(BatchDecodeHostPlan, AttentionShape), BackendError> {
-    let first = rows.first().ok_or(BackendError::Zero {
-        field: "batch attention rows",
-    })?;
-    let shape = first.shape;
-    let input = collect_batch_rows(rows, shape, device)?;
-    let (row_ids, groups) = append_batch_groups(
-        &input.rows,
-        shape,
-        allow_shared_reads,
-        &input.spans,
-        &input.ranges,
-    )?;
-    if input.spans.is_empty() || groups.is_empty() {
-        return Err(BackendError::Zero {
-            field: "batch attention descriptors",
-        });
-    }
-    Ok((
-        BatchDecodeHostPlan {
-            rows: input.rows,
-            spans: input.spans,
-            row_ids,
-            groups,
-            allocations: input.allocations,
-            owners: input.owners,
-        },
-        shape,
-    ))
-}
-
-impl BatchDecodeWorkspace {
-    fn new(context: &Context, plan: BatchDecodeHostPlan) -> Result<Self, BackendError> {
-        let workspace = Self {
-            rows: context
-                .alloc_class(plan.rows.len(), MemoryClass::BackendScratch)
-                .map_err(|error| cuda_error("allocate batch attention rows", error))?,
-            spans: context
-                .alloc_class(plan.spans.len(), MemoryClass::BackendScratch)
-                .map_err(|error| cuda_error("allocate batch attention spans", error))?,
-            row_ids: context
-                .alloc_class(plan.row_ids.len(), MemoryClass::BackendScratch)
-                .map_err(|error| cuda_error("allocate batch attention row ids", error))?,
-            groups: context
-                .alloc_class(plan.groups.len(), MemoryClass::BackendScratch)
-                .map_err(|error| cuda_error("allocate batch attention groups", error))?,
-            host_rows: plan.rows,
-            host_spans: plan.spans,
-            host_row_ids: plan.row_ids,
-            host_groups: plan.groups,
-            allocations: plan.allocations,
-            owners: plan.owners,
-        };
-        workspace.upload()
-    }
-
-    fn upload(mut self) -> Result<Self, BackendError> {
-        self.rows
-            .copy_from(&self.host_rows)
-            .map_err(|error| cuda_error("upload batch attention rows", error))?;
-        self.spans
-            .copy_from(&self.host_spans)
-            .map_err(|error| cuda_error("upload batch attention spans", error))?;
-        self.row_ids
-            .copy_from(&self.host_row_ids)
-            .map_err(|error| cuda_error("upload batch attention row ids", error))?;
-        self.groups
-            .copy_from(&self.host_groups)
-            .map_err(|error| cuda_error("upload batch attention groups", error))?;
-        Ok(self)
-    }
-
-    fn matches(&self, plan: &BatchDecodeHostPlan) -> bool {
-        self.host_rows == plan.rows
-            && self.host_spans == plan.spans
-            && self.host_row_ids == plan.row_ids
-            && self.host_groups == plan.groups
-            && self.allocations == plan.allocations
-            && self
-                .owners
-                .iter()
-                .all(|owner| owner.key.is_live() && owner.value.is_live())
-    }
-}
-
-/// An opaque buffer owned by the CUDA backend.
-#[derive(Debug)]
-pub struct CudaBuffer {
-    layout: BufferLayout,
-    storage: CudaStorage,
-}
-
-impl CudaBuffer {
-    fn memory_class(&self) -> MemoryClass {
-        match &self.storage {
-            CudaStorage::Bytes(buffer) => buffer.memory_class(),
-            CudaStorage::F16(buffer) => buffer.memory_class(),
-            CudaStorage::F32(buffer) => buffer.memory_class(),
-            CudaStorage::U32(buffer) => buffer.memory_class(),
-        }
-    }
-
-    fn reclassify(&self, class: MemoryClass) {
-        match &self.storage {
-            CudaStorage::Bytes(buffer) => buffer.reclassify(class),
-            CudaStorage::F16(buffer) => buffer.reclassify(class),
-            CudaStorage::F32(buffer) => buffer.reclassify(class),
-            CudaStorage::U32(buffer) => buffer.reclassify(class),
-        }
-    }
-
-    fn graph_keepalive(&self) -> DeviceAllocationKeepalive {
-        match &self.storage {
-            CudaStorage::Bytes(buffer) => buffer.keepalive(),
-            CudaStorage::F16(buffer) => buffer.keepalive(),
-            CudaStorage::F32(buffer) => buffer.keepalive(),
-            CudaStorage::U32(buffer) => buffer.keepalive(),
-        }
-    }
-}
-
-fn cuda_storage_device(storage: &CudaStorage) -> i32 {
-    match storage {
-        CudaStorage::Bytes(buffer) => buffer.device(),
-        CudaStorage::F16(buffer) => buffer.device(),
-        CudaStorage::F32(buffer) => buffer.device(),
-        CudaStorage::U32(buffer) => buffer.device(),
-    }
-}
-
-fn span_descriptor(
-    key: &CudaBuffer,
-    value: &CudaBuffer,
-    logical_start: usize,
-    mapped_tokens: usize,
-    capacity_tokens: usize,
-    shape: AttentionShape,
-) -> Result<(KvSpanDescriptor, KvSpanAllocation, KvSpanOwners), BackendError> {
-    validate_span_descriptor_range(
-        logical_start,
-        mapped_tokens,
-        capacity_tokens,
-        shape,
-        key.layout.elements(),
-        value.layout.elements(),
-    )?;
-    let storage = span_storage(key, value)?;
-    let descriptor = span_descriptor_for_storage(
-        key,
-        value,
-        storage,
-        logical_start,
-        mapped_tokens,
-        capacity_tokens,
-    )?;
-    let allocations = span_allocation_for_storage(key, value, storage)?;
-    let owners = span_owners_for_storage(key, value, storage)?;
-    Ok((descriptor, allocations, owners))
-}
-
-fn validate_span_descriptor_range(
-    logical_start: usize,
-    mapped_tokens: usize,
-    capacity_tokens: usize,
-    shape: AttentionShape,
-    key_elements: usize,
-    value_elements: usize,
-) -> Result<(), BackendError> {
-    if mapped_tokens == 0 || capacity_tokens == 0 || mapped_tokens > capacity_tokens {
-        return Err(BackendError::operation(
-            "build KV span descriptor",
-            "mapped tokens must fit a nonempty span capacity",
-        ));
-    }
-    let physical_end =
-        logical_start
-            .checked_add(capacity_tokens)
-            .ok_or(BackendError::SizeOverflow {
-                field: "KV span physical end",
-            })?;
-    if physical_end > shape.max_context() {
-        return Err(BackendError::PositionOutOfBounds {
-            position: physical_end,
-            max_context: shape.max_context(),
-        });
-    }
-    let elements = capacity_tokens
-        .checked_mul(shape.projected_kv_elements()?)
-        .ok_or(BackendError::SizeOverflow {
-            field: "KV span physical elements",
-        })?;
-    if key_elements != elements || value_elements != elements {
-        return Err(BackendError::SizeMismatch {
-            name: "KV span physical elements",
-            expected: elements,
-            actual: key_elements.min(value_elements),
-        });
-    }
-    Ok(())
-}
-
-fn span_storage(key: &CudaBuffer, value: &CudaBuffer) -> Result<BufferStorage, BackendError> {
-    if cuda_storage_device(&key.storage) != cuda_storage_device(&value.storage) {
-        return Err(BackendError::operation(
-            "build KV span descriptor",
-            "key and value buffers use different CUDA devices",
-        ));
-    }
-    let key_storage = key.layout.storage();
-    let value_storage = value.layout.storage();
-    if key_storage != value_storage {
-        return Err(BackendError::operation(
-            "build KV span descriptor",
-            "key and value buffers must use matching FP32, FP16, or q8 KV storage",
-        ));
-    }
-    match key_storage {
-        BufferStorage::F32 | BufferStorage::F16 | BufferStorage::Q8Kv => Ok(key_storage),
-        _ => Err(BackendError::operation(
-            "build KV span descriptor",
-            "key and value buffers must use matching FP32, FP16, or q8 KV storage",
-        )),
-    }
-}
-
-fn span_descriptor_for_storage(
-    key: &CudaBuffer,
-    value: &CudaBuffer,
-    storage: BufferStorage,
-    logical_start: usize,
-    mapped_tokens: usize,
-    capacity_tokens: usize,
-) -> Result<KvSpanDescriptor, BackendError> {
-    match (storage, &key.storage, &value.storage) {
-        (BufferStorage::F32, CudaStorage::F32(key), CudaStorage::F32(value)) => {
-            Ok(crate::cuda::kv_span_descriptor(
-                key,
-                value,
-                logical_start,
-                mapped_tokens,
-                capacity_tokens,
-            ))
-        }
-        (BufferStorage::F16, CudaStorage::F16(key), CudaStorage::F16(value)) => {
-            Ok(crate::cuda::kv_span_descriptor(
-                key,
-                value,
-                logical_start,
-                mapped_tokens,
-                capacity_tokens,
-            ))
-        }
-        (BufferStorage::Q8Kv, CudaStorage::Bytes(key), CudaStorage::Bytes(value)) => {
-            Ok(crate::cuda::kv_span_descriptor(
-                key,
-                value,
-                logical_start,
-                mapped_tokens,
-                capacity_tokens,
-            ))
-        }
-        _ => Err(BackendError::operation(
-            "build KV span descriptor",
-            "storage variant does not match KV span storage",
-        )),
-    }
-}
-
-fn span_allocation_for_storage(
-    key: &CudaBuffer,
-    value: &CudaBuffer,
-    storage: BufferStorage,
-) -> Result<KvSpanAllocation, BackendError> {
-    match (storage, &key.storage, &value.storage) {
-        (BufferStorage::F32, CudaStorage::F32(key), CudaStorage::F32(value)) => {
-            Ok(kv_span_allocation(key, value))
-        }
-        (BufferStorage::F16, CudaStorage::F16(key), CudaStorage::F16(value)) => {
-            Ok(kv_span_allocation(key, value))
-        }
-        (BufferStorage::Q8Kv, CudaStorage::Bytes(key), CudaStorage::Bytes(value)) => {
-            Ok(kv_span_allocation(key, value))
-        }
-        _ => Err(BackendError::operation(
-            "build KV span descriptor",
-            "storage variant does not match KV span storage",
-        )),
-    }
-}
-
-fn span_owners_for_storage(
-    key: &CudaBuffer,
-    value: &CudaBuffer,
-    storage: BufferStorage,
-) -> Result<KvSpanOwners, BackendError> {
-    match (storage, &key.storage, &value.storage) {
-        (BufferStorage::F32, CudaStorage::F32(key), CudaStorage::F32(value)) => {
-            Ok(kv_span_owners(key, value))
-        }
-        (BufferStorage::F16, CudaStorage::F16(key), CudaStorage::F16(value)) => {
-            Ok(kv_span_owners(key, value))
-        }
-        (BufferStorage::Q8Kv, CudaStorage::Bytes(key), CudaStorage::Bytes(value)) => {
-            Ok(kv_span_owners(key, value))
-        }
-        _ => Err(BackendError::operation(
-            "build KV span descriptor",
-            "storage variant does not match KV span storage",
-        )),
-    }
-}
-
-fn read_span_descriptors(
-    cache: KvReadView<'_, CudaBuffer>,
-    shape: AttentionShape,
-) -> Result<SpanTableInput, BackendError> {
-    if cache.spans().is_empty() {
-        return Err(BackendError::Zero {
-            field: "KV read spans",
-        });
-    }
-    let mut descriptors = Vec::with_capacity(cache.spans().len());
-    let mut allocations = Vec::with_capacity(cache.spans().len());
-    let mut owners = Vec::with_capacity(cache.spans().len());
-    for span in cache.spans() {
-        let (descriptor, allocation, owner) = span_descriptor(
-            span.key(),
-            span.value(),
-            span.logical_start(),
-            span.token_count(),
-            span.capacity_token_count(),
-            shape,
-        )?;
-        descriptors.push(descriptor);
-        allocations.push(allocation);
-        owners.push(owner);
-    }
-    Ok(SpanTableInput {
-        descriptors,
-        allocations,
-        owners,
-        mapped_tokens: cache.mapped_tokens(),
-    })
-}
-
-fn write_span_descriptor(
-    target: KvWriteSpan<'_, CudaBuffer>,
-    shape: AttentionShape,
-) -> Result<
-    (
-        KvSpanDescriptor,
-        KvSpanAllocation,
-        KvSpanOwners,
-        &mut CudaBuffer,
-        &mut CudaBuffer,
-    ),
-    BackendError,
-> {
-    let (key, value, logical_start, capacity) = target.into_parts();
-    let capacity = capacity.get();
-    let (descriptor, allocation, owners) =
-        span_descriptor(key, value, logical_start, capacity, capacity, shape)?;
-    Ok((descriptor, allocation, owners, key, value))
-}
-
-fn matching_span_storage(
-    operation: &'static str,
-    key: &CudaBuffer,
-    value: &CudaBuffer,
-) -> Result<BufferStorage, BackendError> {
-    let storage = key.layout.storage();
-    if value.layout.storage() != storage {
-        return Err(BackendError::operation(
-            operation,
-            "key and value cache storage differs",
-        ));
-    }
-    match storage {
-        BufferStorage::F32 | BufferStorage::F16 | BufferStorage::Q8Kv => Ok(storage),
-        _ => Err(storage_error(operation, storage)),
-    }
-}
-
-fn validate_span_host_position(
-    target: &KvWriteSpan<'_, CudaBuffer>,
-    shape: AttentionShape,
-    position: Position<'_, CudaBuffer>,
-) -> Result<(), BackendError> {
-    if let Position::Host(position) = position {
-        if position >= shape.max_context() {
-            return Err(BackendError::PositionOutOfBounds {
-                position,
-                max_context: shape.max_context(),
-            });
-        }
-        let span_end = target
-            .logical_start()
-            .checked_add(target.capacity_token_count())
-            .ok_or(BackendError::SizeOverflow {
-                field: "KV span logical end",
-            })?;
-        if position < target.logical_start() || position >= span_end {
-            return Err(BackendError::PositionOutsideSpan {
-                position,
-                start: target.logical_start(),
-                end: span_end,
-            });
-        }
-    }
-    Ok(())
-}
-
-fn validate_span_range(
-    target: &KvWriteSpan<'_, CudaBuffer>,
-    shape: AttentionShape,
-    start_position: usize,
-    tokens: usize,
-    field: &'static str,
-) -> Result<usize, BackendError> {
-    if tokens == 0 {
-        return Err(BackendError::Zero { field });
-    }
-    let end_position = start_position
-        .checked_add(tokens)
-        .ok_or(BackendError::SizeOverflow {
-            field: "KV span append end position",
-        })?;
-    if end_position > shape.max_context() {
-        return Err(BackendError::PositionOutOfBounds {
-            position: end_position,
-            max_context: shape.max_context(),
-        });
-    }
-    target.local_range(start_position, tokens)?;
-    Ok(end_position)
-}
-
-fn validate_q8_span_shape(
-    storage: BufferStorage,
-    shape: AttentionShape,
-) -> Result<(), BackendError> {
-    if storage == BufferStorage::Q8Kv && !shape.head_dim().is_multiple_of(32) {
-        return Err(BackendError::NotDivisible {
-            field: "q8 KV head dimension",
-            value: shape.head_dim(),
-            divisor: 32,
-        });
-    }
-    Ok(())
-}
-
-fn validate_fused_kv_value(
-    value: &CudaBuffer,
-    shape: AttentionShape,
-    device: i32,
-) -> Result<(), BackendError> {
-    if value.layout.storage() != BufferStorage::F32 {
-        return Err(storage_error(
-            "launch fused QK KV append",
-            value.layout.storage(),
-        ));
-    }
-    let expected = shape.projected_kv_elements()?;
-    if value.layout.elements() != expected {
-        return Err(BackendError::SizeMismatch {
-            name: "fused QK KV value",
-            expected,
-            actual: value.layout.elements(),
-        });
-    }
-    if cuda_storage_device(&value.storage) != device {
-        return Err(BackendError::operation(
-            "launch fused QK KV append",
-            "value uses a different CUDA device",
-        ));
-    }
-    Ok(())
-}
-
-fn validate_fused_cache_buffer(
-    cache: &CudaBuffer,
-    name: &'static str,
-    expected: usize,
-    device: i32,
-) -> Result<(), BackendError> {
-    if cache.layout.elements() != expected {
-        return Err(BackendError::SizeMismatch {
-            name,
-            expected,
-            actual: cache.layout.elements(),
-        });
-    }
-    if cuda_storage_device(&cache.storage) != device {
-        return Err(BackendError::operation(
-            "launch fused QK KV append",
-            "KV cache uses a different CUDA device",
-        ));
-    }
-    Ok(())
-}
-
-fn validate_fused_kv_cache_layout(
-    key_cache: &CudaBuffer,
-    value_cache: &CudaBuffer,
-    shape: AttentionShape,
-    device: i32,
-) -> Result<BufferStorage, BackendError> {
-    let storage = matching_span_storage("launch fused QK KV append", key_cache, value_cache)?;
-    validate_q8_span_shape(storage, shape)?;
-    let expected = shape.cache_elements()?;
-    validate_fused_cache_buffer(key_cache, "fused QK key cache", expected, device)?;
-    validate_fused_cache_buffer(value_cache, "fused QK value cache", expected, device)?;
-    Ok(storage)
-}
-
-fn validate_fused_kv_position(
-    position: Position<'_, CudaBuffer>,
-    shape: AttentionShape,
-    device: i32,
-) -> Result<(), BackendError> {
-    match position {
-        Position::Host(position) if position >= shape.max_context() => {
-            Err(BackendError::PositionOutOfBounds {
-                position,
-                max_context: shape.max_context(),
-            })
-        }
-        Position::Device(position) => {
-            let position = position.u32()?;
-            if position.len() != 1 {
-                return Err(BackendError::SizeMismatch {
-                    name: "fused QK KV position",
-                    expected: 1,
-                    actual: position.len(),
-                });
-            }
-            if position.device() != device {
-                return Err(BackendError::operation(
-                    "launch fused QK KV append",
-                    "position uses a different CUDA device",
-                ));
-            }
-            Ok(())
-        }
-        Position::Host(_) => Ok(()),
-    }
-}
-
-fn validate_fused_kv_cache(
-    key_cache: &CudaBuffer,
-    value_cache: &CudaBuffer,
-    shape: AttentionShape,
-    position: Position<'_, CudaBuffer>,
-    device: i32,
-) -> Result<BufferStorage, BackendError> {
-    let storage = validate_fused_kv_cache_layout(key_cache, value_cache, shape, device)?;
-    validate_fused_kv_position(position, shape, device)?;
-    Ok(storage)
-}
-
-fn validate_fused_qk_shape(
-    query_shape: VectorShape,
-    key_shape: VectorShape,
-    attention_shape: AttentionShape,
-) -> Result<(), BackendError> {
-    if query_shape.rows() != attention_shape.n_head() {
-        return Err(BackendError::SizeMismatch {
-            name: "fused QK query rows",
-            expected: attention_shape.n_head(),
-            actual: query_shape.rows(),
-        });
-    }
-    if key_shape.rows() != attention_shape.n_head_kv() {
-        return Err(BackendError::SizeMismatch {
-            name: "fused QK key rows",
-            expected: attention_shape.n_head_kv(),
-            actual: key_shape.rows(),
-        });
-    }
-    if query_shape.columns() != attention_shape.head_dim() {
-        return Err(BackendError::SizeMismatch {
-            name: "fused QK query columns",
-            expected: attention_shape.head_dim(),
-            actual: query_shape.columns(),
-        });
-    }
-    if key_shape.columns() != attention_shape.head_dim() {
-        return Err(BackendError::SizeMismatch {
-            name: "fused QK key columns",
-            expected: attention_shape.head_dim(),
-            actual: key_shape.columns(),
-        });
-    }
-    Ok(())
-}
-
-#[derive(Debug)]
-enum CudaStorage {
-    Bytes(DeviceBuffer<u8>),
-    F16(DeviceBuffer<u16>),
-    F32(DeviceBuffer<f32>),
-    U32(DeviceBuffer<u32>),
-}
-
-struct PrefillGrowthFailure {
-    error: BackendError,
-    recovery: Option<PrefillGrowthRecovery>,
-}
-
-impl CudaBuffer {
-    fn f16(&self) -> Result<&DeviceBuffer<u16>, BackendError> {
-        match &self.storage {
-            CudaStorage::F16(buffer) => Ok(buffer),
-            _ => Err(storage_error("read f16", self.layout.storage())),
-        }
-    }
-
-    fn f16_mut(&mut self) -> Result<&mut DeviceBuffer<u16>, BackendError> {
-        match &mut self.storage {
-            CudaStorage::F16(buffer) => Ok(buffer),
-            _ => Err(storage_error("write f16", self.layout.storage())),
-        }
-    }
-
-    fn bytes(&self) -> Result<&DeviceBuffer<u8>, BackendError> {
-        match &self.storage {
-            CudaStorage::Bytes(buffer) => Ok(buffer),
-            _ => Err(storage_error("read quantized bytes", self.layout.storage())),
-        }
-    }
-
-    fn bytes_mut(&mut self) -> Result<&mut DeviceBuffer<u8>, BackendError> {
-        match &mut self.storage {
-            CudaStorage::Bytes(buffer) => Ok(buffer),
-            _ => Err(storage_error(
-                "write quantized bytes",
-                self.layout.storage(),
-            )),
-        }
-    }
-
-    fn f32(&self) -> Result<&DeviceBuffer<f32>, BackendError> {
-        match &self.storage {
-            CudaStorage::F32(buffer) => Ok(buffer),
-            _ => Err(storage_error("read f32", self.layout.storage())),
-        }
-    }
-
-    fn f32_mut(&mut self) -> Result<&mut DeviceBuffer<f32>, BackendError> {
-        match &mut self.storage {
-            CudaStorage::F32(buffer) => Ok(buffer),
-            _ => Err(storage_error("write f32", self.layout.storage())),
-        }
-    }
-
-    fn u32(&self) -> Result<&DeviceBuffer<u32>, BackendError> {
-        match &self.storage {
-            CudaStorage::U32(buffer) => Ok(buffer),
-            _ => Err(storage_error("read u32", self.layout.storage())),
-        }
-    }
-
-    fn u32_mut(&mut self) -> Result<&mut DeviceBuffer<u32>, BackendError> {
-        match &mut self.storage {
-            CudaStorage::U32(buffer) => Ok(buffer),
-            _ => Err(storage_error("write u32", self.layout.storage())),
-        }
-    }
+pub struct CudaDecodeRowStats {
+    /// Number of successful canonical decode-row launches.
+    pub dispatches: u64,
+    /// Number of counted launches with `shared_tokens` greater than zero.
+    pub shared_dispatches: u64,
+    /// Sum of `shared_tokens` over launches counted by `shared_dispatches`.
+    pub shared_tokens: u64,
 }
 
 /// The SM89 CUDA implementation of the backend contract.
@@ -1169,55 +98,44 @@ impl CudaBuffer {
 pub struct CudaBackend {
     context: Context,
     stream: Stream,
+    readback_u32: Option<DeviceBuffer<u32>>,
     gemv_scratch: BTreeMap<usize, GemvScratch>,
-    verify_gemv_scratch: BTreeMap<(usize, usize), GemvScratch>,
-    prepared_gemv_inputs: BTreeMap<usize, u64>,
+    gemm_rows_scratch: BTreeMap<(usize, usize), GemvScratch>,
+    prepared_gemv_inputs: BTreeMap<usize, DeviceBufferRevision>,
     attention_scratch: BTreeMap<AttentionShape, AttentionScratch>,
     verify_attention_scratch: BTreeMap<(AttentionShape, usize), AttentionScratch>,
     argmax_scratch: BTreeMap<usize, ArgmaxScratch>,
+    sampler_scratch: Option<crate::cuda::sampler::Scratch>,
     rope_scratch: Option<RopeScratch>,
     cublaslt: Option<CublasLt>,
     prefill_scratch: Option<PrefillScratch>,
     prefill_plan: Option<PrefillPlan>,
+    /// Set by `reserve_prefill_workspace`. A reserved scratch never grows or is replaced.
+    prefill_reserved: bool,
     eager_span_tables: Vec<KvSpanTable>,
     pending_graph_span_tables: Vec<KvSpanTable>,
     graph_span_tables: Vec<KvSpanTable>,
+    graph_has_f32_spans: bool,
     graph_capture_active: bool,
     graph_preflight_active: bool,
     pending_graph_buffer_owners: Vec<DeviceAllocationKeepalive>,
     capture_graph_buffer_owners: Vec<DeviceAllocationKeepalive>,
     span_error: DeviceBuffer<u32>,
+    hybrid_error: Option<DeviceBuffer<u32>>,
+    hybrid_rows: hybrid::HybridRowWorkspace,
+    attention_rows: attention::AttentionRowWorkspace,
+    upload_ring: UploadRing,
     span_error_max_context: Option<usize>,
     decode_graph_span_max_context: Option<usize>,
     attention_batch_path: CudaAttentionBatchPath,
     attention_batch_stats: CudaAttentionBatchStats,
+    decode_row_stats: CudaDecodeRowStats,
     batch_decode_workspaces: Vec<BatchDecodeWorkspace>,
     decode_profiler: Option<CudaDecodeProfiler>,
     decode_graph: Option<Graph>,
     untracked: UntrackedMemory,
     q4_repack_duration: Duration,
     q4_repack_source_bytes: u64,
-}
-
-#[derive(Debug)]
-struct ProfileOperation {
-    class: DecodeOp,
-    gemvs: [Option<QuantMatrix>; 3],
-}
-
-#[derive(Debug)]
-struct CudaDecodeProfiler {
-    events: Vec<Event>,
-    operations: Vec<ProfileOperation>,
-    kernel_launches: usize,
-    h2d_copies: usize,
-    d2h_copies: usize,
-    stream_synchronizations: usize,
-}
-
-struct DecodeProfileCollections {
-    gpu_duration_by_op: BTreeMap<DecodeOp, Duration>,
-    gemv_by_shape: BTreeMap<QuantMatrix, GemvProfile>,
 }
 
 impl CudaBackend {
@@ -1269,34 +187,42 @@ impl CudaBackend {
         let context = Context::with_memory_tracker(device, tracker)
             .map_err(|error| cuda_error("initialize CUDA", error))?;
         let stream = Stream::new(&context).map_err(|error| cuda_error("create stream", error))?;
-        let span_error = context
-            .copy_to_device_class(&[0_u32; SPAN_ERROR_WORDS], MemoryClass::BackendScratch)
-            .map_err(|error| cuda_error("allocate CUDA span error state", error))?;
+        let span_error = cleared_span_error(&context)?;
+        let upload_ring = UploadRing::new(&context);
         Ok(Self {
             context,
             stream,
+            readback_u32: None,
             gemv_scratch: BTreeMap::new(),
-            verify_gemv_scratch: BTreeMap::new(),
+            gemm_rows_scratch: BTreeMap::new(),
             prepared_gemv_inputs: BTreeMap::new(),
             attention_scratch: BTreeMap::new(),
             verify_attention_scratch: BTreeMap::new(),
             argmax_scratch: BTreeMap::new(),
+            sampler_scratch: None,
             rope_scratch: None,
             cublaslt: None,
             prefill_scratch: None,
             prefill_plan: None,
+            prefill_reserved: false,
             eager_span_tables: Vec::new(),
             pending_graph_span_tables: Vec::new(),
             graph_span_tables: Vec::new(),
+            graph_has_f32_spans: false,
             graph_capture_active: false,
             graph_preflight_active: false,
             pending_graph_buffer_owners: Vec::new(),
             capture_graph_buffer_owners: Vec::new(),
             span_error,
+            hybrid_error: None,
+            hybrid_rows: hybrid::HybridRowWorkspace::default(),
+            attention_rows: attention::AttentionRowWorkspace::default(),
+            upload_ring,
             span_error_max_context: None,
             decode_graph_span_max_context: None,
             attention_batch_path,
             attention_batch_stats: CudaAttentionBatchStats::default(),
+            decode_row_stats: CudaDecodeRowStats::default(),
             batch_decode_workspaces: Vec::new(),
             decode_profiler: None,
             decode_graph: None,
@@ -1326,37 +252,29 @@ impl CudaBackend {
         self.attention_batch_stats
     }
 
-    fn record_batch_dispatch(&mut self, rows: usize, groups: usize, multi_row_groups: usize) {
-        self.attention_batch_stats.dispatches =
-            self.attention_batch_stats.dispatches.saturating_add(1);
-        self.attention_batch_stats.rows = self.attention_batch_stats.rows.saturating_add(rows);
-        self.attention_batch_stats.groups =
-            self.attention_batch_stats.groups.saturating_add(groups);
-        self.attention_batch_stats.multi_row_groups = self
-            .attention_batch_stats
-            .multi_row_groups
-            .saturating_add(multi_row_groups);
+    /// Returns the host-to-device copies the upload ring enqueued since construction.
+    ///
+    /// The count excludes `write_u32` buffer writes, which copy outside the ring.
+    pub const fn upload_ring_copies(&self) -> usize {
+        self.upload_ring.copy_count()
     }
 
-    fn profile_launches(&mut self, launches: usize) {
-        if let Some(profiler) = &mut self.decode_profiler {
-            profiler.kernel_launches += launches;
-        }
+    /// Returns canonical decode-row attention launch counts since construction.
+    pub const fn decode_row_attention_stats(&self) -> CudaDecodeRowStats {
+        self.decode_row_stats
     }
 
-    fn profile_gemv(&mut self, shape: QuantMatrix) -> Result<(), BackendError> {
-        if let Some(profiler) = &mut self.decode_profiler {
-            let operation = profiler.operations.last_mut().ok_or_else(|| {
-                BackendError::operation("profile GEMV", "missing operation boundary")
-            })?;
-            let slot = operation
-                .gemvs
-                .iter_mut()
-                .find(|slot| slot.is_none())
-                .ok_or_else(|| BackendError::operation("profile GEMV", "too many matrices"))?;
-            *slot = Some(shape);
+    fn record_decode_row_launch(&mut self, shared_tokens: usize) {
+        self.decode_row_stats.dispatches = self.decode_row_stats.dispatches.saturating_add(1);
+        if shared_tokens == 0 {
+            return;
         }
-        Ok(())
+        self.decode_row_stats.shared_dispatches =
+            self.decode_row_stats.shared_dispatches.saturating_add(1);
+        self.decode_row_stats.shared_tokens = self
+            .decode_row_stats
+            .shared_tokens
+            .saturating_add(u64::try_from(shared_tokens).unwrap_or(u64::MAX));
     }
 
     fn take_prepared_input(
@@ -1364,8 +282,11 @@ impl CudaBackend {
         columns: usize,
         input: &CudaBuffer,
     ) -> Result<bool, BackendError> {
-        let identity = input.f32()?.identity();
-        Ok(self.prepared_gemv_inputs.remove(&columns) == Some(identity))
+        let input = input.f32()?;
+        Ok(self
+            .prepared_gemv_inputs
+            .remove(&columns)
+            .is_some_and(|revision| input.matches_revision(&revision)))
     }
 
     fn mark_prepared_input(
@@ -1373,724 +294,109 @@ impl CudaBackend {
         columns: usize,
         input: &CudaBuffer,
     ) -> Result<(), BackendError> {
-        self.prepared_gemv_inputs
-            .insert(columns, input.f32()?.identity());
-        Ok(())
-    }
-
-    fn prepare_prefill_scratch(
-        &mut self,
-        plan: PrefillPlan,
-    ) -> Result<PrefillWorkspace, BackendError> {
-        let can_reuse = self
-            .prefill_scratch
-            .as_ref()
-            .is_some_and(|scratch| scratch.can_reuse(&plan));
-        if can_reuse {
-            match self.grow_prefill_scratch(plan) {
-                Ok(usage) => Ok(usage),
-                Err(failure) if failure.recovery.is_some() => {
-                    self.retry_prefill_scratch(plan, failure)
-                }
-                Err(failure) => Err(failure.error),
-            }
-        } else {
-            self.allocate_prefill_scratch(plan)
+        if let Some(revision) = input.f32()?.revision() {
+            self.prepared_gemv_inputs.insert(columns, revision);
         }
-    }
-
-    fn validate_prefill_numerics(&self, plan: PrefillPlan) -> Result<(), BackendError> {
-        if plan.numerics() == PrefillNumerics::DecodeEquivalent
-            && !self.decode_equivalent_prefill_supported()
-        {
-            return Err(BackendError::operation(
-                "prepare decode-equivalent prefill",
-                "the CUDA backend does not support decode-equivalent prefill",
-            ));
-        }
-        Ok(())
-    }
-
-    fn grow_prefill_scratch(
-        &mut self,
-        plan: PrefillPlan,
-    ) -> std::result::Result<PrefillWorkspace, PrefillGrowthFailure> {
-        let scratch = self
-            .prefill_scratch
-            .as_mut()
-            .ok_or_else(|| PrefillGrowthFailure {
-                error: BackendError::operation("reuse prefill workspace", "scratch is missing"),
-                recovery: None,
-            })?;
-        if let Err(error) = scratch.ensure_capacity(&self.context, plan) {
-            return Err(PrefillGrowthFailure {
-                recovery: prefill_growth_recovery(&error),
-                error: cuda_error("grow prefill workspace", error),
-            });
-        }
-        Ok(scratch.usage())
-    }
-
-    fn retry_prefill_scratch(
-        &mut self,
-        plan: PrefillPlan,
-        failure: PrefillGrowthFailure,
-    ) -> Result<PrefillWorkspace, BackendError> {
-        let growth_error = failure.error.to_string();
-        // Only prefill scratch is cleared. Session buffers stay live for the retry.
-        self.stream.synchronize().map_err(|error| {
-            BackendError::operation(
-                "retry prefill workspace",
-                format!("{growth_error}; fence failed: {error}"),
-            )
-        })?;
-        if failure.recovery == Some(PrefillGrowthRecovery::RuntimeAllocation) {
-            clear_cuda_last_error();
-        }
-        self.allocate_prefill_scratch(plan)
-            .map_err(|error| match error {
-                BackendError::Memory(_) => error,
-                error => BackendError::operation(
-                    "retry prefill workspace",
-                    format!("{growth_error}; allocation failed: {error}"),
-                ),
-            })
-    }
-
-    fn arm_span_error(&mut self, max_context: usize) {
-        self.span_error_max_context = Some(max_context);
-        if self.graph_capture_active {
-            self.decode_graph_span_max_context = Some(max_context);
-        }
-    }
-
-    fn ensure_span_execution_allowed(&self) -> Result<(), BackendError> {
-        if self.graph_preflight_active {
-            return Err(BackendError::operation(
-                "execute KV span operation",
-                "descriptor preflight is active",
-            ));
-        }
-        Ok(())
-    }
-
-    fn retain_graph_buffer_owners(&mut self, buffers: &[&CudaBuffer]) -> Result<(), BackendError> {
-        self.validate_graph_buffer_devices(buffers)?;
-        let new_count = self.count_new_buffer_owners(buffers)?;
-        self.reserve_graph_owner_capacity(new_count)?;
-        for buffer in buffers {
-            self.push_graph_owner(buffer.graph_keepalive());
-        }
-        Ok(())
-    }
-
-    fn validate_graph_buffer_devices(&self, buffers: &[&CudaBuffer]) -> Result<(), BackendError> {
-        for buffer in buffers {
-            if cuda_storage_device(&buffer.storage) != self.context.device() {
-                return Err(BackendError::operation(
-                    "retain decode graph buffers",
-                    "buffer uses a different CUDA device",
-                ));
-            }
-        }
-        Ok(())
-    }
-
-    fn count_new_buffer_owners(&self, buffers: &[&CudaBuffer]) -> Result<usize, BackendError> {
-        let mut new_count = 0_usize;
-        for (index, buffer) in buffers.iter().enumerate() {
-            let candidate = buffer.graph_keepalive();
-            if self.graph_owner_is_pending(&candidate)
-                || Self::buffer_owner_precedes(buffers, index, &candidate)
-            {
-                continue;
-            }
-            new_count = new_count.checked_add(1).ok_or(BackendError::SizeOverflow {
-                field: "decode graph buffer owners",
-            })?;
-        }
-        Ok(new_count)
-    }
-
-    fn buffer_owner_precedes(
-        buffers: &[&CudaBuffer],
-        index: usize,
-        candidate: &DeviceAllocationKeepalive,
-    ) -> bool {
-        buffers[..index]
-            .iter()
-            .map(|buffer| buffer.graph_keepalive())
-            .any(|owner| owner.same_allocation(candidate))
-    }
-
-    fn graph_owner_is_pending(&self, candidate: &DeviceAllocationKeepalive) -> bool {
-        self.pending_graph_buffer_owners
-            .iter()
-            .any(|owner| owner.same_allocation(candidate))
-    }
-
-    fn reserve_graph_owner_capacity(&mut self, new_count: usize) -> Result<(), BackendError> {
-        let additional =
-            Self::graph_owner_reservation(self.pending_graph_buffer_owners.len(), new_count)?;
-        if additional > 0 {
-            self.pending_graph_buffer_owners
-                .try_reserve_exact(additional)
-                .map_err(|error| BackendError::operation("retain decode graph buffers", error))?;
-        }
-        Ok(())
-    }
-
-    fn graph_owner_reservation(
-        current_len: usize,
-        new_count: usize,
-    ) -> Result<usize, BackendError> {
-        let total = current_len
-            .checked_add(new_count)
-            .ok_or(BackendError::SizeOverflow {
-                field: "decode graph buffer owners",
-            })?;
-        if total > MAX_DECODE_GRAPH_BUFFERS {
-            return Err(Self::graph_owner_limit_error());
-        }
-        Ok(total.saturating_sub(current_len))
-    }
-
-    fn push_graph_owner(&mut self, candidate: DeviceAllocationKeepalive) {
-        if !self.graph_owner_is_pending(&candidate) {
-            self.pending_graph_buffer_owners.push(candidate);
-        }
-    }
-
-    fn stage_graph_owner<T, F>(
-        pending: &[T],
-        candidates: &mut [Option<T>; MAX_DECODE_GRAPH_BUFFERS],
-        count: &mut usize,
-        candidate: T,
-        same: F,
-    ) -> bool
-    where
-        F: Fn(&T, &T) -> bool + Copy,
-    {
-        if pending.iter().any(|owner| same(owner, &candidate))
-            || candidates[..*count]
-                .iter()
-                .flatten()
-                .any(|owner| same(owner, &candidate))
-        {
-            return false;
-        }
-        if pending.len() >= MAX_DECODE_GRAPH_BUFFERS
-            || *count >= MAX_DECODE_GRAPH_BUFFERS - pending.len()
-        {
-            return true;
-        }
-        candidates[*count] = Some(candidate);
-        *count += 1;
-        false
-    }
-
-    fn stage_backend_graph_dependencies(
-        &self,
-        candidates: &mut [Option<DeviceAllocationKeepalive>; MAX_DECODE_GRAPH_BUFFERS],
-        count: &mut usize,
-    ) -> Result<(), BackendError> {
-        self.stage_gemv_graph_dependencies(candidates, count)?;
-        self.stage_attention_graph_dependencies(candidates, count)?;
-        self.stage_rope_graph_dependencies(candidates, count)?;
-        self.stage_argmax_graph_dependencies(candidates, count)?;
-        let pending = self.pending_graph_buffer_owners.as_slice();
-        if Self::stage_graph_owner(
-            pending,
-            candidates,
-            count,
-            self.span_error.keepalive(),
-            DeviceAllocationKeepalive::same_allocation,
-        ) {
-            return Err(Self::graph_owner_limit_error());
-        }
-        Ok(())
-    }
-
-    fn stage_gemv_graph_dependencies(
-        &self,
-        candidates: &mut [Option<DeviceAllocationKeepalive>; MAX_DECODE_GRAPH_BUFFERS],
-        count: &mut usize,
-    ) -> Result<(), BackendError> {
-        let pending = self.pending_graph_buffer_owners.as_slice();
-        let mut limit = false;
-        for scratch in self.gemv_scratch.values() {
-            scratch.for_each_graph_owner(|owner| {
-                if !limit {
-                    limit = Self::stage_graph_owner(
-                        pending,
-                        candidates,
-                        count,
-                        owner,
-                        DeviceAllocationKeepalive::same_allocation,
-                    );
-                }
-            });
-            if limit {
-                return Err(Self::graph_owner_limit_error());
-            }
-        }
-        Ok(())
-    }
-
-    fn stage_attention_graph_dependencies(
-        &self,
-        candidates: &mut [Option<DeviceAllocationKeepalive>; MAX_DECODE_GRAPH_BUFFERS],
-        count: &mut usize,
-    ) -> Result<(), BackendError> {
-        let pending = self.pending_graph_buffer_owners.as_slice();
-        let mut limit = false;
-        for scratch in self.attention_scratch.values() {
-            scratch.for_each_graph_owner(|owner| {
-                if !limit {
-                    limit = Self::stage_graph_owner(
-                        pending,
-                        candidates,
-                        count,
-                        owner,
-                        DeviceAllocationKeepalive::same_allocation,
-                    );
-                }
-            });
-            if limit {
-                return Err(Self::graph_owner_limit_error());
-            }
-        }
-        Ok(())
-    }
-
-    fn stage_rope_graph_dependencies(
-        &self,
-        candidates: &mut [Option<DeviceAllocationKeepalive>; MAX_DECODE_GRAPH_BUFFERS],
-        count: &mut usize,
-    ) -> Result<(), BackendError> {
-        let Some(scratch) = self.rope_scratch.as_ref() else {
-            return Ok(());
-        };
-        let pending = self.pending_graph_buffer_owners.as_slice();
-        let mut limit = false;
-        scratch.for_each_graph_owner(|owner| {
-            if !limit {
-                limit = Self::stage_graph_owner(
-                    pending,
-                    candidates,
-                    count,
-                    owner,
-                    DeviceAllocationKeepalive::same_allocation,
-                );
-            }
-        });
-        if limit {
-            return Err(Self::graph_owner_limit_error());
-        }
-        Ok(())
-    }
-
-    fn stage_argmax_graph_dependencies(
-        &self,
-        candidates: &mut [Option<DeviceAllocationKeepalive>; MAX_DECODE_GRAPH_BUFFERS],
-        count: &mut usize,
-    ) -> Result<(), BackendError> {
-        let pending = self.pending_graph_buffer_owners.as_slice();
-        let mut limit = false;
-        for scratch in self.argmax_scratch.values() {
-            scratch.for_each_graph_owner(|owner| {
-                if !limit {
-                    limit = Self::stage_graph_owner(
-                        pending,
-                        candidates,
-                        count,
-                        owner,
-                        DeviceAllocationKeepalive::same_allocation,
-                    );
-                }
-            });
-            if limit {
-                return Err(Self::graph_owner_limit_error());
-            }
-        }
-        Ok(())
-    }
-
-    fn retain_backend_graph_dependencies(&mut self) -> Result<(), BackendError> {
-        let mut candidates = std::array::from_fn(|_| None);
-        let mut count = 0;
-        self.stage_backend_graph_dependencies(&mut candidates, &mut count)?;
-        self.reserve_graph_owner_capacity(count)?;
-        for candidate in candidates.iter_mut().take(count) {
-            if let Some(candidate) = candidate.take() {
-                self.pending_graph_buffer_owners.push(candidate);
-            }
-        }
-        Ok(())
-    }
-
-    fn graph_owner_limit_error() -> BackendError {
-        BackendError::operation(
-            "retain decode graph buffers",
-            "captured buffer retention limit reached",
-        )
-    }
-
-    fn enqueue_span_error(
-        &mut self,
-        status: &mut [u32; SPAN_ERROR_WORDS],
-    ) -> Result<bool, BackendError> {
-        if self.span_error_max_context.is_none() {
-            return Ok(false);
-        }
-        self.span_error
-            .copy_to_async(&self.stream, status)
-            .map_err(|error| cuda_error("read CUDA span error state", error))?;
-        Ok(true)
-    }
-
-    fn finish_span_error(&mut self, status: [u32; SPAN_ERROR_WORDS]) -> Result<(), BackendError> {
-        let Some(max_context) = self.span_error_max_context else {
-            return Ok(());
-        };
-        if status[0] == 0 {
-            self.span_error_max_context = None;
-            return Ok(());
-        }
-        self.span_error
-            .copy_from(&[0_u32; SPAN_ERROR_WORDS])
-            .map_err(|error| cuda_error("clear CUDA span error state", error))?;
-        self.span_error_max_context = None;
-        Err(span_error_from_status(status, max_context))
-    }
-
-    fn check_span_error(&mut self) -> Result<(), BackendError> {
-        let mut status = [0_u32; SPAN_ERROR_WORDS];
-        if !self.enqueue_span_error(&mut status)? {
-            return Ok(());
-        }
-        self.stream
-            .synchronize()
-            .map_err(|error| cuda_error("finish CUDA span error read", error))?;
-        self.finish_span_error(status)
-    }
-
-    fn clear_span_error(&mut self) -> Result<(), BackendError> {
-        self.span_error
-            .copy_from(&[0_u32; SPAN_ERROR_WORDS])
-            .map_err(|error| cuda_error("clear CUDA span error state", error))?;
-        self.span_error_max_context = None;
-        Ok(())
-    }
-
-    fn allocate_prefill_scratch(
-        &mut self,
-        plan: PrefillPlan,
-    ) -> Result<PrefillWorkspace, BackendError> {
-        self.prefill_scratch = None;
-        let scratch = PrefillScratch::new(&self.context, plan)
-            .map_err(|error| cuda_error("allocate prefill workspace", error))?;
-        let usage = scratch.usage();
-        self.prefill_scratch = Some(scratch);
-        Ok(usage)
-    }
-
-    fn prepare_batch_decode_workspace(
-        &mut self,
-        rows: &[AttentionDecodeRow<'_, CudaBuffer>],
-        allow_shared_reads: bool,
-    ) -> Result<(), BackendError> {
-        let (plan, _) = build_batch_decode_plan(rows, self.context.device(), allow_shared_reads)?;
-        if self.batch_workspace_index(&plan).is_some() {
-            return Ok(());
-        }
-        if self.graph_capture_active {
-            return Err(BackendError::operation(
-                "prepare batched attention",
-                "graph capture requires the prepared batch layout",
-            ));
-        }
-        self.install_batch_workspace(plan)
-    }
-
-    fn batch_workspace_index(&self, plan: &BatchDecodeHostPlan) -> Option<usize> {
-        self.batch_decode_workspaces
-            .iter()
-            .position(|workspace| workspace.matches(plan))
-    }
-
-    fn fence_batch_workspace(&self) -> Result<(), BackendError> {
-        self.stream
-            .synchronize()
-            .map_err(|error| cuda_error("fence batch attention workspace", error))
-    }
-
-    fn install_batch_workspace(&mut self, plan: BatchDecodeHostPlan) -> Result<(), BackendError> {
-        if self.batch_decode_workspaces.len() == MAX_BATCH_DECODE_WORKSPACES {
-            return Err(BackendError::operation(
-                "prepare batched attention",
-                "batch workspace retention limit reached",
-            ));
-        }
-        self.fence_batch_workspace()?;
-        self.batch_decode_workspaces
-            .push(BatchDecodeWorkspace::new(&self.context, plan)?);
-        Ok(())
-    }
-
-    fn batch_decode_workspace(
-        &self,
-        rows: &[AttentionDecodeRow<'_, CudaBuffer>],
-        allow_shared_reads: bool,
-    ) -> Result<(AttentionShape, &BatchDecodeWorkspace), BackendError> {
-        let (plan, shape) =
-            build_batch_decode_plan(rows, self.context.device(), allow_shared_reads)?;
-        let index = self.batch_workspace_index(&plan).ok_or_else(|| {
-            BackendError::operation(
-                "run batched attention",
-                "batch attention workspace is not prepared",
-            )
-        })?;
-        let workspace = self.batch_decode_workspaces.get(index).ok_or_else(|| {
-            BackendError::operation(
-                "run batched attention",
-                "batch attention workspace disappeared after preflight",
-            )
-        })?;
-        Ok((shape, workspace))
-    }
-
-    fn retain_span_table(
-        &mut self,
-        descriptors: &[KvSpanDescriptor],
-        allocations: &[KvSpanAllocation],
-        owners: &[KvSpanOwners],
-    ) -> Result<usize, BackendError> {
-        self.validate_span_table_devices(allocations)?;
-        if self.graph_capture_active {
-            return self.graph_span_table_index(descriptors, allocations);
-        }
-        if self.graph_preflight_active {
-            if let Some(index) = self
-                .pending_graph_span_tables
-                .iter()
-                .position(|table| table.matches(descriptors, allocations))
-            {
-                return Ok(index);
-            }
-            return self.allocate_pending_graph_span_table(descriptors, allocations, owners);
-        }
-        if let Some(index) = self
-            .eager_span_tables
-            .iter()
-            .position(|table| table.matches(descriptors, allocations))
-        {
-            return Ok(index);
-        }
-        self.allocate_eager_span_table(descriptors, allocations, owners)
-    }
-
-    fn validate_span_table_devices(
-        &self,
-        allocations: &[KvSpanAllocation],
-    ) -> Result<(), BackendError> {
-        if allocations
-            .iter()
-            .any(|allocation| allocation.device != self.context.device())
-        {
-            return Err(BackendError::operation(
-                "retain KV span table",
-                "KV buffers use a different CUDA device",
-            ));
-        }
-        Ok(())
-    }
-
-    fn graph_span_table_index(
-        &self,
-        descriptors: &[KvSpanDescriptor],
-        allocations: &[KvSpanAllocation],
-    ) -> Result<usize, BackendError> {
-        self.graph_span_tables
-            .iter()
-            .position(|table| table.matches(descriptors, allocations))
-            .ok_or_else(|| {
-                BackendError::operation(
-                    "retain KV span table",
-                    "span table was not prepared before graph capture",
-                )
-            })
-    }
-
-    fn allocate_eager_span_table(
-        &mut self,
-        descriptors: &[KvSpanDescriptor],
-        allocations: &[KvSpanAllocation],
-        owners: &[KvSpanOwners],
-    ) -> Result<usize, BackendError> {
-        if self.eager_span_tables.len() >= MAX_EAGER_SPAN_TABLES {
-            self.stream
-                .synchronize()
-                .map_err(|error| cuda_error("retire KV span tables", error))?;
-            self.eager_span_tables.clear();
-        }
-        let table = KvSpanTable::new(&self.context, descriptors, allocations, owners)
-            .map_err(|error| cuda_error("allocate KV span table", error))?;
-        self.eager_span_tables.push(table);
-        Ok(self.eager_span_tables.len() - 1)
-    }
-
-    fn allocate_pending_graph_span_table(
-        &mut self,
-        descriptors: &[KvSpanDescriptor],
-        allocations: &[KvSpanAllocation],
-        owners: &[KvSpanOwners],
-    ) -> Result<usize, BackendError> {
-        if self.pending_graph_span_tables.len() >= MAX_GRAPH_SPAN_TABLES {
-            return Err(BackendError::operation(
-                "prepare decode graph",
-                "descriptor table retention limit reached",
-            ));
-        }
-        let table = KvSpanTable::new(&self.context, descriptors, allocations, owners)
-            .map_err(|error| cuda_error("allocate KV graph span table", error))?;
-        self.pending_graph_span_tables.push(table);
-        Ok(self.pending_graph_span_tables.len() - 1)
-    }
-
-    fn retain_span_table_input(&mut self, input: &SpanTableInput) -> Result<usize, BackendError> {
-        self.retain_span_table(&input.descriptors, &input.allocations, &input.owners)
-    }
-
-    fn has_retained_span_table(&self, input: &SpanTableInput) -> bool {
-        if self.graph_preflight_active {
-            return self
-                .pending_graph_span_tables
-                .iter()
-                .any(|table| table.matches(&input.descriptors, &input.allocations));
-        }
-        self.eager_span_tables
-            .iter()
-            .chain(&self.graph_span_tables)
-            .any(|table| table.matches(&input.descriptors, &input.allocations))
-    }
-
-    fn retained_span_table(
-        &self,
-        table_index: usize,
-    ) -> Result<&DeviceBuffer<KvSpanDescriptor>, BackendError> {
-        let tables = if self.graph_capture_active {
-            &self.graph_span_tables
-        } else {
-            &self.eager_span_tables
-        };
-        tables
-            .get(table_index)
-            .map(KvSpanTable::device)
-            .ok_or_else(|| BackendError::operation("find retained KV span table", "missing entry"))
-    }
-
-    fn validate_graph_table_count(&self, staged_tables: bool) -> Result<(), BackendError> {
-        let table_count = if staged_tables {
-            self.pending_graph_span_tables.len()
-        } else {
-            self.eager_span_tables.len()
-        };
-        if table_count > MAX_GRAPH_SPAN_TABLES {
-            return Err(BackendError::operation(
-                "prepare decode graph",
-                "descriptor table retention limit reached",
-            ));
-        }
-        Ok(())
-    }
-
-    fn retire_decode_graph(&mut self) -> Result<(), BackendError> {
-        if self.decode_graph.is_some() || !self.graph_span_tables.is_empty() {
-            self.stream
-                .synchronize()
-                .map_err(|error| cuda_error("prepare decode graph replacement", error))?;
-        }
-        if self.decode_graph.take().is_some() {
-            self.untracked.graph_objects = self
-                .untracked
-                .graph_objects
-                .checked_sub(1)
-                .expect("graph object count underflow");
-        }
-        self.graph_span_tables.clear();
-        self.decode_graph_span_max_context = None;
-        Ok(())
-    }
-
-    fn stage_decode_graph_tables(&mut self, staged_tables: bool) {
-        if staged_tables {
-            self.eager_span_tables.clear();
-            self.graph_span_tables = std::mem::take(&mut self.pending_graph_span_tables);
-        } else {
-            self.graph_span_tables = std::mem::take(&mut self.eager_span_tables);
-        }
-    }
-
-    fn start_graph_capture(&mut self) -> Result<(), BackendError> {
-        self.graph_capture_active = true;
-        match self.stream.begin_graph_capture() {
-            Ok(()) => Ok(()),
-            Err(error) => {
-                self.graph_capture_active = false;
-                self.capture_graph_buffer_owners.clear();
-                self.eager_span_tables = std::mem::take(&mut self.graph_span_tables);
-                Err(cuda_error("begin decode graph", error))
-            }
-        }
-    }
-
-    fn retire_eager_decode_workspaces(&mut self) {
-        self.eager_span_tables.clear();
-        self.batch_decode_workspaces.clear();
-    }
-
-    fn dispatch_native_attention_decode_batch(
-        &mut self,
-        rows: &mut [AttentionDecodeRow<'_, CudaBuffer>],
-    ) -> Result<(), BackendError> {
-        let view_rows = rows
-            .iter_mut()
-            .map(|row| AttentionDecodeRow {
-                query: row.query,
-                cache: row.cache,
-                output: row.output,
-                shape: row.shape,
-                position: row.position,
-            })
-            .collect::<Vec<_>>();
-        let (shape, workspace) =
-            self.batch_decode_workspace(&view_rows, self.attention_batch_path.uses_shared_reads())?;
-        let cuda_shape = attention_shape(shape)?;
-        attention_decode_batch_spans_f16(
-            &self.stream,
-            &workspace.rows,
-            &workspace.spans,
-            &workspace.row_ids,
-            &workspace.groups,
-            cuda_shape,
-            BATCH_DECODE_TILE_TOKENS,
-            self.attention_batch_path.fixed_reduction(),
-        )
-        .map_err(|error| cuda_error("launch batched span attention", error))?;
-        let multi_row_groups = workspace
-            .host_groups
-            .iter()
-            .filter(|group| group.row_count > 1)
-            .count();
-        self.record_batch_dispatch(rows.len(), workspace.host_groups.len(), multi_row_groups);
-        self.profile_launches(1);
         Ok(())
     }
 }
 
 impl Backend for CudaBackend {
     type Buffer = CudaBuffer;
+
+    fn row_workspace_bytes(&self, plan: RowWorkspacePlan) -> Result<usize, BackendError> {
+        let bytes = self
+            .hybrid_row_workspace_bytes(plan)?
+            .checked_add(self.attention_row_workspace_bytes(plan)?)
+            .ok_or(BackendError::SizeOverflow {
+                field: "row workspace bytes",
+            })?;
+        bytes
+            .checked_add(hybrid_readback_bytes(plan.rows.get())?)
+            .ok_or(BackendError::SizeOverflow {
+                field: "row workspace bytes",
+            })
+    }
+
+    fn prepare_row_workspace(&mut self, plan: RowWorkspacePlan) -> Result<(), BackendError> {
+        self.ensure_hybrid_readback(plan.rows.get())?;
+        self.prepare_hybrid_row_workspace(plan)?;
+        self.prepare_attention_row_workspace(plan)
+    }
+
+    fn recurrent_rows(
+        &mut self,
+        inputs: RecurrentRowInputs<'_, Self::Buffer>,
+        sequences: &mut [RecurrentRows<'_, Self::Buffer>],
+        output: RowsMut<'_, Self::Buffer>,
+        slab: RecurrentSlabLayout,
+        layout: HeadLayout,
+    ) -> Result<(), BackendError> {
+        CudaBackend::recurrent_rows(self, inputs, sequences, output, slab, layout)
+    }
+
+    fn head_norm_rope_rows(
+        &mut self,
+        input: Rows<'_, Self::Buffer>,
+        weights: &Self::Buffer,
+        output: RowsMut<'_, Self::Buffer>,
+        shape: HeadNormRopeShape,
+        positions: RowPositions<'_, Self::Buffer>,
+    ) -> Result<(), BackendError> {
+        CudaBackend::head_norm_rope_rows(self, input, weights, output, shape, positions)
+    }
+
+    fn rms_norm_rows_q8(
+        &mut self,
+        input: Rows<'_, Self::Buffer>,
+        weight: &Self::Buffer,
+        output: RowsMut<'_, Self::Buffer>,
+        epsilon: f32,
+    ) -> Result<(), BackendError> {
+        CudaBackend::rms_norm_rows_q8(self, input, weight, output, epsilon)
+    }
+
+    fn attention_decode_rows(
+        &mut self,
+        batch: DecodeRows<'_, Self::Buffer>,
+    ) -> Result<(), BackendError> {
+        CudaBackend::attention_decode_rows(self, batch)
+    }
+
+    fn kv_append_rows(
+        &mut self,
+        batch: KvAppendRows<'_, '_, Self::Buffer>,
+    ) -> Result<(), BackendError> {
+        CudaBackend::kv_append_rows(self, batch)
+    }
+
+    fn argmax_rows(
+        &mut self,
+        input: Rows<'_, Self::Buffer>,
+        output: &mut Self::Buffer,
+        output_offset: usize,
+    ) -> Result<(), BackendError> {
+        CudaBackend::argmax_rows(self, input, output, output_offset)
+    }
+
+    fn sample_rows(
+        &mut self,
+        logits: Rows<'_, Self::Buffer>,
+        rows: &[leone::SampleRow<'_>],
+        output: &mut Self::Buffer,
+        output_offset: usize,
+    ) -> Result<(), BackendError> {
+        sampler::sample_rows(self, logits, rows, output, output_offset)
+    }
+
+    fn logit_digest_rows(
+        &mut self,
+        logits: Rows<'_, Self::Buffer>,
+        output: &mut Self::Buffer,
+        output_offset: usize,
+    ) -> Result<(), BackendError> {
+        CudaBackend::logit_digest_rows(self, logits, output, output_offset)
+    }
 
     fn name(&self) -> &'static str {
         "cuda"
@@ -2101,7 +407,7 @@ impl Backend for CudaBackend {
     }
 
     fn max_batch_size(&self) -> NonZeroUsize {
-        NonZeroUsize::new(self.attention_batch_path.max_batch_size())
+        NonZeroUsize::new(max_batch_size_for(self.attention_batch_path))
             .expect("CUDA batch size is nonzero")
     }
 
@@ -2113,8 +419,37 @@ impl Backend for CudaBackend {
             .with_untracked(self.untracked)
     }
 
+    fn allocation_context(&mut self) -> Result<&mut leone::AllocationContext, BackendError> {
+        Ok(self.context.allocation_context())
+    }
+
+    fn device_to_host_transfers(&self) -> u64 {
+        self.context.device_to_host_transfers()
+    }
+
     fn memory_tracker_root(&self) -> MemoryTrackerRoot {
         self.context.memory_tracker_root()
+    }
+
+    fn memory_topology(&self) -> MemoryTopology {
+        MemoryTopology::Discrete
+    }
+
+    fn validate_buffer_owner(&self, buffer: &Self::Buffer) -> Result<(), BackendError> {
+        let owned = match &buffer.storage {
+            CudaStorage::Bytes(buffer) => buffer.belongs_to(&self.context),
+            CudaStorage::F16(buffer) => buffer.belongs_to(&self.context),
+            CudaStorage::F32(buffer) => buffer.belongs_to(&self.context),
+            CudaStorage::U32(buffer) => buffer.belongs_to(&self.context),
+        };
+        if owned {
+            Ok(())
+        } else {
+            Err(BackendError::operation(
+                "validate buffer owner",
+                "buffer belongs to another backend",
+            ))
+        }
     }
 
     fn classify_buffer(
@@ -2136,6 +471,10 @@ impl Backend for CudaBackend {
         self.context
             .set_memory_budget(budget)
             .map_err(|error| cuda_error("set memory budget", error))
+    }
+
+    fn hybrid_prefill_supported(&self) -> bool {
+        true
     }
 
     fn prefill_method(&self) -> PrefillMethod {
@@ -2206,10 +545,6 @@ impl Backend for CudaBackend {
         }
     }
 
-    fn allocate(&mut self, layout: BufferLayout) -> Result<Self::Buffer, BackendError> {
-        self.allocate_classified(layout, MemoryClass::ContractBuffer)
-    }
-
     fn allocate_classified(
         &mut self,
         layout: BufferLayout,
@@ -2242,19 +577,18 @@ impl Backend for CudaBackend {
         Ok(destination)
     }
 
+    fn buffer_layout(&self, buffer: &Self::Buffer) -> BufferLayout {
+        buffer.layout
+    }
+
     fn download_buffer(&mut self, source: &Self::Buffer) -> Result<BufferSnapshot, BackendError> {
         // The synchronous copy uses CUDA's default stream. Fence Leone's
         // nonblocking stream first so queued device writes reach the snapshot.
-        self.stream
-            .synchronize()
-            .map_err(|error| cuda_error("synchronize before download", error))?;
+        self.finish_device_work("synchronize before download")?;
         let bytes = download_storage(&source.storage, source.layout)?;
-        self.check_span_error()?;
-        BufferSnapshot::new(source.layout, bytes)
-    }
-
-    fn restore_buffer(&mut self, source: &BufferSnapshot) -> Result<Self::Buffer, BackendError> {
-        self.restore_buffer_classified(source, MemoryClass::ContractBuffer)
+        let snapshot = BufferSnapshot::new(source.layout, bytes)?;
+        self.context.record_device_to_host_transfer();
+        Ok(snapshot)
     }
 
     fn restore_buffer_classified(
@@ -2288,67 +622,181 @@ impl Backend for CudaBackend {
     }
 
     fn read_u32(&mut self, buffer: &Self::Buffer, values: &mut [u32]) -> Result<(), BackendError> {
+        let expected = buffer.layout.elements();
+        if values.len() != expected {
+            return Err(BackendError::SizeMismatch {
+                name: "u32 read",
+                expected,
+                actual: values.len(),
+            });
+        }
+        self.read_u32_at(buffer, 0, values)
+    }
+
+    fn read_u32_at(
+        &mut self,
+        buffer: &Self::Buffer,
+        offset: usize,
+        values: &mut [u32],
+    ) -> Result<(), BackendError> {
+        validate_u32_read_range(buffer, offset, values.len())?;
         if let Some(profiler) = &mut self.decode_profiler {
             profiler.d2h_copies += 1;
         }
-        buffer
-            .u32()?
-            .copy_to_async(&self.stream, values)
-            .map_err(|error| cuda_error("enqueue u32 read", error))?;
-        let mut span_status = [0_u32; SPAN_ERROR_WORDS];
-        let check_span = self.enqueue_span_error(&mut span_status)?;
-        if let Some(profiler) = &mut self.decode_profiler {
-            profiler.stream_synchronizations += 1;
-        }
-        self.stream
-            .synchronize()
-            .map_err(|error| cuda_error("finish u32 read", error))?;
-        if check_span {
-            self.finish_span_error(span_status)
-        } else {
-            Ok(())
-        }
+        let source = buffer.u32()?;
+        self.read_u32_range(source, offset, values)
     }
 
     fn read_f16(&mut self, buffer: &Self::Buffer, values: &mut [u16]) -> Result<(), BackendError> {
+        self.finish_device_work("finish f16 read")?;
         buffer
             .f16()?
-            .copy_to_async(&self.stream, values)
-            .map_err(|error| cuda_error("enqueue f16 read", error))?;
-        let mut span_status = [0_u32; SPAN_ERROR_WORDS];
-        let check_span = self.enqueue_span_error(&mut span_status)?;
-        self.stream
-            .synchronize()
-            .map_err(|error| cuda_error("finish f16 read", error))?;
-        if check_span {
-            self.finish_span_error(span_status)
-        } else {
-            Ok(())
-        }
+            .copy_to(values)
+            .map_err(|error| cuda_error("copy f16 read", error))?;
+        self.context.record_device_to_host_transfer();
+        Ok(())
     }
 
     fn read_f32(&mut self, buffer: &Self::Buffer, values: &mut [f32]) -> Result<(), BackendError> {
         if let Some(profiler) = &mut self.decode_profiler {
             profiler.d2h_copies += 1;
         }
+        self.finish_device_work("finish f32 read")?;
         buffer
             .f32()?
-            .copy_to_async(&self.stream, values)
-            .map_err(|error| cuda_error("enqueue f32 read", error))?;
-        let mut span_status = [0_u32; SPAN_ERROR_WORDS];
-        let check_span = self.enqueue_span_error(&mut span_status)?;
-        if let Some(profiler) = &mut self.decode_profiler {
-            profiler.stream_synchronizations += 1;
-        }
-        self.stream
-            .synchronize()
-            .map_err(|error| cuda_error("finish f32 read", error))?;
-        self.retire_eager_decode_workspaces();
-        if check_span {
-            self.finish_span_error(span_status)
-        } else {
-            Ok(())
-        }
+            .copy_to(values)
+            .map_err(|error| cuda_error("copy f32 read", error))?;
+        self.context.record_device_to_host_transfer();
+        Ok(())
+    }
+
+    fn hybrid_activation_supported(&self) -> bool {
+        true
+    }
+
+    fn draft_primitives_supported(&self) -> bool {
+        true
+    }
+
+    fn dense_project(
+        &mut self,
+        plan: &leone::backend::DraftExecutionPlan<Self::Buffer>,
+        weights: &Self::Buffer,
+        input: &Self::Buffer,
+        output: &mut Self::Buffer,
+        shape: leone::backend::DenseProjection,
+    ) -> Result<(), BackendError> {
+        draft::dense_project(self, plan, weights, input, output, shape)
+    }
+
+    fn copy_f32_rows(
+        &mut self,
+        source: &Self::Buffer,
+        destination: &mut Self::Buffer,
+        copy: leone::backend::F32RowCopy,
+    ) -> Result<(), BackendError> {
+        self.profile_launches(1);
+        crate::cuda::draft::copy_rows(&self.stream, source.f32()?, destination.f32_mut()?, copy)
+            .map_err(|error| cuda_error("copy FP32 rows", error))
+    }
+
+    fn block_attention(
+        &mut self,
+        plan: &leone::backend::DraftExecutionPlan<Self::Buffer>,
+        input: leone::backend::BlockAttentionInputs<'_, Self::Buffer>,
+        output: &mut Self::Buffer,
+        shape: leone::backend::BlockAttentionShape,
+    ) -> Result<(), BackendError> {
+        draft::block_attention(self, plan, input, output, shape)
+    }
+
+    fn prepare_draft_execution(
+        &mut self,
+        spec: leone::backend::DraftExecutionSpec,
+    ) -> Result<leone::backend::DraftExecutionPlan<Self::Buffer>, BackendError> {
+        draft::prepare(self, spec)
+    }
+
+    fn draft_rope(
+        &mut self,
+        values: &mut Self::Buffer,
+        plan: &leone::backend::DraftExecutionPlan<Self::Buffer>,
+        batch: leone::backend::DraftRotaryBatch,
+    ) -> Result<(), BackendError> {
+        draft::rotary(self, values, plan, batch)
+    }
+
+    fn hybrid_attention_supported(
+        &self,
+        shape: AttentionShape,
+        dtype: leone::KvCacheDtype,
+    ) -> bool {
+        let layout: fn(usize) -> Result<BufferLayout, BackendError> = match dtype {
+            leone::KvCacheDtype::F32 => BufferLayout::f32,
+            leone::KvCacheDtype::F16 => BufferLayout::f16,
+            leone::KvCacheDtype::Q8 => BufferLayout::q8_kv,
+        };
+        attention_shape(shape).is_ok()
+            && shape.cache_elements().and_then(layout).is_ok()
+            && (dtype != leone::KvCacheDtype::Q8 || shape.head_dim().is_multiple_of(32))
+    }
+
+    fn split_query_gate(
+        &mut self,
+        input: &Self::Buffer,
+        query: &mut Self::Buffer,
+        gate: &mut Self::Buffer,
+        shape: leone::backend::QueryGateShape,
+    ) -> Result<(), BackendError> {
+        CudaBackend::split_query_gate(self, input, query, gate, shape)
+    }
+
+    fn sigmoid_gate(
+        &mut self,
+        input: &Self::Buffer,
+        gate: &Self::Buffer,
+        output: &mut Self::Buffer,
+        shape: VectorShape,
+    ) -> Result<(), BackendError> {
+        CudaBackend::sigmoid_gate(self, input, gate, output, shape)
+    }
+
+    fn head_norm_rope(
+        &mut self,
+        input: &Self::Buffer,
+        weights: &Self::Buffer,
+        output: &mut Self::Buffer,
+        shape: leone::backend::HeadNormRopeShape,
+        position: leone::backend::MropePosition<'_, Self::Buffer>,
+    ) -> Result<(), BackendError> {
+        CudaBackend::head_norm_rope(self, input, weights, output, shape, position)
+    }
+
+    fn gated_rms_norm(
+        &mut self,
+        input: &Self::Buffer,
+        gate: &Self::Buffer,
+        weights: &Self::Buffer,
+        output: &mut Self::Buffer,
+        shape: VectorShape,
+        epsilon: f32,
+    ) -> Result<(), BackendError> {
+        CudaBackend::gated_rms_norm(self, input, gate, weights, output, shape, epsilon)
+    }
+
+    fn recurrent_supported(&self) -> bool {
+        true
+    }
+
+    fn quantized_gemv_supported(&self, format: QuantFormat) -> bool {
+        matches!(
+            format,
+            QuantFormat::Q4K | QuantFormat::Q6K | QuantFormat::Q8Zero
+        )
+    }
+
+    fn quantized_embedding_supported(&self, format: QuantFormat) -> bool {
+        self.quantized_gemv_supported(format)
     }
 
     fn prepare_prefill(&mut self, plan: PrefillPlan) -> Result<PrefillWorkspace, BackendError> {
@@ -2362,23 +810,30 @@ impl Backend for CudaBackend {
                     BackendError::operation("reuse prefill workspace", "scratch is missing")
                 });
         }
-        self.stream
-            .synchronize()
-            .map_err(|error| cuda_error("fence prefill workspace replacement", error))?;
-        self.prefill_plan = None;
-        if self.cublaslt.is_none() {
-            self.cublaslt = Some(
-                CublasLt::new(&self.context)
-                    .map_err(|error| cuda_error("create cuBLASLt handle", error))?,
-            );
-            self.untracked.library_handles = self
-                .untracked
-                .library_handles
-                .checked_add(1)
-                .expect("library handle count overflow");
-        }
+        self.begin_prefill_replacement()?;
+        self.check_reserved_prefill(plan)?;
         let usage = self.prepare_prefill_scratch(plan)?;
         self.prefill_plan = Some(plan);
+        Ok(usage)
+    }
+
+    fn prefill_workspace_bound(&self, plan: PrefillPlan) -> Result<PrefillWorkspace, BackendError> {
+        self.validate_prefill_numerics(plan)?;
+        PrefillScratch::family_usage(&plan)
+            .map_err(|error| cuda_error("size prefill workspace bound", error))
+    }
+
+    fn reserve_prefill_workspace(
+        &mut self,
+        plan: PrefillPlan,
+    ) -> Result<PrefillWorkspace, BackendError> {
+        self.validate_prefill_numerics(plan)?;
+        self.begin_prefill_replacement()?;
+        self.prefill_reserved = false;
+        let usage = self
+            .reserve_prefill_family(plan)
+            .map_err(|error| cuda_error("reserve prefill workspace", error))?;
+        self.prefill_reserved = true;
         Ok(usage)
     }
 
@@ -2400,7 +855,35 @@ impl Backend for CudaBackend {
         true
     }
 
-    fn verify_gemv(
+    fn gemm_rows_scratch_bytes(
+        &self,
+        shape: QuantMatrix,
+        positions: usize,
+    ) -> Result<usize, BackendError> {
+        quant_shape(shape)?;
+        let bytes = GemvScratch::required_bytes(shape.columns(), positions)
+            .map_err(|error| cuda_error("bound verifier GEMV scratch", error))?;
+        BufferLayout::f32(VectorShape::new(positions, shape.columns())?.elements()?)?;
+        BufferLayout::f32(VectorShape::new(positions, shape.rows())?.elements()?)?;
+        Ok(bytes)
+    }
+
+    fn prepare_gemm_rows(
+        &mut self,
+        shape: QuantMatrix,
+        positions: usize,
+    ) -> Result<(), BackendError> {
+        self.gemm_rows_scratch_bytes(shape, positions)?;
+        ensure_gemm_rows_scratch(
+            &self.context,
+            &mut self.gemm_rows_scratch,
+            shape.columns(),
+            positions,
+        )?;
+        Ok(())
+    }
+
+    fn gemm_rows(
         &mut self,
         weights: &Self::Buffer,
         input: &Self::Buffer,
@@ -2411,13 +894,13 @@ impl Backend for CudaBackend {
         self.profile_launches(2);
         self.profile_gemv(shape)?;
         check_layout("verifier GEMV weights", shape.layout()?, weights.layout)?;
-        let scratch = ensure_verify_gemv_scratch(
+        let scratch = ensure_gemm_rows_scratch(
             &self.context,
-            &mut self.verify_gemv_scratch,
+            &mut self.gemm_rows_scratch,
             shape.columns(),
             positions,
         )?;
-        crate::cuda::verify_gemv(
+        crate::cuda::gemm_rows(
             &self.stream,
             weights.bytes()?,
             input.f32()?,
@@ -2430,7 +913,7 @@ impl Backend for CudaBackend {
         .map_err(|error| cuda_error("launch verifier GEMV", error))
     }
 
-    fn verify_gemv_triple(
+    fn gemm_rows_triple(
         &mut self,
         first_weights: &Self::Buffer,
         second_weights: &Self::Buffer,
@@ -2444,39 +927,44 @@ impl Backend for CudaBackend {
         third_shape: QuantMatrix,
         positions: usize,
     ) -> Result<(), BackendError> {
-        self.profile_launches(2);
-        profile_gemv_shapes(self, [first_shape, second_shape, third_shape])?;
-        validate_verify_gemv_layouts(&[
-            ("first verifier GEMV weights", first_weights, first_shape),
-            ("second verifier GEMV weights", second_weights, second_shape),
-            ("third verifier GEMV weights", third_weights, third_shape),
-        ])?;
-        let scratch = ensure_verify_gemv_scratch(
-            &self.context,
-            &mut self.verify_gemv_scratch,
-            first_shape.columns(),
-            positions,
-        )?;
-        let (first_cuda_shape, second_cuda_shape, third_cuda_shape) =
-            verify_gemv_cuda_shapes3(first_shape, second_shape, third_shape)?;
-        launch_verify_gemv_triple(
-            &self.stream,
-            first_weights,
-            second_weights,
-            third_weights,
+        run_gemm_rows_group(
+            self,
+            (first_weights, first_output, first_shape),
+            (second_weights, second_output, second_shape),
+            Some((third_weights, third_output, third_shape)),
             input,
-            first_output,
-            second_output,
-            third_output,
-            scratch,
-            first_cuda_shape,
-            second_cuda_shape,
-            third_cuda_shape,
             positions,
+            false,
         )
     }
 
-    fn verify_gemv_pair(
+    #[allow(clippy::too_many_arguments)]
+    fn gemm_rows_triple_prepared(
+        &mut self,
+        first_weights: &Self::Buffer,
+        second_weights: &Self::Buffer,
+        third_weights: &Self::Buffer,
+        input: &Self::Buffer,
+        first_output: &mut Self::Buffer,
+        second_output: &mut Self::Buffer,
+        third_output: &mut Self::Buffer,
+        first_shape: QuantMatrix,
+        second_shape: QuantMatrix,
+        third_shape: QuantMatrix,
+        positions: usize,
+    ) -> Result<(), BackendError> {
+        run_gemm_rows_group(
+            self,
+            (first_weights, first_output, first_shape),
+            (second_weights, second_output, second_shape),
+            Some((third_weights, third_output, third_shape)),
+            input,
+            positions,
+            true,
+        )
+    }
+
+    fn gemm_rows_pair(
         &mut self,
         first_weights: &Self::Buffer,
         second_weights: &Self::Buffer,
@@ -2487,35 +975,41 @@ impl Backend for CudaBackend {
         second_shape: QuantMatrix,
         positions: usize,
     ) -> Result<(), BackendError> {
-        self.profile_launches(2);
-        profile_gemv_shapes(self, [first_shape, second_shape])?;
-        validate_verify_gemv_layouts(&[
-            ("first verifier GEMV weights", first_weights, first_shape),
-            ("second verifier GEMV weights", second_weights, second_shape),
-        ])?;
-        let scratch = ensure_verify_gemv_scratch(
-            &self.context,
-            &mut self.verify_gemv_scratch,
-            first_shape.columns(),
-            positions,
-        )?;
-        let (first_cuda_shape, second_cuda_shape) =
-            verify_gemv_cuda_shapes2(first_shape, second_shape)?;
-        launch_verify_gemv_pair(
-            &self.stream,
-            first_weights,
-            second_weights,
+        run_gemm_rows_group(
+            self,
+            (first_weights, first_output, first_shape),
+            (second_weights, second_output, second_shape),
+            None,
             input,
-            first_output,
-            second_output,
-            scratch,
-            first_cuda_shape,
-            second_cuda_shape,
             positions,
+            false,
         )
     }
 
-    fn verify_gemv_residual(
+    #[allow(clippy::too_many_arguments)]
+    fn gemm_rows_pair_prepared(
+        &mut self,
+        first_weights: &Self::Buffer,
+        second_weights: &Self::Buffer,
+        input: &Self::Buffer,
+        first_output: &mut Self::Buffer,
+        second_output: &mut Self::Buffer,
+        first_shape: QuantMatrix,
+        second_shape: QuantMatrix,
+        positions: usize,
+    ) -> Result<(), BackendError> {
+        run_gemm_rows_group(
+            self,
+            (first_weights, first_output, first_shape),
+            (second_weights, second_output, second_shape),
+            None,
+            input,
+            positions,
+            true,
+        )
+    }
+
+    fn gemm_rows_residual(
         &mut self,
         weights: &Self::Buffer,
         input: &Self::Buffer,
@@ -2531,14 +1025,14 @@ impl Backend for CudaBackend {
             shape.layout()?,
             weights.layout,
         )?;
-        let scratch = ensure_verify_gemv_scratch(
+        let scratch = ensure_gemm_rows_scratch(
             &self.context,
-            &mut self.verify_gemv_scratch,
+            &mut self.gemm_rows_scratch,
             shape.columns(),
             positions,
         )?;
         map_cuda_result(
-            crate::cuda::verify_gemv(
+            crate::cuda::gemm_rows(
                 &self.stream,
                 weights.bytes()?,
                 input.f32()?,
@@ -2552,7 +1046,7 @@ impl Backend for CudaBackend {
         )
     }
 
-    fn verify_gemv_residual_prepared(
+    fn gemm_rows_residual_prepared(
         &mut self,
         weights: &Self::Buffer,
         input: &Self::Buffer,
@@ -2568,13 +1062,15 @@ impl Backend for CudaBackend {
             shape.layout()?,
             weights.layout,
         )?;
-        let scratch = prepared_verify_gemv_scratch(
-            &mut self.verify_gemv_scratch,
+        let scratch = gemm_rows_input_scratch(
+            &self.context,
+            &mut self.gemm_rows_scratch,
             shape.columns(),
             positions,
+            true,
         )?;
         map_cuda_result(
-            crate::cuda::verify_gemv_prepared(
+            crate::cuda::gemm_rows_prepared(
                 &self.stream,
                 weights.bytes()?,
                 input.f32()?,
@@ -2588,7 +1084,7 @@ impl Backend for CudaBackend {
         )
     }
 
-    fn verify_swiglu(
+    fn gemm_rows_swiglu(
         &mut self,
         gate: &Self::Buffer,
         up: &Self::Buffer,
@@ -2598,15 +1094,15 @@ impl Backend for CudaBackend {
     ) -> Result<(), BackendError> {
         self.profile_launches(1);
         let key = (columns, positions);
-        if !self.verify_gemv_scratch.contains_key(&key) {
+        if !self.gemm_rows_scratch.contains_key(&key) {
             let scratch = GemvScratch::new_multi(&self.context, columns, positions)
                 .map_err(|error| cuda_error("allocate verifier SwiGLU scratch", error))?;
-            self.verify_gemv_scratch.insert(key, scratch);
+            self.gemm_rows_scratch.insert(key, scratch);
         }
-        let scratch = self.verify_gemv_scratch.get_mut(&key).ok_or_else(|| {
+        let scratch = self.gemm_rows_scratch.get_mut(&key).ok_or_else(|| {
             BackendError::operation("find verifier SwiGLU scratch", "missing entry")
         })?;
-        crate::cuda::verify_swiglu_q8(
+        crate::cuda::gemm_rows_swiglu_q8(
             &self.stream,
             gate.f32()?,
             up.f32()?,
@@ -2763,7 +1259,8 @@ impl Backend for CudaBackend {
     ) -> Result<(), BackendError> {
         profile_gemv_shapes(self, [query_shape, key_shape, value_shape])?;
         let input_prepared = self.take_prepared_input(query_shape.columns(), input)?;
-        self.profile_launches(if input_prepared { 1 } else { 2 });
+        let launches = projection_launches([query_shape, key_shape, value_shape]);
+        self.profile_launches(launches + usize::from(!input_prepared));
         validate_qkv_layouts(
             query_weights,
             query_shape,
@@ -2807,7 +1304,11 @@ impl Backend for CudaBackend {
         epsilon: f32,
     ) -> Result<(), BackendError> {
         self.profile_launches(1);
+        if shape.rows() != 1 || !shape.columns().is_multiple_of(32) {
+            return self.prefill_rms_norm(input, weight, output, shape, epsilon);
+        }
         let output_key = shape.columns();
+        self.prepared_gemv_inputs.remove(&output_key);
         ensure_rms_norm_scratch(&self.context, &mut self.gemv_scratch, output_key)?;
         let scratch = rms_norm_scratch(&mut self.gemv_scratch, output_key)?;
         map_cuda_result(
@@ -3327,6 +1828,7 @@ impl Backend for CudaBackend {
             std::slice::from_ref(&allocation),
             std::slice::from_ref(&owners),
         )?;
+        owners.mark_f32_written();
         self.profile_launches(1);
         let (table, span_error) = retained_span_table_with_error(
             self.graph_capture_active,
@@ -3344,6 +1846,7 @@ impl Backend for CudaBackend {
             cache_kind,
             position,
             span_error,
+            "append KV span",
         )
     }
 
@@ -3375,6 +1878,7 @@ impl Backend for CudaBackend {
             std::slice::from_ref(&allocation),
             std::slice::from_ref(&owners),
         )?;
+        owners.mark_f32_written();
         self.profile_launches(1);
         let table = self.retained_span_table(table_index)?;
         launch_kv_chunk_span(
@@ -3429,16 +1933,13 @@ impl Backend for CudaBackend {
                 field: "batch attention rows",
             });
         }
-        if self.attention_batch_path.uses_native_kernel() && rows_use_host_positions(rows) {
+        if self.attention_batch_path.uses_native_kernel() && native_batch_rows(rows) {
             self.prepare_batch_decode_workspace(rows, self.attention_batch_path.uses_shared_reads())
         } else {
             for row in rows {
                 let (cuda_shape, _, _, _) =
                     prepare_attention_decode_span(self, row.cache, row.shape, row.position)?;
-                ensure_attention_scratch(self, row.shape, cuda_shape)?;
-                let prepared = row.shape.head_dim() == PREPARED_ATTENTION_HEAD_DIM;
-                let output_key = row.shape.query_elements()?;
-                ensure_attention_output_scratch(self, prepared, output_key)?;
+                prepare_scalar_attention_scratch(self, row.shape, cuda_shape)?;
             }
             Ok(())
         }
@@ -3454,7 +1955,7 @@ impl Backend for CudaBackend {
             });
         }
         self.ensure_span_execution_allowed()?;
-        if !self.attention_batch_path.uses_native_kernel() || !rows_use_host_positions(rows) {
+        if !self.attention_batch_path.uses_native_kernel() || !native_batch_rows(rows) {
             return attention_decode_batch_scalar(self, rows);
         }
         self.dispatch_native_attention_decode_batch(rows)
@@ -3505,11 +2006,7 @@ impl Backend for CudaBackend {
     ) -> Result<(), BackendError> {
         self.profile_launches(2);
         let cuda_shape = attention_shape(shape)?;
-        ensure_attention_scratch(self, shape, cuda_shape)?;
-        // Only head dimension 128 fills the q8_1 epilogue scratch for the output projection.
-        let prepared = shape.head_dim() == PREPARED_ATTENTION_HEAD_DIM;
-        let output_key = shape.query_elements()?;
-        ensure_attention_output_scratch(self, prepared, output_key)?;
+        let (prepared, output_key) = prepare_scalar_attention_scratch(self, shape, cuda_shape)?;
         run_attention_decode(
             self,
             query,
@@ -3539,10 +2036,7 @@ impl Backend for CudaBackend {
             self.arm_span_error(shape.max_context());
         }
         self.profile_launches(2);
-        ensure_attention_scratch(self, shape, cuda_shape)?;
-        let prepared = shape.head_dim() == PREPARED_ATTENTION_HEAD_DIM;
-        let output_key = shape.query_elements()?;
-        ensure_attention_output_scratch(self, prepared, output_key)?;
+        let (prepared, output_key) = prepare_scalar_attention_scratch(self, shape, cuda_shape)?;
         run_backend_attention_decode_span(
             self,
             query,
@@ -3568,6 +2062,37 @@ impl Backend for CudaBackend {
             .unwrap_or(false)
     }
 
+    fn verify_attention_supported(
+        &self,
+        shape: AttentionShape,
+        dtype: leone::KvCacheDtype,
+        positions: usize,
+    ) -> bool {
+        verify_attention_bytes(shape, dtype, positions).is_ok()
+    }
+
+    fn verify_attention_scratch_bytes(
+        &self,
+        shape: AttentionShape,
+        dtype: leone::KvCacheDtype,
+        positions: usize,
+    ) -> Result<usize, BackendError> {
+        verify_attention_bytes(shape, dtype, positions)
+    }
+
+    fn prepare_verify_attention(
+        &mut self,
+        shape: AttentionShape,
+        dtype: leone::KvCacheDtype,
+        positions: usize,
+    ) -> Result<(), BackendError> {
+        self.verify_attention_scratch_bytes(shape, dtype, positions)?;
+        let cuda_shape = attention_shape(shape)?;
+        ensure_verify_attention_scratch(self, shape, cuda_shape, positions)?;
+        let epilogue = crate::cuda::verifier_attention_prepares_output(cuda_shape);
+        prepare_verify_attention_output(self, epilogue, shape, positions)
+    }
+
     fn verify_attention(
         &mut self,
         query: &Self::Buffer,
@@ -3578,8 +2103,9 @@ impl Backend for CudaBackend {
         start_position: usize,
         positions: usize,
     ) -> Result<(), BackendError> {
-        self.profile_launches(2);
         let cuda_shape = attention_shape(shape)?;
+        let (query, cache) = verifier_attention_inputs(query, key_cache, value_cache)?;
+        self.profile_launches(2);
         ensure_verify_attention_scratch(self, shape, cuda_shape, positions)?;
         let prepares_output = crate::cuda::verifier_attention_prepares_output(cuda_shape);
         prepare_verify_attention_output(self, prepares_output, shape, positions)?;
@@ -3590,28 +2116,26 @@ impl Backend for CudaBackend {
             .ok_or_else(|| {
                 BackendError::operation("find verifier attention scratch", "missing entry")
             })?;
-        let prepared_output = if prepares_output {
-            let output_key = shape.query_elements()?;
-            self.verify_gemv_scratch
-                .get_mut(&(output_key, positions))
-                .map(Some)
-                .ok_or_else(|| {
-                    BackendError::operation("find verifier attention q8_1 scratch", "missing entry")
-                })?
-        } else {
-            None
-        };
-        launch_verify_attention(
-            &self.stream,
-            query,
-            key_cache,
-            value_cache,
-            output,
-            scratch,
-            prepared_output,
-            cuda_shape,
-            start_position,
+        let prepared_output = verifier_output_scratch(
+            &mut self.gemm_rows_scratch,
+            shape,
             positions,
+            prepares_output,
+            "find verifier attention q8_1 scratch",
+        )?;
+        map_cuda_result(
+            crate::cuda::verify_attention(
+                &self.stream,
+                query,
+                cache,
+                output.f32_mut()?,
+                scratch,
+                prepared_output,
+                cuda_shape,
+                start_position,
+                positions,
+            ),
+            "launch verifier attention",
         )
     }
 
@@ -3634,8 +2158,8 @@ impl Backend for CudaBackend {
         )?;
         let cuda_shape = attention_shape(shape)?;
         let cache_kind = span_cache_kind(cache, shape)?;
-        let table_input = read_span_descriptors(cache, shape)?;
-        let table_index = self.retain_span_table_input(&table_input)?;
+        let cache_kind = verifier_storage("read verifier KV cache", cache_kind)?;
+        let table_index = self.retain_read_span_table(cache, shape)?;
         self.profile_launches(2);
         ensure_verify_attention_scratch(self, shape, cuda_shape, positions)?;
         let prepares_output = crate::cuda::verifier_attention_prepares_output(cuda_shape);
@@ -3695,29 +2219,14 @@ impl Backend for CudaBackend {
         start_position: usize,
         tokens: usize,
     ) -> Result<(), BackendError> {
-        self.ensure_span_execution_allowed()?;
-        validate_span_attention_range(
-            shape,
-            cache.mapped_tokens(),
-            start_position,
-            tokens,
-            "span prefill tokens",
-        )?;
-        let cuda_shape = attention_shape(shape)?;
-        let cache_kind = span_cache_kind(cache, shape)?;
-        let table_input = read_span_descriptors(cache, shape)?;
-        let table_index = self.retain_span_table_input(&table_input)?;
-        self.profile_launches(1);
-        ensure_attention_scratch(self, shape, cuda_shape)?;
-        run_backend_attention_prefill_span(
+        CudaBackend::attention_prefill_spans(
             self,
             query,
+            cache,
             output,
-            cuda_shape,
+            shape,
             start_position,
             tokens,
-            cache_kind,
-            table_index,
         )
     }
 
@@ -3795,20 +2304,7 @@ impl Backend for CudaBackend {
     }
 
     fn synchronize(&mut self) -> Result<(), BackendError> {
-        if let Some(profiler) = &mut self.decode_profiler {
-            profiler.stream_synchronizations += 1;
-        }
-        let mut span_status = [0_u32; SPAN_ERROR_WORDS];
-        let check_span = self.enqueue_span_error(&mut span_status)?;
-        self.stream
-            .synchronize()
-            .map_err(|error| cuda_error("synchronize CUDA", error))?;
-        self.retire_eager_decode_workspaces();
-        if check_span {
-            self.finish_span_error(span_status)
-        } else {
-            Ok(())
-        }
+        self.finish_device_work("synchronize CUDA")
     }
 
     fn decode_graph_supported(&self) -> bool {
@@ -3830,21 +2326,17 @@ impl Backend for CudaBackend {
             ));
         }
         let staged_tables = !self.pending_graph_span_tables.is_empty();
-        if let Err(error) = self.validate_graph_table_count(staged_tables) {
-            self.pending_graph_buffer_owners.clear();
-            return Err(error);
-        }
         if self.pending_graph_buffer_owners.is_empty() {
             return Err(BackendError::operation(
                 "prepare decode graph",
                 "dynamic graph buffers were not retained",
             ));
         }
-        if let Err(error) = self.retire_decode_graph() {
+        if let Err(error) = self.retain_backend_graph_dependencies() {
             self.pending_graph_buffer_owners.clear();
             return Err(error);
         }
-        if let Err(error) = self.retain_backend_graph_dependencies() {
+        if let Err(error) = self.retire_decode_graph() {
             self.pending_graph_buffer_owners.clear();
             return Err(error);
         }
@@ -3860,12 +2352,14 @@ impl Backend for CudaBackend {
                 "decode graph capture is not active",
             ));
         }
+        self.prepared_gemv_inputs.clear();
         let owners = std::mem::take(&mut self.capture_graph_buffer_owners);
         let graph = match self.stream.end_graph_capture_with_owners(owners) {
             Ok(graph) => graph,
             Err(error) => {
                 self.graph_capture_active = false;
                 self.graph_span_tables.clear();
+                self.graph_has_f32_spans = false;
                 return Err(cuda_error("end decode graph", error));
             }
         };
@@ -3886,6 +2380,12 @@ impl Backend for CudaBackend {
         let graph = self.decode_graph.as_ref().ok_or_else(|| {
             BackendError::operation("replay decode graph", "no graph has been captured")
         })?;
+        self.prepared_gemv_inputs.clear();
+        if self.graph_has_f32_spans {
+            for table in &self.graph_span_tables {
+                table.mark_f32_owners_written();
+            }
+        }
         graph
             .launch(&self.stream)
             .map_err(|error| cuda_error("replay decode graph", error))
@@ -3911,9 +2411,9 @@ impl Backend for CudaBackend {
         self.capture_graph_buffer_owners.clear();
         self.pending_graph_buffer_owners.clear();
         self.graph_span_tables.clear();
+        self.graph_has_f32_spans = false;
         self.pending_graph_span_tables.clear();
-        self.eager_span_tables.clear();
-        self.batch_decode_workspaces.clear();
+        self.retire_eager_decode_workspaces();
         self.decode_graph_span_max_context = None;
         self.graph_preflight_active = false;
         self.clear_span_error()
@@ -3960,6 +2460,7 @@ impl Backend for CudaBackend {
             operations: Vec::with_capacity(operations),
             kernel_launches: 0,
             h2d_copies: 0,
+            ring_copies_at_start: self.upload_ring.copy_count(),
             d2h_copies: 0,
             stream_synchronizations: 0,
         });
@@ -4017,7 +2518,8 @@ impl Backend for CudaBackend {
             gpu_duration_by_op,
             gemv_by_shape,
             kernel_launches: profiler.kernel_launches,
-            h2d_copies: profiler.h2d_copies,
+            h2d_copies: profiler.h2d_copies + self.upload_ring.copy_count()
+                - profiler.ring_copies_at_start,
             d2h_copies: profiler.d2h_copies,
             stream_synchronizations: profiler.stream_synchronizations,
         }))
@@ -4033,6 +2535,7 @@ impl Drop for CudaBackend {
             drop(graph);
         }
         let _ = self.stream.synchronize();
+        self.readback_u32.take();
         self.decode_graph.take();
         self.capture_graph_buffer_owners.clear();
         self.pending_graph_buffer_owners.clear();
@@ -4042,4114 +2545,5 @@ impl Drop for CudaBackend {
     }
 }
 
-fn finish_decode_profile(
-    stream: &Stream,
-    profiler: &mut CudaDecodeProfiler,
-    operation_count: usize,
-) -> Result<(), BackendError> {
-    if operation_count == 0 {
-        return Ok(());
-    }
-    let end = profiler.events.get_mut(operation_count).ok_or_else(|| {
-        BackendError::operation("finish decode profile", "final event is missing")
-    })?;
-    end.record(stream)
-        .map_err(|error| cuda_error("record final decode profile event", error))?;
-    end.synchronize()
-        .map_err(|error| cuda_error("wait for decode profile", error))
-}
-
-fn collect_decode_profile(
-    profiler: &CudaDecodeProfiler,
-) -> Result<DecodeProfileCollections, BackendError> {
-    let mut gpu_duration_by_op = BTreeMap::new();
-    let mut gemv_by_shape = BTreeMap::new();
-    for (index, operation) in profiler.operations.iter().enumerate() {
-        let duration = decode_operation_duration(profiler, index)?;
-        *gpu_duration_by_op.entry(operation.class).or_default() += duration;
-        collect_operation_gemvs(operation, duration, &mut gemv_by_shape)?;
-    }
-    Ok(DecodeProfileCollections {
-        gpu_duration_by_op,
-        gemv_by_shape,
-    })
-}
-
-fn decode_operation_duration(
-    profiler: &CudaDecodeProfiler,
-    index: usize,
-) -> Result<Duration, BackendError> {
-    let milliseconds = Event::elapsed_ms(&profiler.events[index], &profiler.events[index + 1])
-        .map_err(|error| cuda_error("measure decode profile event", error))?;
-    Ok(Duration::from_secs_f64(f64::from(milliseconds) / 1_000.0))
-}
-
-fn collect_operation_gemvs(
-    operation: &ProfileOperation,
-    duration: Duration,
-    gemv_by_shape: &mut BTreeMap<QuantMatrix, GemvProfile>,
-) -> Result<(), BackendError> {
-    let total_bytes = operation
-        .gemvs
-        .iter()
-        .flatten()
-        .try_fold(0_u64, |total, shape| {
-            u64::try_from(shape.layout()?.bytes())
-                .ok()
-                .and_then(|bytes| total.checked_add(bytes))
-                .ok_or(BackendError::SizeOverflow {
-                    field: "profiled GEMV bytes",
-                })
-        })?;
-    for shape in operation.gemvs.iter().flatten() {
-        let shape_bytes =
-            u64::try_from(shape.layout()?.bytes()).map_err(|_| BackendError::SizeOverflow {
-                field: "profiled GEMV bytes",
-            })?;
-        let share = if total_bytes == 0 {
-            Duration::ZERO
-        } else {
-            duration.mul_f64(shape_bytes as f64 / total_bytes as f64)
-        };
-        let entry = gemv_by_shape.entry(*shape).or_insert(GemvProfile {
-            calls: 0,
-            gpu_duration: Duration::ZERO,
-        });
-        entry.calls += 1;
-        entry.gpu_duration += share;
-    }
-    Ok(())
-}
-
-fn launch_kv_append(
-    stream: &Stream,
-    key: &CudaBuffer,
-    value: &CudaBuffer,
-    key_cache: &mut CudaBuffer,
-    value_cache: &mut CudaBuffer,
-    shape: crate::AttentionShape,
-    position: Position<'_, CudaBuffer>,
-) -> Result<(), BackendError> {
-    match (key_cache.layout.storage(), position) {
-        (BufferStorage::F32, Position::Host(position)) => {
-            launch_kv_append_f32_host(stream, key, value, key_cache, value_cache, shape, position)
-        }
-        (BufferStorage::F16, Position::Host(position)) => {
-            launch_kv_append_f16_host(stream, key, value, key_cache, value_cache, shape, position)
-        }
-        (BufferStorage::F32, Position::Device(position)) => {
-            launch_kv_append_f32_device(stream, key, value, key_cache, value_cache, shape, position)
-        }
-        (BufferStorage::F16, Position::Device(position)) => {
-            launch_kv_append_f16_device(stream, key, value, key_cache, value_cache, shape, position)
-        }
-        (BufferStorage::Q8Kv, Position::Host(position)) => {
-            launch_kv_append_q8_host(stream, key, value, key_cache, value_cache, shape, position)
-        }
-        (BufferStorage::Q8Kv, Position::Device(position)) => {
-            launch_kv_append_q8_device(stream, key, value, key_cache, value_cache, shape, position)
-        }
-        (storage, _) => Err(storage_error("write KV cache", storage)),
-    }
-}
-
-fn launch_kv_append_f32_host(
-    stream: &Stream,
-    key: &CudaBuffer,
-    value: &CudaBuffer,
-    key_cache: &mut CudaBuffer,
-    value_cache: &mut CudaBuffer,
-    shape: crate::AttentionShape,
-    position: usize,
-) -> Result<(), BackendError> {
-    kv_append(
-        stream,
-        key.f32()?,
-        value.f32()?,
-        key_cache.f32_mut()?,
-        value_cache.f32_mut()?,
-        shape,
-        position,
-    )
-    .map_err(|error| cuda_error("launch KV append", error))
-}
-
-fn launch_kv_append_f16_host(
-    stream: &Stream,
-    key: &CudaBuffer,
-    value: &CudaBuffer,
-    key_cache: &mut CudaBuffer,
-    value_cache: &mut CudaBuffer,
-    shape: crate::AttentionShape,
-    position: usize,
-) -> Result<(), BackendError> {
-    kv_append_f16(
-        stream,
-        key.f32()?,
-        value.f32()?,
-        key_cache.f16_mut()?,
-        value_cache.f16_mut()?,
-        shape,
-        position,
-    )
-    .map_err(|error| cuda_error("launch KV append", error))
-}
-
-fn launch_kv_append_f32_device(
-    stream: &Stream,
-    key: &CudaBuffer,
-    value: &CudaBuffer,
-    key_cache: &mut CudaBuffer,
-    value_cache: &mut CudaBuffer,
-    shape: crate::AttentionShape,
-    position: &CudaBuffer,
-) -> Result<(), BackendError> {
-    kv_append_device_position(
-        stream,
-        key.f32()?,
-        value.f32()?,
-        key_cache.f32_mut()?,
-        value_cache.f32_mut()?,
-        shape,
-        position.u32()?,
-    )
-    .map_err(|error| cuda_error("launch KV append", error))
-}
-
-fn launch_kv_append_f16_device(
-    stream: &Stream,
-    key: &CudaBuffer,
-    value: &CudaBuffer,
-    key_cache: &mut CudaBuffer,
-    value_cache: &mut CudaBuffer,
-    shape: crate::AttentionShape,
-    position: &CudaBuffer,
-) -> Result<(), BackendError> {
-    kv_append_f16_device_position(
-        stream,
-        key.f32()?,
-        value.f32()?,
-        key_cache.f16_mut()?,
-        value_cache.f16_mut()?,
-        shape,
-        position.u32()?,
-    )
-    .map_err(|error| cuda_error("launch KV append", error))
-}
-
-fn launch_kv_append_q8_host(
-    stream: &Stream,
-    key: &CudaBuffer,
-    value: &CudaBuffer,
-    key_cache: &mut CudaBuffer,
-    value_cache: &mut CudaBuffer,
-    shape: crate::AttentionShape,
-    position: usize,
-) -> Result<(), BackendError> {
-    kv_append_q8(
-        stream,
-        key.f32()?,
-        value.f32()?,
-        key_cache.bytes_mut()?,
-        value_cache.bytes_mut()?,
-        shape,
-        position,
-    )
-    .map_err(|error| cuda_error("launch KV append", error))
-}
-
-fn launch_kv_append_q8_device(
-    stream: &Stream,
-    key: &CudaBuffer,
-    value: &CudaBuffer,
-    key_cache: &mut CudaBuffer,
-    value_cache: &mut CudaBuffer,
-    shape: crate::AttentionShape,
-    position: &CudaBuffer,
-) -> Result<(), BackendError> {
-    kv_append_q8_device_position(
-        stream,
-        key.f32()?,
-        value.f32()?,
-        key_cache.bytes_mut()?,
-        value_cache.bytes_mut()?,
-        shape,
-        position.u32()?,
-    )
-    .map_err(|error| cuda_error("launch KV append", error))
-}
-
-struct KvAppendChunk<'a> {
-    stream: &'a Stream,
-    key: &'a CudaBuffer,
-    value: &'a CudaBuffer,
-    key_cache: &'a mut CudaBuffer,
-    value_cache: &'a mut CudaBuffer,
-    shape: crate::AttentionShape,
-    start_position: usize,
-    tokens: usize,
-}
-
-struct AttentionDecodeArgs<'a> {
-    stream: &'a Stream,
-    query: &'a CudaBuffer,
-    key_cache: &'a CudaBuffer,
-    value_cache: &'a CudaBuffer,
-    output: &'a mut CudaBuffer,
-    scratch: &'a mut AttentionScratch,
-    prepared_output: Option<&'a mut GemvScratch>,
-    shape: crate::AttentionShape,
-}
-
-struct GemvLaunch<'a> {
-    stream: &'a Stream,
-    weights: &'a CudaBuffer,
-    input: &'a CudaBuffer,
-    output: &'a mut CudaBuffer,
-    scratch: &'a mut GemvScratch,
-    shape: crate::QuantizedMatrixShape,
-    input_prepared: bool,
-}
-
-struct GemvResidualLaunch<'a> {
-    stream: &'a Stream,
-    weights: &'a CudaBuffer,
-    input: &'a CudaBuffer,
-    residual: &'a CudaBuffer,
-    output: &'a mut CudaBuffer,
-    scratch: &'a mut GemvScratch,
-    shape: crate::QuantizedMatrixShape,
-    input_prepared: bool,
-}
-
-struct RmsNormRopeLaunch<'a> {
-    stream: &'a Stream,
-    input: &'a CudaBuffer,
-    weight: &'a CudaBuffer,
-    output: &'a mut CudaBuffer,
-    shape: VectorShape,
-    epsilon: f32,
-    theta: f32,
-}
-
-fn launch_kv_append_chunk(operation: KvAppendChunk<'_>) -> Result<(), BackendError> {
-    let storage = operation.key_cache.layout.storage();
-    match storage {
-        BufferStorage::F32 => launch_kv_append_chunk_f32(operation),
-        BufferStorage::F16 => launch_kv_append_chunk_f16(operation),
-        BufferStorage::Q8Kv => launch_kv_append_chunk_q8(operation),
-        storage => Err(storage_error("write prefill KV cache", storage)),
-    }
-}
-
-fn launch_kv_append_chunk_f32(operation: KvAppendChunk<'_>) -> Result<(), BackendError> {
-    kv_append_chunk(
-        operation.stream,
-        operation.key.f32()?,
-        operation.value.f32()?,
-        operation.key_cache.f32_mut()?,
-        operation.value_cache.f32_mut()?,
-        operation.shape,
-        operation.start_position,
-        operation.tokens,
-    )
-    .map_err(|error| cuda_error("launch prefill KV append", error))
-}
-
-fn launch_kv_append_chunk_f16(operation: KvAppendChunk<'_>) -> Result<(), BackendError> {
-    kv_append_chunk_f16(
-        operation.stream,
-        operation.key.f32()?,
-        operation.value.f32()?,
-        operation.key_cache.f16_mut()?,
-        operation.value_cache.f16_mut()?,
-        operation.shape,
-        operation.start_position,
-        operation.tokens,
-    )
-    .map_err(|error| cuda_error("launch prefill KV append", error))
-}
-
-fn launch_kv_append_chunk_q8(operation: KvAppendChunk<'_>) -> Result<(), BackendError> {
-    kv_append_chunk_q8(
-        operation.stream,
-        operation.key.f32()?,
-        operation.value.f32()?,
-        operation.key_cache.bytes_mut()?,
-        operation.value_cache.bytes_mut()?,
-        operation.shape,
-        operation.start_position,
-        operation.tokens,
-    )
-    .map_err(|error| cuda_error("launch prefill KV append", error))
-}
-
-fn ensure_attention_scratch(
-    backend: &mut CudaBackend,
-    shape: AttentionShape,
-    cuda_shape: crate::AttentionShape,
-) -> Result<(), BackendError> {
-    if !backend.attention_scratch.contains_key(&shape) {
-        let scratch = AttentionScratch::new(&backend.context, cuda_shape)
-            .map_err(|error| cuda_error("allocate attention scratch", error))?;
-        backend.attention_scratch.insert(shape, scratch);
-    }
-    Ok(())
-}
-
-fn ensure_attention_output_scratch(
-    backend: &mut CudaBackend,
-    prepared: bool,
-    output_key: usize,
-) -> Result<(), BackendError> {
-    if prepared && !backend.gemv_scratch.contains_key(&output_key) {
-        let output_shape = crate::QuantizedMatrixShape::new(1, output_key, crate::QuantFormat::Q4K)
-            .map_err(|error| cuda_error("check attention q8_1 scratch", error))?;
-        let scratch = GemvScratch::new(&backend.context, output_shape)
-            .map_err(|error| cuda_error("allocate attention q8_1 scratch", error))?;
-        backend.gemv_scratch.insert(output_key, scratch);
-    }
-    Ok(())
-}
-
-fn ensure_verify_attention_scratch(
-    backend: &mut CudaBackend,
-    shape: AttentionShape,
-    cuda_shape: crate::AttentionShape,
-    positions: usize,
-) -> Result<(), BackendError> {
-    let key = (shape, positions);
-    if !backend.verify_attention_scratch.contains_key(&key) {
-        let scratch = AttentionScratch::new_multi(&backend.context, cuda_shape, positions)
-            .map_err(|error| cuda_error("allocate verifier attention scratch", error))?;
-        backend.verify_attention_scratch.insert(key, scratch);
-    }
-    Ok(())
-}
-
-fn prepare_verify_attention_output(
-    backend: &mut CudaBackend,
-    prepares_output: bool,
-    shape: AttentionShape,
-    positions: usize,
-) -> Result<(), BackendError> {
-    if !prepares_output {
-        return Ok(());
-    }
-    let output_key = shape.query_elements()?;
-    let gemv_key = (output_key, positions);
-    if !backend.verify_gemv_scratch.contains_key(&gemv_key) {
-        let gemv_scratch = GemvScratch::new_multi(&backend.context, output_key, positions)
-            .map_err(|error| cuda_error("allocate verifier attention q8_1 scratch", error))?;
-        backend.verify_gemv_scratch.insert(gemv_key, gemv_scratch);
-    }
-    Ok(())
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_verify_attention(
-    stream: &Stream,
-    query: &CudaBuffer,
-    key_cache: &CudaBuffer,
-    value_cache: &CudaBuffer,
-    output: &mut CudaBuffer,
-    scratch: &mut AttentionScratch,
-    prepared_output: Option<&mut GemvScratch>,
-    shape: crate::AttentionShape,
-    start_position: usize,
-    positions: usize,
-) -> Result<(), BackendError> {
-    match key_cache.layout.storage() {
-        BufferStorage::F32 => launch_verify_attention_f32(
-            stream,
-            query,
-            key_cache,
-            value_cache,
-            output,
-            scratch,
-            prepared_output,
-            shape,
-            start_position,
-            positions,
-        ),
-        BufferStorage::F16 => launch_verify_attention_f16(
-            stream,
-            query,
-            key_cache,
-            value_cache,
-            output,
-            scratch,
-            prepared_output,
-            shape,
-            start_position,
-            positions,
-        ),
-        storage => Err(storage_error("read verifier KV cache", storage)),
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_verify_attention_f32(
-    stream: &Stream,
-    query: &CudaBuffer,
-    key_cache: &CudaBuffer,
-    value_cache: &CudaBuffer,
-    output: &mut CudaBuffer,
-    scratch: &mut AttentionScratch,
-    prepared_output: Option<&mut GemvScratch>,
-    shape: crate::AttentionShape,
-    start_position: usize,
-    positions: usize,
-) -> Result<(), BackendError> {
-    crate::cuda::verify_attention(
-        stream,
-        query.f32()?,
-        key_cache.f32()?,
-        value_cache.f32()?,
-        output.f32_mut()?,
-        scratch,
-        prepared_output,
-        shape,
-        start_position,
-        positions,
-    )
-    .map_err(|error| cuda_error("launch verifier attention", error))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_verify_attention_f16(
-    stream: &Stream,
-    query: &CudaBuffer,
-    key_cache: &CudaBuffer,
-    value_cache: &CudaBuffer,
-    output: &mut CudaBuffer,
-    scratch: &mut AttentionScratch,
-    prepared_output: Option<&mut GemvScratch>,
-    shape: crate::AttentionShape,
-    start_position: usize,
-    positions: usize,
-) -> Result<(), BackendError> {
-    crate::cuda::verify_attention_f16(
-        stream,
-        query.f32()?,
-        key_cache.f16()?,
-        value_cache.f16()?,
-        output.f32_mut()?,
-        scratch,
-        prepared_output,
-        shape,
-        start_position,
-        positions,
-    )
-    .map_err(|error| cuda_error("launch verifier attention", error))
-}
-
-fn launch_q8_span_append(
-    stream: &Stream,
-    key_output: &CudaBuffer,
-    value: &CudaBuffer,
-    table: &DeviceBuffer<KvSpanDescriptor>,
-    shape: crate::AttentionShape,
-    position: Position<'_, CudaBuffer>,
-    error: &mut DeviceBuffer<u32>,
-) -> Result<(), BackendError> {
-    let result = match position {
-        Position::Host(position) => kv_append_span_q8(
-            stream,
-            key_output.f32()?,
-            value.f32()?,
-            table,
-            shape,
-            position,
-        ),
-        Position::Device(position) => kv_append_span_q8_device_position(
-            stream,
-            key_output.f32()?,
-            value.f32()?,
-            table,
-            shape,
-            position.u32()?,
-            error,
-        ),
-    };
-    result.map_err(|error| cuda_error("launch span fused q8 KV append", error))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_span_qk_append(
-    stream: &Stream,
-    query: &CudaBuffer,
-    query_weight: &CudaBuffer,
-    query_output: &mut CudaBuffer,
-    query_shape: VectorShape,
-    key: &CudaBuffer,
-    key_weight: &CudaBuffer,
-    key_output: &mut CudaBuffer,
-    key_shape: VectorShape,
-    value: &CudaBuffer,
-    table: &DeviceBuffer<KvSpanDescriptor>,
-    shape: crate::AttentionShape,
-    cache_kind: BufferStorage,
-    position: Position<'_, CudaBuffer>,
-    scratch: &RopeScratch,
-    epsilon: f32,
-    error: &mut DeviceBuffer<u32>,
-) -> Result<(), BackendError> {
-    let value = value.f32()?;
-    match position {
-        Position::Host(position) => launch_span_qk_host(
-            stream,
-            query,
-            query_weight,
-            query_output,
-            query_shape,
-            key,
-            key_weight,
-            key_output,
-            key_shape,
-            value,
-            table,
-            shape,
-            cache_kind,
-            position,
-            scratch,
-            epsilon,
-        ),
-        Position::Device(position) => launch_span_qk_device(
-            stream,
-            query,
-            query_weight,
-            query_output,
-            query_shape,
-            key,
-            key_weight,
-            key_output,
-            key_shape,
-            value,
-            table,
-            shape,
-            cache_kind,
-            position.u32()?,
-            scratch,
-            epsilon,
-            error,
-        ),
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_span_qk_host(
-    stream: &Stream,
-    query: &CudaBuffer,
-    query_weight: &CudaBuffer,
-    query_output: &mut CudaBuffer,
-    query_shape: VectorShape,
-    key: &CudaBuffer,
-    key_weight: &CudaBuffer,
-    key_output: &mut CudaBuffer,
-    key_shape: VectorShape,
-    value: &DeviceBuffer<f32>,
-    table: &DeviceBuffer<KvSpanDescriptor>,
-    shape: crate::AttentionShape,
-    cache_kind: BufferStorage,
-    position: usize,
-    scratch: &RopeScratch,
-    epsilon: f32,
-) -> Result<(), BackendError> {
-    let query = qk_norm_inputs(query, query_weight, query_output, query_shape)?;
-    let key = qk_norm_inputs(key, key_weight, key_output, key_shape)?;
-    let result = match cache_kind {
-        BufferStorage::F32 => qk_norm_rope_kv_append_span(
-            stream,
-            query.input,
-            query.weight,
-            query.output,
-            query.shape,
-            key.input,
-            key.weight,
-            key.output,
-            key.shape,
-            value,
-            table,
-            shape,
-            position,
-            scratch,
-            epsilon,
-        ),
-        BufferStorage::F16 => qk_norm_rope_kv_append_span_f16(
-            stream,
-            query.input,
-            query.weight,
-            query.output,
-            query.shape,
-            key.input,
-            key.weight,
-            key.output,
-            key.shape,
-            value,
-            table,
-            shape,
-            position,
-            scratch,
-            epsilon,
-        ),
-        _ => unreachable!("span fused QK storage is checked"),
-    };
-    result.map_err(|error| cuda_error("launch span fused QK append", error))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_span_qk_device(
-    stream: &Stream,
-    query: &CudaBuffer,
-    query_weight: &CudaBuffer,
-    query_output: &mut CudaBuffer,
-    query_shape: VectorShape,
-    key: &CudaBuffer,
-    key_weight: &CudaBuffer,
-    key_output: &mut CudaBuffer,
-    key_shape: VectorShape,
-    value: &DeviceBuffer<f32>,
-    table: &DeviceBuffer<KvSpanDescriptor>,
-    shape: crate::AttentionShape,
-    cache_kind: BufferStorage,
-    position: &DeviceBuffer<u32>,
-    scratch: &RopeScratch,
-    epsilon: f32,
-    error: &mut DeviceBuffer<u32>,
-) -> Result<(), BackendError> {
-    let query = qk_norm_inputs(query, query_weight, query_output, query_shape)?;
-    let key = qk_norm_inputs(key, key_weight, key_output, key_shape)?;
-    let result = match cache_kind {
-        BufferStorage::F32 => qk_norm_rope_kv_append_span_device_position(
-            stream,
-            query.input,
-            query.weight,
-            query.output,
-            query.shape,
-            key.input,
-            key.weight,
-            key.output,
-            key.shape,
-            value,
-            table,
-            shape,
-            position,
-            scratch,
-            epsilon,
-            error,
-        ),
-        BufferStorage::F16 => qk_norm_rope_kv_append_span_f16_device_position(
-            stream,
-            query.input,
-            query.weight,
-            query.output,
-            query.shape,
-            key.input,
-            key.weight,
-            key.output,
-            key.shape,
-            value,
-            table,
-            shape,
-            position,
-            scratch,
-            epsilon,
-            error,
-        ),
-        _ => unreachable!("span fused QK storage is checked"),
-    };
-    result.map_err(|error| cuda_error("launch device-position span fused QK append", error))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_backend_verify_span_qk(
-    backend: &mut CudaBackend,
-    query: &CudaBuffer,
-    query_weight: &CudaBuffer,
-    query_output: &mut CudaBuffer,
-    query_shape: VectorShape,
-    key: &CudaBuffer,
-    key_weight: &CudaBuffer,
-    key_output: &mut CudaBuffer,
-    key_shape: VectorShape,
-    value: &CudaBuffer,
-    shape: crate::AttentionShape,
-    cache_kind: BufferStorage,
-    start_position: usize,
-    positions: usize,
-    table_index: usize,
-    epsilon: f32,
-) -> Result<(), BackendError> {
-    let scratch = backend.rope_scratch.as_mut().ok_or_else(|| {
-        BackendError::operation(
-            "launch span verifier fused QK append",
-            "RoPE is not configured",
-        )
-    })?;
-    let table = if backend.graph_capture_active {
-        backend
-            .graph_span_tables
-            .get(table_index)
-            .map(KvSpanTable::device)
-            .ok_or_else(|| {
-                BackendError::operation("find retained KV span table", "missing entry")
-            })?
-    } else {
-        backend
-            .eager_span_tables
-            .get(table_index)
-            .map(KvSpanTable::device)
-            .ok_or_else(|| {
-                BackendError::operation("find retained KV span table", "missing entry")
-            })?
-    };
-    launch_verify_span_qk(
-        &backend.stream,
-        query,
-        query_weight,
-        query_output,
-        query_shape,
-        key,
-        key_weight,
-        key_output,
-        key_shape,
-        value,
-        table,
-        shape,
-        cache_kind,
-        start_position,
-        positions,
-        scratch,
-        epsilon,
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_verify_span_qk(
-    stream: &Stream,
-    query: &CudaBuffer,
-    query_weight: &CudaBuffer,
-    query_output: &mut CudaBuffer,
-    query_shape: VectorShape,
-    key: &CudaBuffer,
-    key_weight: &CudaBuffer,
-    key_output: &mut CudaBuffer,
-    key_shape: VectorShape,
-    value: &CudaBuffer,
-    table: &DeviceBuffer<KvSpanDescriptor>,
-    shape: crate::AttentionShape,
-    cache_kind: BufferStorage,
-    start_position: usize,
-    positions: usize,
-    scratch: &mut RopeScratch,
-    epsilon: f32,
-) -> Result<(), BackendError> {
-    match cache_kind {
-        BufferStorage::F32 => launch_verify_span_qk_f32(
-            stream,
-            query,
-            query_weight,
-            query_output,
-            query_shape,
-            key,
-            key_weight,
-            key_output,
-            key_shape,
-            value,
-            table,
-            shape,
-            start_position,
-            positions,
-            scratch,
-            epsilon,
-        ),
-        BufferStorage::F16 => launch_verify_span_qk_f16(
-            stream,
-            query,
-            query_weight,
-            query_output,
-            query_shape,
-            key,
-            key_weight,
-            key_output,
-            key_shape,
-            value,
-            table,
-            shape,
-            start_position,
-            positions,
-            scratch,
-            epsilon,
-        ),
-        _ => unreachable!("span verifier QK storage is checked"),
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_verify_span_qk_f32(
-    stream: &Stream,
-    query: &CudaBuffer,
-    query_weight: &CudaBuffer,
-    query_output: &mut CudaBuffer,
-    query_shape: VectorShape,
-    key: &CudaBuffer,
-    key_weight: &CudaBuffer,
-    key_output: &mut CudaBuffer,
-    key_shape: VectorShape,
-    value: &CudaBuffer,
-    table: &DeviceBuffer<KvSpanDescriptor>,
-    shape: crate::AttentionShape,
-    start_position: usize,
-    positions: usize,
-    scratch: &mut RopeScratch,
-    epsilon: f32,
-) -> Result<(), BackendError> {
-    let query = qk_norm_inputs(query, query_weight, query_output, query_shape)?;
-    let key = qk_norm_inputs(key, key_weight, key_output, key_shape)?;
-    let result = verify_qk_norm_rope_kv_append_span(
-        stream,
-        query.input,
-        query.weight,
-        query.output,
-        query.shape,
-        key.input,
-        key.weight,
-        key.output,
-        key.shape,
-        value.f32()?,
-        table,
-        shape,
-        start_position,
-        positions,
-        scratch,
-        epsilon,
-    );
-    result.map_err(|error| cuda_error("launch span verifier fused QK append", error))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_verify_span_qk_f16(
-    stream: &Stream,
-    query: &CudaBuffer,
-    query_weight: &CudaBuffer,
-    query_output: &mut CudaBuffer,
-    query_shape: VectorShape,
-    key: &CudaBuffer,
-    key_weight: &CudaBuffer,
-    key_output: &mut CudaBuffer,
-    key_shape: VectorShape,
-    value: &CudaBuffer,
-    table: &DeviceBuffer<KvSpanDescriptor>,
-    shape: crate::AttentionShape,
-    start_position: usize,
-    positions: usize,
-    scratch: &mut RopeScratch,
-    epsilon: f32,
-) -> Result<(), BackendError> {
-    let query = qk_norm_inputs(query, query_weight, query_output, query_shape)?;
-    let key = qk_norm_inputs(key, key_weight, key_output, key_shape)?;
-    let result = verify_qk_norm_rope_kv_append_span_f16(
-        stream,
-        query.input,
-        query.weight,
-        query.output,
-        query.shape,
-        key.input,
-        key.weight,
-        key.output,
-        key.shape,
-        value.f32()?,
-        table,
-        shape,
-        start_position,
-        positions,
-        scratch,
-        epsilon,
-    );
-    result.map_err(|error| cuda_error("launch span verifier fused QK append", error))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_kv_span(
-    stream: &Stream,
-    key: &CudaBuffer,
-    value: &CudaBuffer,
-    table: &DeviceBuffer<KvSpanDescriptor>,
-    shape: crate::AttentionShape,
-    cache_kind: BufferStorage,
-    position: Position<'_, CudaBuffer>,
-    error: &mut DeviceBuffer<u32>,
-) -> Result<(), BackendError> {
-    match position {
-        Position::Host(position) => {
-            launch_kv_span_host(stream, key, value, table, shape, cache_kind, position)
-        }
-        Position::Device(position) => launch_kv_span_device(
-            stream, key, value, table, shape, cache_kind, position, error,
-        ),
-    }
-}
-
-fn launch_kv_span_host(
-    stream: &Stream,
-    key: &CudaBuffer,
-    value: &CudaBuffer,
-    table: &DeviceBuffer<KvSpanDescriptor>,
-    shape: crate::AttentionShape,
-    cache_kind: BufferStorage,
-    position: usize,
-) -> Result<(), BackendError> {
-    let key = key.f32()?;
-    let value = value.f32()?;
-    let result = match cache_kind {
-        BufferStorage::F32 => kv_append_span(stream, key, value, table, shape, position),
-        BufferStorage::F16 => kv_append_span_f16(stream, key, value, table, shape, position),
-        BufferStorage::Q8Kv => kv_append_span_q8(stream, key, value, table, shape, position),
-        _ => unreachable!("KV span storage is checked"),
-    };
-    result.map_err(|error| cuda_error("append KV span", error))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_kv_span_device(
-    stream: &Stream,
-    key: &CudaBuffer,
-    value: &CudaBuffer,
-    table: &DeviceBuffer<KvSpanDescriptor>,
-    shape: crate::AttentionShape,
-    cache_kind: BufferStorage,
-    position: &CudaBuffer,
-    error: &mut DeviceBuffer<u32>,
-) -> Result<(), BackendError> {
-    let key = key.f32()?;
-    let value = value.f32()?;
-    let position = position.u32()?;
-    let result = match cache_kind {
-        BufferStorage::F32 => {
-            kv_append_span_device_position(stream, key, value, table, shape, position, error)
-        }
-        BufferStorage::F16 => {
-            kv_append_span_f16_device_position(stream, key, value, table, shape, position, error)
-        }
-        BufferStorage::Q8Kv => {
-            kv_append_span_q8_device_position(stream, key, value, table, shape, position, error)
-        }
-        _ => unreachable!("KV span storage is checked"),
-    };
-    result.map_err(|error| cuda_error("append KV span", error))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_kv_chunk_span(
-    stream: &Stream,
-    key: &CudaBuffer,
-    value: &CudaBuffer,
-    table: &DeviceBuffer<KvSpanDescriptor>,
-    shape: crate::AttentionShape,
-    cache_kind: BufferStorage,
-    start_position: usize,
-    tokens: usize,
-) -> Result<(), BackendError> {
-    let key = key.f32()?;
-    let value = value.f32()?;
-    let result = match cache_kind {
-        BufferStorage::F32 => {
-            kv_append_chunk_span(stream, key, value, table, shape, start_position, tokens)
-        }
-        BufferStorage::F16 => {
-            kv_append_chunk_span_f16(stream, key, value, table, shape, start_position, tokens)
-        }
-        BufferStorage::Q8Kv => {
-            kv_append_chunk_span_q8(stream, key, value, table, shape, start_position, tokens)
-        }
-        _ => unreachable!("KV span storage is checked"),
-    };
-    result.map_err(|error| cuda_error("append KV span chunk", error))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn run_verify_attention_spans(
-    stream: &Stream,
-    query: &CudaBuffer,
-    table: &DeviceBuffer<KvSpanDescriptor>,
-    output: &mut CudaBuffer,
-    scratch: &mut AttentionScratch,
-    prepared_output: Option<&mut GemvScratch>,
-    shape: crate::AttentionShape,
-    cache_kind: BufferStorage,
-    start_position: usize,
-    positions: usize,
-) -> Result<(), BackendError> {
-    let result = match cache_kind {
-        BufferStorage::F32 => verify_attention_spans(
-            stream,
-            query.f32()?,
-            table,
-            output.f32_mut()?,
-            scratch,
-            prepared_output,
-            shape,
-            start_position,
-            positions,
-        ),
-        BufferStorage::F16 => verify_attention_spans_f16(
-            stream,
-            query.f32()?,
-            table,
-            output.f32_mut()?,
-            scratch,
-            prepared_output,
-            shape,
-            start_position,
-            positions,
-        ),
-        _ => unreachable!("span verifier storage is checked before launch"),
-    };
-    result.map_err(|error| cuda_error("launch span verifier attention", error))
-}
-
-fn launch_attention_decode(
-    args: AttentionDecodeArgs<'_>,
-    position: Position<'_, CudaBuffer>,
-) -> Result<(), BackendError> {
-    let AttentionDecodeArgs {
-        stream,
-        query,
-        key_cache,
-        value_cache,
-        output,
-        scratch,
-        prepared_output,
-        shape,
-    } = args;
-    match (key_cache.layout.storage(), position) {
-        (BufferStorage::F32, Position::Host(position)) => launch_attention_decode_f32_host(
-            stream,
-            query,
-            key_cache,
-            value_cache,
-            output,
-            scratch,
-            prepared_output,
-            shape,
-            position,
-        ),
-        (BufferStorage::F16, Position::Host(position)) => launch_attention_decode_f16_host(
-            stream,
-            query,
-            key_cache,
-            value_cache,
-            output,
-            scratch,
-            prepared_output,
-            shape,
-            position,
-        ),
-        (BufferStorage::F32, Position::Device(position)) => launch_attention_decode_f32_device(
-            stream,
-            query,
-            key_cache,
-            value_cache,
-            output,
-            scratch,
-            prepared_output,
-            shape,
-            position,
-        ),
-        (BufferStorage::F16, Position::Device(position)) => launch_attention_decode_f16_device(
-            stream,
-            query,
-            key_cache,
-            value_cache,
-            output,
-            scratch,
-            prepared_output,
-            shape,
-            position,
-        ),
-        (BufferStorage::Q8Kv, Position::Host(position)) => launch_attention_decode_q8_host(
-            stream,
-            query,
-            key_cache,
-            value_cache,
-            output,
-            scratch,
-            prepared_output,
-            shape,
-            position,
-        ),
-        (BufferStorage::Q8Kv, Position::Device(position)) => launch_attention_decode_q8_device(
-            stream,
-            query,
-            key_cache,
-            value_cache,
-            output,
-            scratch,
-            prepared_output,
-            shape,
-            position,
-        ),
-        (storage, _) => Err(storage_error("read KV cache", storage)),
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_attention_decode_f32_host(
-    stream: &Stream,
-    query: &CudaBuffer,
-    key_cache: &CudaBuffer,
-    value_cache: &CudaBuffer,
-    output: &mut CudaBuffer,
-    scratch: &mut AttentionScratch,
-    prepared_output: Option<&mut GemvScratch>,
-    shape: crate::AttentionShape,
-    position: usize,
-) -> Result<(), BackendError> {
-    let context_length = attention_context_length(position)?;
-    attention_decode(
-        stream,
-        query.f32()?,
-        key_cache.f32()?,
-        value_cache.f32()?,
-        output.f32_mut()?,
-        scratch,
-        prepared_output,
-        shape,
-        context_length,
-    )
-    .map_err(|error| cuda_error("launch attention", error))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_attention_decode_f16_host(
-    stream: &Stream,
-    query: &CudaBuffer,
-    key_cache: &CudaBuffer,
-    value_cache: &CudaBuffer,
-    output: &mut CudaBuffer,
-    scratch: &mut AttentionScratch,
-    prepared_output: Option<&mut GemvScratch>,
-    shape: crate::AttentionShape,
-    position: usize,
-) -> Result<(), BackendError> {
-    let context_length = attention_context_length(position)?;
-    attention_decode_f16(
-        stream,
-        query.f32()?,
-        key_cache.f16()?,
-        value_cache.f16()?,
-        output.f32_mut()?,
-        scratch,
-        prepared_output,
-        shape,
-        context_length,
-    )
-    .map_err(|error| cuda_error("launch attention", error))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_attention_decode_f32_device(
-    stream: &Stream,
-    query: &CudaBuffer,
-    key_cache: &CudaBuffer,
-    value_cache: &CudaBuffer,
-    output: &mut CudaBuffer,
-    scratch: &mut AttentionScratch,
-    prepared_output: Option<&mut GemvScratch>,
-    shape: crate::AttentionShape,
-    position: &CudaBuffer,
-) -> Result<(), BackendError> {
-    attention_decode_device_position(
-        stream,
-        query.f32()?,
-        key_cache.f32()?,
-        value_cache.f32()?,
-        output.f32_mut()?,
-        scratch,
-        prepared_output,
-        shape,
-        position.u32()?,
-    )
-    .map_err(|error| cuda_error("launch attention", error))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_attention_decode_f16_device(
-    stream: &Stream,
-    query: &CudaBuffer,
-    key_cache: &CudaBuffer,
-    value_cache: &CudaBuffer,
-    output: &mut CudaBuffer,
-    scratch: &mut AttentionScratch,
-    prepared_output: Option<&mut GemvScratch>,
-    shape: crate::AttentionShape,
-    position: &CudaBuffer,
-) -> Result<(), BackendError> {
-    attention_decode_f16_device_position(
-        stream,
-        query.f32()?,
-        key_cache.f16()?,
-        value_cache.f16()?,
-        output.f32_mut()?,
-        scratch,
-        prepared_output,
-        shape,
-        position.u32()?,
-    )
-    .map_err(|error| cuda_error("launch attention", error))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_attention_decode_q8_host(
-    stream: &Stream,
-    query: &CudaBuffer,
-    key_cache: &CudaBuffer,
-    value_cache: &CudaBuffer,
-    output: &mut CudaBuffer,
-    scratch: &mut AttentionScratch,
-    prepared_output: Option<&mut GemvScratch>,
-    shape: crate::AttentionShape,
-    position: usize,
-) -> Result<(), BackendError> {
-    let context_length = attention_context_length(position)?;
-    attention_decode_q8(
-        stream,
-        query.f32()?,
-        key_cache.bytes()?,
-        value_cache.bytes()?,
-        output.f32_mut()?,
-        scratch,
-        prepared_output,
-        shape,
-        context_length,
-    )
-    .map_err(|error| cuda_error("launch attention", error))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_attention_decode_q8_device(
-    stream: &Stream,
-    query: &CudaBuffer,
-    key_cache: &CudaBuffer,
-    value_cache: &CudaBuffer,
-    output: &mut CudaBuffer,
-    scratch: &mut AttentionScratch,
-    prepared_output: Option<&mut GemvScratch>,
-    shape: crate::AttentionShape,
-    position: &CudaBuffer,
-) -> Result<(), BackendError> {
-    attention_decode_q8_device_position(
-        stream,
-        query.f32()?,
-        key_cache.bytes()?,
-        value_cache.bytes()?,
-        output.f32_mut()?,
-        scratch,
-        prepared_output,
-        shape,
-        position.u32()?,
-    )
-    .map_err(|error| cuda_error("launch attention", error))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_attention_prefill(
-    handle: &CublasLt,
-    stream: &Stream,
-    query: &CudaBuffer,
-    key_cache: &CudaBuffer,
-    value_cache: &CudaBuffer,
-    output: &mut CudaBuffer,
-    shape: crate::AttentionShape,
-    start_position: usize,
-    tokens: usize,
-    scratch: &mut PrefillScratch,
-) -> Result<(), BackendError> {
-    match key_cache.layout.storage() {
-        BufferStorage::F32 => launch_attention_prefill_f32(
-            handle,
-            stream,
-            query,
-            key_cache,
-            value_cache,
-            output,
-            shape,
-            start_position,
-            tokens,
-            scratch,
-        ),
-        BufferStorage::F16 => launch_attention_prefill_f16(
-            handle,
-            stream,
-            query,
-            key_cache,
-            value_cache,
-            output,
-            shape,
-            start_position,
-            tokens,
-            scratch,
-        ),
-        BufferStorage::Q8Kv => launch_attention_prefill_q8(
-            handle,
-            stream,
-            query,
-            key_cache,
-            value_cache,
-            output,
-            shape,
-            start_position,
-            tokens,
-            scratch,
-        ),
-        storage => Err(storage_error("read prefill KV cache", storage)),
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_attention_prefill_f32(
-    handle: &CublasLt,
-    stream: &Stream,
-    query: &CudaBuffer,
-    key_cache: &CudaBuffer,
-    value_cache: &CudaBuffer,
-    output: &mut CudaBuffer,
-    shape: crate::AttentionShape,
-    start_position: usize,
-    tokens: usize,
-    scratch: &mut PrefillScratch,
-) -> Result<(), BackendError> {
-    attention_prefill_f32(
-        handle,
-        stream,
-        query.f32()?,
-        key_cache.f32()?,
-        value_cache.f32()?,
-        output.f32_mut()?,
-        shape,
-        start_position,
-        tokens,
-        scratch,
-    )
-    .map_err(|error| cuda_error("run prefill attention", error))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_attention_prefill_f16(
-    handle: &CublasLt,
-    stream: &Stream,
-    query: &CudaBuffer,
-    key_cache: &CudaBuffer,
-    value_cache: &CudaBuffer,
-    output: &mut CudaBuffer,
-    shape: crate::AttentionShape,
-    start_position: usize,
-    tokens: usize,
-    scratch: &mut PrefillScratch,
-) -> Result<(), BackendError> {
-    attention_prefill_f16(
-        handle,
-        stream,
-        query.f32()?,
-        key_cache.f16()?,
-        value_cache.f16()?,
-        output.f32_mut()?,
-        shape,
-        start_position,
-        tokens,
-        scratch,
-    )
-    .map_err(|error| cuda_error("run prefill attention", error))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_attention_prefill_q8(
-    handle: &CublasLt,
-    stream: &Stream,
-    query: &CudaBuffer,
-    key_cache: &CudaBuffer,
-    value_cache: &CudaBuffer,
-    output: &mut CudaBuffer,
-    shape: crate::AttentionShape,
-    start_position: usize,
-    tokens: usize,
-    scratch: &mut PrefillScratch,
-) -> Result<(), BackendError> {
-    attention_prefill_q8(
-        handle,
-        stream,
-        query.f32()?,
-        key_cache.bytes()?,
-        value_cache.bytes()?,
-        output.f32_mut()?,
-        shape,
-        start_position,
-        tokens,
-        scratch,
-    )
-    .map_err(|error| cuda_error("run prefill attention", error))
-}
-
-fn upload_backend(
-    backend: &mut CudaBackend,
-    layout: BufferLayout,
-    bytes: &[u8],
-    staging: Option<&HostStaging>,
-) -> Result<CudaBuffer, BackendError> {
-    if bytes.len() != layout.bytes() {
-        return Err(BackendError::SizeMismatch {
-            name: "uploaded bytes",
-            expected: layout.bytes(),
-            actual: bytes.len(),
-        });
-    }
-    let storage = upload_storage(backend, layout.storage(), bytes, staging)?;
-    Ok(CudaBuffer { layout, storage })
-}
-
-#[allow(clippy::too_many_arguments)]
-fn run_backend_attention_prefill_span(
-    backend: &mut CudaBackend,
-    query: &CudaBuffer,
-    output: &mut CudaBuffer,
-    shape: crate::AttentionShape,
-    start_position: usize,
-    tokens: usize,
-    cache_kind: BufferStorage,
-    table_index: usize,
-) -> Result<(), BackendError> {
-    let handle = backend.cublaslt.as_ref().ok_or_else(|| {
-        BackendError::operation("run span prefill attention", "cuBLASLt is not prepared")
-    })?;
-    let table = if backend.graph_capture_active {
-        backend
-            .graph_span_tables
-            .get(table_index)
-            .map(KvSpanTable::device)
-            .ok_or_else(|| {
-                BackendError::operation("find retained KV span table", "missing entry")
-            })?
-    } else {
-        backend
-            .eager_span_tables
-            .get(table_index)
-            .map(KvSpanTable::device)
-            .ok_or_else(|| {
-                BackendError::operation("find retained KV span table", "missing entry")
-            })?
-    };
-    let scratch = backend.prefill_scratch.as_mut().ok_or_else(|| {
-        BackendError::operation(
-            "run span prefill attention",
-            "prefill workspace is not prepared",
-        )
-    })?;
-    run_attention_prefill_spans(
-        handle,
-        &backend.stream,
-        query,
-        table,
-        output,
-        shape,
-        start_position,
-        tokens,
-        scratch,
-        cache_kind,
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn run_attention_prefill_spans(
-    handle: &CublasLt,
-    stream: &Stream,
-    query: &CudaBuffer,
-    table: &DeviceBuffer<KvSpanDescriptor>,
-    output: &mut CudaBuffer,
-    shape: crate::AttentionShape,
-    start_position: usize,
-    tokens: usize,
-    scratch: &mut PrefillScratch,
-    cache_kind: BufferStorage,
-) -> Result<(), BackendError> {
-    let query = query.f32()?;
-    let output = output.f32_mut()?;
-    let result = match cache_kind {
-        BufferStorage::F32 => attention_prefill_spans_f32(
-            handle,
-            stream,
-            query,
-            table,
-            output,
-            shape,
-            start_position,
-            tokens,
-            scratch,
-        ),
-        BufferStorage::F16 => attention_prefill_spans_f16(
-            handle,
-            stream,
-            query,
-            table,
-            output,
-            shape,
-            start_position,
-            tokens,
-            scratch,
-        ),
-        BufferStorage::Q8Kv => attention_prefill_spans_q8(
-            handle,
-            stream,
-            query,
-            table,
-            output,
-            shape,
-            start_position,
-            tokens,
-            scratch,
-        ),
-        _ => unreachable!("span prefill storage is checked before launch"),
-    };
-    result.map_err(|error| cuda_error("run span prefill attention", error))
-}
-
-fn upload_storage(
-    backend: &mut CudaBackend,
-    storage: BufferStorage,
-    bytes: &[u8],
-    staging: Option<&HostStaging>,
-) -> Result<CudaStorage, BackendError> {
-    match storage {
-        BufferStorage::F16 | BufferStorage::F32 | BufferStorage::U32 => {
-            upload_dense_storage(backend, storage, bytes, staging)
-        }
-        BufferStorage::Q4K | BufferStorage::Q8Kv | BufferStorage::Q6K => {
-            upload_quantized_storage(backend, storage, bytes, staging)
-        }
-    }
-}
-
-fn ensure_gemv_scratch<'a>(
-    context: &Context,
-    scratches: &'a mut BTreeMap<usize, GemvScratch>,
-    columns: usize,
-    shape: crate::QuantizedMatrixShape,
-    operation: &'static str,
-) -> Result<&'a mut GemvScratch, BackendError> {
-    if let Entry::Vacant(entry) = scratches.entry(columns) {
-        let scratch = GemvScratch::new(context, shape)
-            .map_err(|error| cuda_error("allocate GEMV scratch", error))?;
-        entry.insert(scratch);
-    }
-    scratches
-        .get_mut(&columns)
-        .ok_or_else(|| BackendError::operation(operation, "missing entry"))
-}
-
-fn launch_gemv(operation: GemvLaunch<'_>, format: QuantFormat) -> Result<(), BackendError> {
-    let GemvLaunch {
-        stream,
-        weights,
-        input,
-        output,
-        scratch,
-        shape,
-        input_prepared,
-    } = operation;
-    match format {
-        QuantFormat::Q4K => launch_gemv_q4(
-            stream,
-            weights,
-            input,
-            output,
-            scratch,
-            shape,
-            input_prepared,
-        ),
-        QuantFormat::Q6K => launch_gemv_q6(
-            stream,
-            weights,
-            input,
-            output,
-            scratch,
-            shape,
-            input_prepared,
-        ),
-    }
-}
-
-fn launch_gemv_q4(
-    stream: &Stream,
-    weights: &CudaBuffer,
-    input: &CudaBuffer,
-    output: &mut CudaBuffer,
-    scratch: &mut GemvScratch,
-    shape: crate::QuantizedMatrixShape,
-    input_prepared: bool,
-) -> Result<(), BackendError> {
-    let result = if input_prepared {
-        gemv_q4_k_residual(
-            stream,
-            weights.bytes()?,
-            input.f32()?,
-            None,
-            output.f32_mut()?,
-            scratch,
-            shape,
-            true,
-        )
-    } else {
-        gemv_q4_k(
-            stream,
-            weights.bytes()?,
-            input.f32()?,
-            output.f32_mut()?,
-            scratch,
-            shape,
-        )
-    };
-    result.map_err(|error| cuda_error("launch GEMV", error))
-}
-
-fn launch_gemv_q6(
-    stream: &Stream,
-    weights: &CudaBuffer,
-    input: &CudaBuffer,
-    output: &mut CudaBuffer,
-    scratch: &mut GemvScratch,
-    shape: crate::QuantizedMatrixShape,
-    input_prepared: bool,
-) -> Result<(), BackendError> {
-    let result = if input_prepared {
-        gemv_q6_k_residual(
-            stream,
-            weights.bytes()?,
-            input.f32()?,
-            None,
-            output.f32_mut()?,
-            scratch,
-            shape,
-            true,
-        )
-    } else {
-        gemv_q6_k(
-            stream,
-            weights.bytes()?,
-            input.f32()?,
-            output.f32_mut()?,
-            scratch,
-            shape,
-        )
-    };
-    result.map_err(|error| cuda_error("launch GEMV", error))
-}
-
-fn launch_gemv_residual(
-    operation: GemvResidualLaunch<'_>,
-    format: QuantFormat,
-) -> Result<(), BackendError> {
-    let GemvResidualLaunch {
-        stream,
-        weights,
-        input,
-        residual,
-        output,
-        scratch,
-        shape,
-        input_prepared,
-    } = operation;
-    match format {
-        QuantFormat::Q4K => launch_gemv_residual_q4(
-            stream,
-            weights,
-            input,
-            residual,
-            output,
-            scratch,
-            shape,
-            input_prepared,
-        ),
-        QuantFormat::Q6K => launch_gemv_residual_q6(
-            stream,
-            weights,
-            input,
-            residual,
-            output,
-            scratch,
-            shape,
-            input_prepared,
-        ),
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_gemv_residual_q4(
-    stream: &Stream,
-    weights: &CudaBuffer,
-    input: &CudaBuffer,
-    residual: &CudaBuffer,
-    output: &mut CudaBuffer,
-    scratch: &mut GemvScratch,
-    shape: crate::QuantizedMatrixShape,
-    input_prepared: bool,
-) -> Result<(), BackendError> {
-    map_cuda_result(
-        gemv_q4_k_residual(
-            stream,
-            weights.bytes()?,
-            input.f32()?,
-            Some(residual.f32()?),
-            output.f32_mut()?,
-            scratch,
-            shape,
-            input_prepared,
-        ),
-        "launch residual GEMV",
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_gemv_residual_q6(
-    stream: &Stream,
-    weights: &CudaBuffer,
-    input: &CudaBuffer,
-    residual: &CudaBuffer,
-    output: &mut CudaBuffer,
-    scratch: &mut GemvScratch,
-    shape: crate::QuantizedMatrixShape,
-    input_prepared: bool,
-) -> Result<(), BackendError> {
-    map_cuda_result(
-        gemv_q6_k_residual(
-            stream,
-            weights.bytes()?,
-            input.f32()?,
-            Some(residual.f32()?),
-            output.f32_mut()?,
-            scratch,
-            shape,
-            input_prepared,
-        ),
-        "launch residual GEMV",
-    )
-}
-
-fn validate_gemv_pair_layouts(
-    first_weights: &CudaBuffer,
-    first_shape: QuantMatrix,
-    second_weights: &CudaBuffer,
-    second_shape: QuantMatrix,
-) -> Result<(), BackendError> {
-    check_layout(
-        "first paired GEMV weights",
-        first_shape.layout()?,
-        first_weights.layout,
-    )?;
-    check_layout(
-        "second paired GEMV weights",
-        second_shape.layout()?,
-        second_weights.layout,
-    )
-}
-
-fn pair_cuda_shapes(
-    first_shape: QuantMatrix,
-    second_shape: QuantMatrix,
-) -> Result<(crate::QuantizedMatrixShape, crate::QuantizedMatrixShape), BackendError> {
-    Ok((quant_shape(first_shape)?, quant_shape(second_shape)?))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn run_gemv_pair_q4(
-    backend: &mut CudaBackend,
-    first_weights: &CudaBuffer,
-    first_shape: QuantMatrix,
-    second_weights: &CudaBuffer,
-    second_shape: QuantMatrix,
-    input: &CudaBuffer,
-    first_output: &mut CudaBuffer,
-    second_output: &mut CudaBuffer,
-) -> Result<(), BackendError> {
-    backend.profile_gemv(first_shape)?;
-    backend.profile_gemv(second_shape)?;
-    let input_prepared = backend.take_prepared_input(first_shape.columns(), input)?;
-    backend.profile_launches(if input_prepared { 1 } else { 2 });
-    validate_gemv_pair_layouts(first_weights, first_shape, second_weights, second_shape)?;
-    let (first_cuda_shape, second_cuda_shape) = pair_cuda_shapes(first_shape, second_shape)?;
-    let scratch = ensure_gemv_scratch(
-        &backend.context,
-        &mut backend.gemv_scratch,
-        first_shape.columns(),
-        first_cuda_shape,
-        "find paired GEMV scratch",
-    )?;
-    launch_gemv_pair_q4(
-        &backend.stream,
-        first_weights,
-        first_cuda_shape,
-        second_weights,
-        second_cuda_shape,
-        input,
-        first_output,
-        second_output,
-        scratch,
-        input_prepared,
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_gemv_pair_q4(
-    stream: &Stream,
-    first_weights: &CudaBuffer,
-    first_shape: crate::QuantizedMatrixShape,
-    second_weights: &CudaBuffer,
-    second_shape: crate::QuantizedMatrixShape,
-    input: &CudaBuffer,
-    first_output: &mut CudaBuffer,
-    second_output: &mut CudaBuffer,
-    scratch: &mut GemvScratch,
-    input_prepared: bool,
-) -> Result<(), BackendError> {
-    gemv_pair_q4_k(
-        stream,
-        first_weights.bytes()?,
-        first_shape,
-        second_weights.bytes()?,
-        second_shape,
-        input.f32()?,
-        first_output.f32_mut()?,
-        second_output.f32_mut()?,
-        scratch,
-        input_prepared,
-    )
-    .map_err(|error| cuda_error("launch paired GEMV", error))
-}
-
-fn can_fuse_gemv_pair_swiglu(gate: QuantMatrix, up: QuantMatrix) -> bool {
-    gate.format() == QuantFormat::Q4K
-        && up.format() == QuantFormat::Q4K
-        && gate.rows() == up.rows()
-        && gate.columns() == up.columns()
-        && gate.rows().is_multiple_of(32)
-        && gate.columns() != gate.rows()
-}
-
-fn profile_gemv_shapes<const N: usize>(
-    backend: &mut CudaBackend,
-    shapes: [QuantMatrix; N],
-) -> Result<(), BackendError> {
-    for shape in shapes {
-        backend.profile_gemv(shape)?;
-    }
-    Ok(())
-}
-
-fn validate_verify_gemv_layouts(
-    layouts: &[(&'static str, &CudaBuffer, QuantMatrix)],
-) -> Result<(), BackendError> {
-    for (name, weights, shape) in layouts {
-        check_layout(name, shape.layout()?, weights.layout)?;
-    }
-    Ok(())
-}
-
-fn ensure_verify_gemv_scratch<'a>(
-    context: &Context,
-    scratches: &'a mut BTreeMap<(usize, usize), GemvScratch>,
-    columns: usize,
-    positions: usize,
-) -> Result<&'a mut GemvScratch, BackendError> {
-    let key = (columns, positions);
-    if let Entry::Vacant(entry) = scratches.entry(key) {
-        let scratch = GemvScratch::new_multi(context, columns, positions)
-            .map_err(|error| cuda_error("allocate verifier GEMV scratch", error))?;
-        entry.insert(scratch);
-    }
-    scratches
-        .get_mut(&key)
-        .ok_or_else(|| BackendError::operation("find verifier GEMV scratch", "missing entry"))
-}
-
-fn prepared_verify_gemv_scratch(
-    scratches: &mut BTreeMap<(usize, usize), GemvScratch>,
-    columns: usize,
-    positions: usize,
-) -> Result<&mut GemvScratch, BackendError> {
-    scratches.get_mut(&(columns, positions)).ok_or_else(|| {
-        BackendError::operation("find prepared verifier GEMV scratch", "missing entry")
-    })
-}
-
-fn verify_gemv_cuda_shapes3(
-    first: QuantMatrix,
-    second: QuantMatrix,
-    third: QuantMatrix,
-) -> Result<
-    (
-        crate::QuantizedMatrixShape,
-        crate::QuantizedMatrixShape,
-        crate::QuantizedMatrixShape,
-    ),
-    BackendError,
-> {
-    Ok((
-        quant_shape(first)?,
-        quant_shape(second)?,
-        quant_shape(third)?,
-    ))
-}
-
-fn verify_gemv_cuda_shapes2(
-    first: QuantMatrix,
-    second: QuantMatrix,
-) -> Result<(crate::QuantizedMatrixShape, crate::QuantizedMatrixShape), BackendError> {
-    Ok((quant_shape(first)?, quant_shape(second)?))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_verify_gemv_triple(
-    stream: &Stream,
-    first_weights: &CudaBuffer,
-    second_weights: &CudaBuffer,
-    third_weights: &CudaBuffer,
-    input: &CudaBuffer,
-    first_output: &mut CudaBuffer,
-    second_output: &mut CudaBuffer,
-    third_output: &mut CudaBuffer,
-    scratch: &mut GemvScratch,
-    first_shape: crate::QuantizedMatrixShape,
-    second_shape: crate::QuantizedMatrixShape,
-    third_shape: crate::QuantizedMatrixShape,
-    positions: usize,
-) -> Result<(), BackendError> {
-    crate::cuda::verify_gemv_triple(
-        stream,
-        first_weights.bytes()?,
-        second_weights.bytes()?,
-        third_weights.bytes()?,
-        input.f32()?,
-        first_output.f32_mut()?,
-        second_output.f32_mut()?,
-        third_output.f32_mut()?,
-        scratch,
-        first_shape,
-        second_shape,
-        third_shape,
-        positions,
-    )
-    .map_err(|error| cuda_error("launch verifier GEMV triple", error))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_verify_gemv_pair(
-    stream: &Stream,
-    first_weights: &CudaBuffer,
-    second_weights: &CudaBuffer,
-    input: &CudaBuffer,
-    first_output: &mut CudaBuffer,
-    second_output: &mut CudaBuffer,
-    scratch: &mut GemvScratch,
-    first_shape: crate::QuantizedMatrixShape,
-    second_shape: crate::QuantizedMatrixShape,
-    positions: usize,
-) -> Result<(), BackendError> {
-    crate::cuda::verify_gemv_pair(
-        stream,
-        first_weights.bytes()?,
-        second_weights.bytes()?,
-        input.f32()?,
-        first_output.f32_mut()?,
-        second_output.f32_mut()?,
-        scratch,
-        first_shape,
-        second_shape,
-        positions,
-    )
-    .map_err(|error| cuda_error("launch verifier GEMV pair", error))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn validate_qkv_layouts(
-    query_weights: &CudaBuffer,
-    query_shape: QuantMatrix,
-    key_weights: &CudaBuffer,
-    key_shape: QuantMatrix,
-    value_weights: &CudaBuffer,
-    value_shape: QuantMatrix,
-) -> Result<(), BackendError> {
-    check_layout("query weights", query_shape.layout()?, query_weights.layout)?;
-    check_layout("key weights", key_shape.layout()?, key_weights.layout)?;
-    check_layout("value weights", value_shape.layout()?, value_weights.layout)
-}
-
-fn qkv_cuda_shapes(
-    query_shape: QuantMatrix,
-    key_shape: QuantMatrix,
-    value_shape: QuantMatrix,
-) -> Result<
-    (
-        crate::QuantizedMatrixShape,
-        crate::QuantizedMatrixShape,
-        crate::QuantizedMatrixShape,
-    ),
-    BackendError,
-> {
-    Ok((
-        quant_shape(query_shape)?,
-        quant_shape(key_shape)?,
-        quant_shape(value_shape)?,
-    ))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_qkv_gemv(
-    stream: &Stream,
-    query_weights: &CudaBuffer,
-    query_shape: crate::QuantizedMatrixShape,
-    key_weights: &CudaBuffer,
-    key_shape: crate::QuantizedMatrixShape,
-    value_weights: &CudaBuffer,
-    value_shape: crate::QuantizedMatrixShape,
-    input: &CudaBuffer,
-    query: &mut CudaBuffer,
-    key: &mut CudaBuffer,
-    value: &mut CudaBuffer,
-    scratch: &mut GemvScratch,
-    input_prepared: bool,
-) -> Result<(), BackendError> {
-    qkv_gemv(
-        stream,
-        query_weights.bytes()?,
-        query_shape,
-        key_weights.bytes()?,
-        key_shape,
-        value_weights.bytes()?,
-        value_shape,
-        input.f32()?,
-        query.f32_mut()?,
-        key.f32_mut()?,
-        value.f32_mut()?,
-        scratch,
-        input_prepared,
-    )
-    .map_err(|error| cuda_error("launch QKV GEMV", error))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_non_q8_fused_span(
-    backend: &mut CudaBackend,
-    query: &CudaBuffer,
-    query_weight: &CudaBuffer,
-    query_output: &mut CudaBuffer,
-    query_shape: VectorShape,
-    key: &CudaBuffer,
-    key_weight: &CudaBuffer,
-    key_output: &mut CudaBuffer,
-    key_shape: VectorShape,
-    value: &CudaBuffer,
-    table_index: usize,
-    shape: crate::AttentionShape,
-    cache_kind: BufferStorage,
-    position: Position<'_, CudaBuffer>,
-    epsilon: f32,
-) -> Result<(), BackendError> {
-    let (table, span_error) = retained_span_table_with_error(
-        backend.graph_capture_active,
-        &backend.graph_span_tables,
-        &backend.eager_span_tables,
-        &mut backend.span_error,
-        table_index,
-    )?;
-    let scratch = backend.rope_scratch.as_ref().ok_or_else(|| {
-        BackendError::operation("launch span fused QK append", "RoPE is not configured")
-    })?;
-    launch_span_qk_append(
-        &backend.stream,
-        query,
-        query_weight,
-        query_output,
-        query_shape,
-        key,
-        key_weight,
-        key_output,
-        key_shape,
-        value,
-        table,
-        shape,
-        cache_kind,
-        position,
-        scratch,
-        epsilon,
-        span_error,
-    )
-}
-
-fn prepare_verify_qk_span(
-    backend: &mut CudaBackend,
-    target: KvWriteSpan<'_, CudaBuffer>,
-    shape: AttentionShape,
-    start_position: usize,
-    positions: usize,
-) -> Result<(crate::AttentionShape, BufferStorage, usize), BackendError> {
-    let cuda_shape = attention_shape(shape)?;
-    validate_span_range(
-        &target,
-        shape,
-        start_position,
-        positions,
-        "verifier KV append positions",
-    )?;
-    let (descriptor, allocation, owners, key_cache, value_cache) =
-        write_span_descriptor(target, shape)?;
-    let cache_kind = matching_span_storage(
-        "launch span verifier fused QK append",
-        key_cache,
-        value_cache,
-    )?;
-    if cache_kind == BufferStorage::Q8Kv {
-        return Err(storage_error(
-            "launch span verifier fused QK append",
-            cache_kind,
-        ));
-    }
-    let table_index = backend.retain_span_table(
-        std::slice::from_ref(&descriptor),
-        std::slice::from_ref(&allocation),
-        std::slice::from_ref(&owners),
-    )?;
-    Ok((cuda_shape, cache_kind, table_index))
-}
-
-fn prepare_fused_span_append(
-    backend: &mut CudaBackend,
-    target: KvWriteSpan<'_, CudaBuffer>,
-    shape: AttentionShape,
-    position: Position<'_, CudaBuffer>,
-) -> Result<(crate::AttentionShape, BufferStorage, usize, usize), BackendError> {
-    let cuda_shape = attention_shape(shape)?;
-    validate_span_host_position(&target, shape, position)?;
-    let (descriptor, allocation, owners, key_cache, value_cache) =
-        write_span_descriptor(target, shape)?;
-    let cache_kind = matching_span_storage("launch span fused QK append", key_cache, value_cache)?;
-    validate_q8_span_shape(cache_kind, shape)?;
-    let table_index = backend.retain_span_table(
-        std::slice::from_ref(&descriptor),
-        std::slice::from_ref(&allocation),
-        std::slice::from_ref(&owners),
-    )?;
-    Ok((cuda_shape, cache_kind, table_index, shape.max_context()))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_q8_fused_span(
-    backend: &mut CudaBackend,
-    query: &CudaBuffer,
-    query_weight: &CudaBuffer,
-    query_output: &mut CudaBuffer,
-    query_shape: VectorShape,
-    key: &CudaBuffer,
-    key_weight: &CudaBuffer,
-    key_output: &mut CudaBuffer,
-    key_shape: VectorShape,
-    value: &CudaBuffer,
-    table_index: usize,
-    shape: crate::AttentionShape,
-    position: Position<'_, CudaBuffer>,
-    epsilon: f32,
-    theta: f32,
-) -> Result<(), BackendError> {
-    backend.qk_norm_rope(
-        query,
-        query_weight,
-        query_output,
-        query_shape,
-        key,
-        key_weight,
-        key_output,
-        key_shape,
-        position,
-        epsilon,
-        theta,
-    )?;
-    backend.profile_launches(1);
-    let (table, span_error) = retained_span_table_with_error(
-        backend.graph_capture_active,
-        &backend.graph_span_tables,
-        &backend.eager_span_tables,
-        &mut backend.span_error,
-        table_index,
-    )?;
-    launch_q8_span_append(
-        &backend.stream,
-        key_output,
-        value,
-        table,
-        shape,
-        position,
-        span_error,
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn qk_norm_rope_q8_fallback(
-    backend: &mut CudaBackend,
-    query: &CudaBuffer,
-    query_weight: &CudaBuffer,
-    query_output: &mut CudaBuffer,
-    query_shape: VectorShape,
-    key: &CudaBuffer,
-    key_weight: &CudaBuffer,
-    key_output: &mut CudaBuffer,
-    key_shape: VectorShape,
-    value: &CudaBuffer,
-    key_cache: &mut CudaBuffer,
-    value_cache: &mut CudaBuffer,
-    shape: AttentionShape,
-    position: Position<'_, CudaBuffer>,
-    epsilon: f32,
-    theta: f32,
-) -> Result<(), BackendError> {
-    backend.qk_norm_rope(
-        query,
-        query_weight,
-        query_output,
-        query_shape,
-        key,
-        key_weight,
-        key_output,
-        key_shape,
-        position,
-        epsilon,
-        theta,
-    )?;
-    backend.kv_append(key_output, value, key_cache, value_cache, shape, position)
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_qk_norm_rope_kv_append(
-    stream: &Stream,
-    query: &CudaBuffer,
-    query_weight: &CudaBuffer,
-    query_output: &mut CudaBuffer,
-    query_shape: VectorShape,
-    key: &CudaBuffer,
-    key_weight: &CudaBuffer,
-    key_output: &mut CudaBuffer,
-    key_shape: VectorShape,
-    value: &CudaBuffer,
-    key_cache: &mut CudaBuffer,
-    value_cache: &mut CudaBuffer,
-    shape: crate::AttentionShape,
-    position: Position<'_, CudaBuffer>,
-    scratch: &RopeScratch,
-    epsilon: f32,
-) -> Result<(), BackendError> {
-    match (key_cache.layout.storage(), position) {
-        (BufferStorage::F32, Position::Host(position)) => launch_qk_norm_rope_kv_append_f32_host(
-            stream,
-            query,
-            query_weight,
-            query_output,
-            query_shape,
-            key,
-            key_weight,
-            key_output,
-            key_shape,
-            value,
-            key_cache,
-            value_cache,
-            shape,
-            position,
-            scratch,
-            epsilon,
-        ),
-        (BufferStorage::F16, Position::Host(position)) => launch_qk_norm_rope_kv_append_f16_host(
-            stream,
-            query,
-            query_weight,
-            query_output,
-            query_shape,
-            key,
-            key_weight,
-            key_output,
-            key_shape,
-            value,
-            key_cache,
-            value_cache,
-            shape,
-            position,
-            scratch,
-            epsilon,
-        ),
-        (BufferStorage::F32, Position::Device(position)) => {
-            launch_qk_norm_rope_kv_append_f32_device(
-                stream,
-                query,
-                query_weight,
-                query_output,
-                query_shape,
-                key,
-                key_weight,
-                key_output,
-                key_shape,
-                value,
-                key_cache,
-                value_cache,
-                shape,
-                position,
-                scratch,
-                epsilon,
-            )
-        }
-        (BufferStorage::F16, Position::Device(position)) => {
-            launch_qk_norm_rope_kv_append_f16_device(
-                stream,
-                query,
-                query_weight,
-                query_output,
-                query_shape,
-                key,
-                key_weight,
-                key_output,
-                key_shape,
-                value,
-                key_cache,
-                value_cache,
-                shape,
-                position,
-                scratch,
-                epsilon,
-            )
-        }
-        (storage, _) => Err(storage_error("write KV cache", storage)),
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_qk_norm_rope_kv_append_f32_host(
-    stream: &Stream,
-    query: &CudaBuffer,
-    query_weight: &CudaBuffer,
-    query_output: &mut CudaBuffer,
-    query_shape: VectorShape,
-    key: &CudaBuffer,
-    key_weight: &CudaBuffer,
-    key_output: &mut CudaBuffer,
-    key_shape: VectorShape,
-    value: &CudaBuffer,
-    key_cache: &mut CudaBuffer,
-    value_cache: &mut CudaBuffer,
-    shape: crate::AttentionShape,
-    position: usize,
-    scratch: &RopeScratch,
-    epsilon: f32,
-) -> Result<(), BackendError> {
-    let query = qk_norm_inputs(query, query_weight, query_output, query_shape)?;
-    let key = qk_norm_inputs(key, key_weight, key_output, key_shape)?;
-    let cache = qk_kv_f32_inputs(value, key_cache, value_cache)?;
-    map_cuda_result(
-        qk_norm_rope_kv_append(
-            stream,
-            query.input,
-            query.weight,
-            query.output,
-            query.shape,
-            key.input,
-            key.weight,
-            key.output,
-            key.shape,
-            cache.value,
-            cache.key_cache,
-            cache.value_cache,
-            shape,
-            position,
-            scratch,
-            epsilon,
-        ),
-        "launch QK RMSNorm RoPE with KV append",
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_qk_norm_rope_kv_append_f16_host(
-    stream: &Stream,
-    query: &CudaBuffer,
-    query_weight: &CudaBuffer,
-    query_output: &mut CudaBuffer,
-    query_shape: VectorShape,
-    key: &CudaBuffer,
-    key_weight: &CudaBuffer,
-    key_output: &mut CudaBuffer,
-    key_shape: VectorShape,
-    value: &CudaBuffer,
-    key_cache: &mut CudaBuffer,
-    value_cache: &mut CudaBuffer,
-    shape: crate::AttentionShape,
-    position: usize,
-    scratch: &RopeScratch,
-    epsilon: f32,
-) -> Result<(), BackendError> {
-    let query = qk_norm_inputs(query, query_weight, query_output, query_shape)?;
-    let key = qk_norm_inputs(key, key_weight, key_output, key_shape)?;
-    let cache = qk_kv_f16_inputs(value, key_cache, value_cache)?;
-    map_cuda_result(
-        qk_norm_rope_kv_append_f16(
-            stream,
-            query.input,
-            query.weight,
-            query.output,
-            query.shape,
-            key.input,
-            key.weight,
-            key.output,
-            key.shape,
-            cache.value,
-            cache.key_cache,
-            cache.value_cache,
-            shape,
-            position,
-            scratch,
-            epsilon,
-        ),
-        "launch QK RMSNorm RoPE with KV append",
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_qk_norm_rope_kv_append_f32_device(
-    stream: &Stream,
-    query: &CudaBuffer,
-    query_weight: &CudaBuffer,
-    query_output: &mut CudaBuffer,
-    query_shape: VectorShape,
-    key: &CudaBuffer,
-    key_weight: &CudaBuffer,
-    key_output: &mut CudaBuffer,
-    key_shape: VectorShape,
-    value: &CudaBuffer,
-    key_cache: &mut CudaBuffer,
-    value_cache: &mut CudaBuffer,
-    shape: crate::AttentionShape,
-    position: &CudaBuffer,
-    scratch: &RopeScratch,
-    epsilon: f32,
-) -> Result<(), BackendError> {
-    let query = qk_norm_inputs(query, query_weight, query_output, query_shape)?;
-    let key = qk_norm_inputs(key, key_weight, key_output, key_shape)?;
-    let cache = qk_kv_f32_inputs(value, key_cache, value_cache)?;
-    let position = position.u32()?;
-    map_cuda_result(
-        qk_norm_rope_kv_append_device_position(
-            stream,
-            query.input,
-            query.weight,
-            query.output,
-            query.shape,
-            key.input,
-            key.weight,
-            key.output,
-            key.shape,
-            cache.value,
-            cache.key_cache,
-            cache.value_cache,
-            shape,
-            position,
-            scratch,
-            epsilon,
-        ),
-        "launch QK RMSNorm RoPE with KV append",
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_qk_norm_rope_kv_append_f16_device(
-    stream: &Stream,
-    query: &CudaBuffer,
-    query_weight: &CudaBuffer,
-    query_output: &mut CudaBuffer,
-    query_shape: VectorShape,
-    key: &CudaBuffer,
-    key_weight: &CudaBuffer,
-    key_output: &mut CudaBuffer,
-    key_shape: VectorShape,
-    value: &CudaBuffer,
-    key_cache: &mut CudaBuffer,
-    value_cache: &mut CudaBuffer,
-    shape: crate::AttentionShape,
-    position: &CudaBuffer,
-    scratch: &RopeScratch,
-    epsilon: f32,
-) -> Result<(), BackendError> {
-    let query = qk_norm_inputs(query, query_weight, query_output, query_shape)?;
-    let key = qk_norm_inputs(key, key_weight, key_output, key_shape)?;
-    let cache = qk_kv_f16_inputs(value, key_cache, value_cache)?;
-    let position = position.u32()?;
-    map_cuda_result(
-        qk_norm_rope_kv_append_f16_device_position(
-            stream,
-            query.input,
-            query.weight,
-            query.output,
-            query.shape,
-            key.input,
-            key.weight,
-            key.output,
-            key.shape,
-            cache.value,
-            cache.key_cache,
-            cache.value_cache,
-            shape,
-            position,
-            scratch,
-            epsilon,
-        ),
-        "launch QK RMSNorm RoPE with KV append",
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_verify_qk_norm_rope_kv_append(
-    stream: &Stream,
-    query: &CudaBuffer,
-    query_weight: &CudaBuffer,
-    query_output: &mut CudaBuffer,
-    query_shape: VectorShape,
-    key: &CudaBuffer,
-    key_weight: &CudaBuffer,
-    key_output: &mut CudaBuffer,
-    key_shape: VectorShape,
-    value: &CudaBuffer,
-    key_cache: &mut CudaBuffer,
-    value_cache: &mut CudaBuffer,
-    shape: crate::AttentionShape,
-    start_position: usize,
-    positions: usize,
-    scratch: &mut RopeScratch,
-    epsilon: f32,
-) -> Result<(), BackendError> {
-    match key_cache.layout.storage() {
-        BufferStorage::F32 => launch_verify_qk_norm_rope_kv_append_f32(
-            stream,
-            query,
-            query_weight,
-            query_output,
-            query_shape,
-            key,
-            key_weight,
-            key_output,
-            key_shape,
-            value,
-            key_cache,
-            value_cache,
-            shape,
-            start_position,
-            positions,
-            scratch,
-            epsilon,
-        ),
-        BufferStorage::F16 => launch_verify_qk_norm_rope_kv_append_f16(
-            stream,
-            query,
-            query_weight,
-            query_output,
-            query_shape,
-            key,
-            key_weight,
-            key_output,
-            key_shape,
-            value,
-            key_cache,
-            value_cache,
-            shape,
-            start_position,
-            positions,
-            scratch,
-            epsilon,
-        ),
-        storage => Err(storage_error("write verifier KV cache", storage)),
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_verify_qk_norm_rope_kv_append_f32(
-    stream: &Stream,
-    query: &CudaBuffer,
-    query_weight: &CudaBuffer,
-    query_output: &mut CudaBuffer,
-    query_shape: VectorShape,
-    key: &CudaBuffer,
-    key_weight: &CudaBuffer,
-    key_output: &mut CudaBuffer,
-    key_shape: VectorShape,
-    value: &CudaBuffer,
-    key_cache: &mut CudaBuffer,
-    value_cache: &mut CudaBuffer,
-    shape: crate::AttentionShape,
-    start_position: usize,
-    positions: usize,
-    scratch: &mut RopeScratch,
-    epsilon: f32,
-) -> Result<(), BackendError> {
-    let query = qk_norm_inputs(query, query_weight, query_output, query_shape)?;
-    let key = qk_norm_inputs(key, key_weight, key_output, key_shape)?;
-    let cache = qk_kv_f32_inputs(value, key_cache, value_cache)?;
-    map_cuda_result(
-        crate::cuda::verify_qk_norm_rope_kv_append(
-            stream,
-            query.input,
-            query.weight,
-            query.output,
-            query.shape,
-            key.input,
-            key.weight,
-            key.output,
-            key.shape,
-            cache.value,
-            cache.key_cache,
-            cache.value_cache,
-            shape,
-            start_position,
-            positions,
-            scratch,
-            epsilon,
-        ),
-        "launch verifier QK RMSNorm RoPE",
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_verify_qk_norm_rope_kv_append_f16(
-    stream: &Stream,
-    query: &CudaBuffer,
-    query_weight: &CudaBuffer,
-    query_output: &mut CudaBuffer,
-    query_shape: VectorShape,
-    key: &CudaBuffer,
-    key_weight: &CudaBuffer,
-    key_output: &mut CudaBuffer,
-    key_shape: VectorShape,
-    value: &CudaBuffer,
-    key_cache: &mut CudaBuffer,
-    value_cache: &mut CudaBuffer,
-    shape: crate::AttentionShape,
-    start_position: usize,
-    positions: usize,
-    scratch: &mut RopeScratch,
-    epsilon: f32,
-) -> Result<(), BackendError> {
-    let query = qk_norm_inputs(query, query_weight, query_output, query_shape)?;
-    let key = qk_norm_inputs(key, key_weight, key_output, key_shape)?;
-    let cache = qk_kv_f16_inputs(value, key_cache, value_cache)?;
-    map_cuda_result(
-        crate::cuda::verify_qk_norm_rope_kv_append_f16(
-            stream,
-            query.input,
-            query.weight,
-            query.output,
-            query.shape,
-            key.input,
-            key.weight,
-            key.output,
-            key.shape,
-            cache.value,
-            cache.key_cache,
-            cache.value_cache,
-            shape,
-            start_position,
-            positions,
-            scratch,
-            epsilon,
-        ),
-        "launch verifier QK RMSNorm RoPE",
-    )
-}
-
-fn validate_fused_gemv_layouts(
-    gate_weights: &CudaBuffer,
-    gate_shape: QuantMatrix,
-    up_weights: &CudaBuffer,
-    up_shape: QuantMatrix,
-) -> Result<(), BackendError> {
-    check_layout(
-        "fused gate GEMV weights",
-        gate_shape.layout()?,
-        gate_weights.layout,
-    )?;
-    check_layout(
-        "fused up GEMV weights",
-        up_shape.layout()?,
-        up_weights.layout,
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn run_gemv_pair_swiglu(
-    backend: &mut CudaBackend,
-    gate_weights: &CudaBuffer,
-    gate_shape: QuantMatrix,
-    up_weights: &CudaBuffer,
-    up_shape: QuantMatrix,
-    input: &CudaBuffer,
-    gate: &mut CudaBuffer,
-    up: &mut CudaBuffer,
-    output: &mut CudaBuffer,
-) -> Result<(), BackendError> {
-    backend.profile_gemv(gate_shape)?;
-    backend.profile_gemv(up_shape)?;
-    validate_fused_gemv_layouts(gate_weights, gate_shape, up_weights, up_shape)?;
-    let (gate_cuda_shape, up_cuda_shape) = pair_cuda_shapes(gate_shape, up_shape)?;
-    let input_key = gate_shape.columns();
-    let output_key = gate_shape.rows();
-    let input_prepared = backend.take_prepared_input(input_key, input)?;
-    backend.profile_launches(if input_prepared { 1 } else { 2 });
-    ensure_gemv_scratch(
-        &backend.context,
-        &mut backend.gemv_scratch,
-        input_key,
-        gate_cuda_shape,
-        "find fused input scratch",
-    )?;
-    let mut output_scratch = take_fused_output_scratch(backend, output_key)?;
-    let result = launch_gemv_pair_swiglu_with_scratch(
-        backend,
-        gate_weights,
-        gate_cuda_shape,
-        up_weights,
-        up_cuda_shape,
-        input,
-        gate,
-        up,
-        output,
-        input_key,
-        &mut output_scratch,
-        input_prepared,
-    );
-    backend.gemv_scratch.insert(output_key, output_scratch);
-    result?;
-    backend.mark_prepared_input(output_key, output)
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_gemv_pair_swiglu_with_scratch(
-    backend: &mut CudaBackend,
-    gate_weights: &CudaBuffer,
-    gate_shape: crate::QuantizedMatrixShape,
-    up_weights: &CudaBuffer,
-    up_shape: crate::QuantizedMatrixShape,
-    input: &CudaBuffer,
-    gate: &mut CudaBuffer,
-    up: &mut CudaBuffer,
-    output: &mut CudaBuffer,
-    input_key: usize,
-    output_scratch: &mut GemvScratch,
-    input_prepared: bool,
-) -> Result<(), BackendError> {
-    let input_scratch = backend
-        .gemv_scratch
-        .get_mut(&input_key)
-        .ok_or_else(|| BackendError::operation("find fused input scratch", "missing entry"))?;
-    launch_fused_gemv_pair_swiglu(
-        &backend.stream,
-        gate_weights,
-        gate_shape,
-        up_weights,
-        up_shape,
-        input,
-        gate,
-        up,
-        output,
-        input_scratch,
-        output_scratch,
-        input_prepared,
-    )
-}
-
-fn take_fused_output_scratch(
-    backend: &mut CudaBackend,
-    output_key: usize,
-) -> Result<GemvScratch, BackendError> {
-    if !backend.gemv_scratch.contains_key(&output_key) {
-        let output_shape = crate::QuantizedMatrixShape::new(1, output_key, crate::QuantFormat::Q4K)
-            .map_err(|error| cuda_error("check fused output scratch", error))?;
-        let scratch = GemvScratch::new(&backend.context, output_shape)
-            .map_err(|error| cuda_error("allocate fused output scratch", error))?;
-        backend.gemv_scratch.insert(output_key, scratch);
-    }
-    backend
-        .gemv_scratch
-        .remove(&output_key)
-        .ok_or_else(|| BackendError::operation("take fused output scratch", "missing entry"))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn launch_fused_gemv_pair_swiglu(
-    stream: &Stream,
-    gate_weights: &CudaBuffer,
-    gate_shape: crate::QuantizedMatrixShape,
-    up_weights: &CudaBuffer,
-    up_shape: crate::QuantizedMatrixShape,
-    input: &CudaBuffer,
-    gate: &mut CudaBuffer,
-    up: &mut CudaBuffer,
-    output: &mut CudaBuffer,
-    input_scratch: &mut GemvScratch,
-    output_scratch: &mut GemvScratch,
-    input_prepared: bool,
-) -> Result<(), BackendError> {
-    gemv_pair_swiglu_q4_k(
-        stream,
-        gate_weights.bytes()?,
-        gate_shape,
-        up_weights.bytes()?,
-        up_shape,
-        input.f32()?,
-        gate.f32_mut()?,
-        up.f32_mut()?,
-        output.f32_mut()?,
-        input_scratch,
-        output_scratch,
-        input_prepared,
-    )
-    .map_err(|error| cuda_error("launch fused gate, up, and SwiGLU GEMV", error))
-}
-
-struct QkNormInputs<'a> {
-    input: &'a DeviceBuffer<f32>,
-    weight: &'a DeviceBuffer<f32>,
-    output: &'a mut DeviceBuffer<f32>,
-    shape: crate::VectorShape,
-}
-
-struct QkKvF32Inputs<'a> {
-    value: &'a DeviceBuffer<f32>,
-    key_cache: &'a mut DeviceBuffer<f32>,
-    value_cache: &'a mut DeviceBuffer<f32>,
-}
-
-struct QkKvF16Inputs<'a> {
-    value: &'a DeviceBuffer<f32>,
-    key_cache: &'a mut DeviceBuffer<u16>,
-    value_cache: &'a mut DeviceBuffer<u16>,
-}
-
-struct EmbeddingGatherInputs<'a> {
-    table: &'a DeviceBuffer<u8>,
-    row: &'a DeviceBuffer<u32>,
-    output: &'a mut DeviceBuffer<f32>,
-}
-
-fn qk_norm_inputs<'a>(
-    input: &'a CudaBuffer,
-    weight: &'a CudaBuffer,
-    output: &'a mut CudaBuffer,
-    shape: VectorShape,
-) -> Result<QkNormInputs<'a>, BackendError> {
-    Ok(QkNormInputs {
-        input: input.f32()?,
-        weight: weight.f32()?,
-        output: output.f32_mut()?,
-        shape: vector_shape(shape)?,
-    })
-}
-
-fn qk_kv_f32_inputs<'a>(
-    value: &'a CudaBuffer,
-    key_cache: &'a mut CudaBuffer,
-    value_cache: &'a mut CudaBuffer,
-) -> Result<QkKvF32Inputs<'a>, BackendError> {
-    Ok(QkKvF32Inputs {
-        value: value.f32()?,
-        key_cache: key_cache.f32_mut()?,
-        value_cache: value_cache.f32_mut()?,
-    })
-}
-
-fn qk_kv_f16_inputs<'a>(
-    value: &'a CudaBuffer,
-    key_cache: &'a mut CudaBuffer,
-    value_cache: &'a mut CudaBuffer,
-) -> Result<QkKvF16Inputs<'a>, BackendError> {
-    Ok(QkKvF16Inputs {
-        value: value.f32()?,
-        key_cache: key_cache.f16_mut()?,
-        value_cache: value_cache.f16_mut()?,
-    })
-}
-
-fn embedding_gather_inputs<'a>(
-    table: &'a CudaBuffer,
-    row: &'a CudaBuffer,
-    output: &'a mut CudaBuffer,
-) -> Result<EmbeddingGatherInputs<'a>, BackendError> {
-    Ok(EmbeddingGatherInputs {
-        table: table.bytes()?,
-        row: row.u32()?,
-        output: output.f32_mut()?,
-    })
-}
-
-fn launch_prefill_gemm(
-    backend: &mut CudaBackend,
-    weights: &CudaBuffer,
-    input: &CudaBuffer,
-    output: &mut CudaBuffer,
-    shape: crate::QuantizedMatrixShape,
-    tokens: usize,
-) -> Result<(), BackendError> {
-    let handle = backend
-        .cublaslt
-        .as_ref()
-        .ok_or_else(|| BackendError::operation("run prefill GEMM", "cuBLASLt is not prepared"))?;
-    let scratch = backend.prefill_scratch.as_mut().ok_or_else(|| {
-        BackendError::operation("run prefill GEMM", "prefill workspace is not prepared")
-    })?;
-    map_cuda_result(
-        prefill_gemm(
-            handle,
-            &backend.stream,
-            weights.bytes()?,
-            input.f32()?,
-            output.f32_mut()?,
-            shape,
-            tokens,
-            scratch,
-        ),
-        "run prefill GEMM",
-    )
-}
-
-fn ensure_rms_norm_scratch(
-    context: &Context,
-    scratches: &mut BTreeMap<usize, GemvScratch>,
-    output_key: usize,
-) -> Result<(), BackendError> {
-    if let Entry::Vacant(entry) = scratches.entry(output_key) {
-        let output_shape = map_cuda_result(
-            crate::QuantizedMatrixShape::new(1, output_key, crate::QuantFormat::Q4K),
-            "check RMSNorm q8_1 scratch",
-        )?;
-        let scratch = map_cuda_result(
-            GemvScratch::new(context, output_shape),
-            "allocate RMSNorm q8_1 scratch",
-        )?;
-        entry.insert(scratch);
-    }
-    Ok(())
-}
-
-fn rms_norm_scratch(
-    scratches: &mut BTreeMap<usize, GemvScratch>,
-    output_key: usize,
-) -> Result<&mut GemvScratch, BackendError> {
-    scratches
-        .get_mut(&output_key)
-        .ok_or_else(|| BackendError::operation("find RMSNorm q8_1 scratch", "missing entry"))
-}
-
-fn launch_rms_norm_rope_host(
-    operation: RmsNormRopeLaunch<'_>,
-    position: usize,
-) -> Result<(), BackendError> {
-    let RmsNormRopeLaunch {
-        stream,
-        input,
-        weight,
-        output,
-        shape,
-        epsilon,
-        theta,
-    } = operation;
-    map_cuda_result(
-        rms_norm_rope(
-            stream,
-            input.f32()?,
-            weight.f32()?,
-            output.f32_mut()?,
-            vector_shape(shape)?,
-            position,
-            epsilon,
-            theta,
-        ),
-        "launch RMSNorm RoPE",
-    )
-}
-
-fn launch_rms_norm_rope_device(
-    operation: RmsNormRopeLaunch<'_>,
-    position: &CudaBuffer,
-) -> Result<(), BackendError> {
-    let RmsNormRopeLaunch {
-        stream,
-        input,
-        weight,
-        output,
-        shape,
-        epsilon,
-        theta,
-    } = operation;
-    map_cuda_result(
-        rms_norm_rope_device_position(
-            stream,
-            input.f32()?,
-            weight.f32()?,
-            output.f32_mut()?,
-            vector_shape(shape)?,
-            position.u32()?,
-            epsilon,
-            theta,
-        ),
-        "launch device-position RMSNorm RoPE",
-    )
-}
-
-fn configured_rope_scratch(backend: &CudaBackend) -> Result<&RopeScratch, BackendError> {
-    backend
-        .rope_scratch
-        .as_ref()
-        .ok_or_else(|| BackendError::operation("launch QK RMSNorm RoPE", "RoPE is not configured"))
-}
-
-fn span_error_from_status(status: [u32; SPAN_ERROR_WORDS], max_context: usize) -> BackendError {
-    let (position, start, end, kind) = match decode_span_error_status(status) {
-        Ok(values) => values,
-        Err(error) => return error,
-    };
-    if kind == 1 {
-        return BackendError::PositionOutsideSpan {
-            position,
-            start,
-            end,
-        };
-    }
-    if kind == 0 {
-        return BackendError::PositionOutOfBounds {
-            position: position.checked_add(1).unwrap_or(position),
-            max_context: end,
-        };
-    }
-    if start == 0 && start < end {
-        return BackendError::PositionOutOfBounds {
-            position: position.checked_add(1).unwrap_or(position),
-            max_context: end,
-        };
-    }
-    if start < end {
-        return BackendError::PositionOutsideSpan {
-            position,
-            start,
-            end,
-        };
-    }
-    BackendError::PositionOutOfBounds {
-        position,
-        max_context,
-    }
-}
-
-fn decode_span_error_status(
-    status: [u32; SPAN_ERROR_WORDS],
-) -> Result<(usize, usize, usize, u32), BackendError> {
-    let position = usize::try_from(status[1]).map_err(|_| BackendError::SizeOverflow {
-        field: "CUDA span error position",
-    })?;
-    let start = u64::from(status[2]) | (u64::from(status[3]) << 32);
-    let start = usize::try_from(start).map_err(|_| BackendError::SizeOverflow {
-        field: "CUDA span error start",
-    })?;
-    let end = u64::from(status[4]) | (u64::from(status[5]) << 32);
-    let end = usize::try_from(end).map_err(|_| BackendError::SizeOverflow {
-        field: "CUDA span error end",
-    })?;
-    Ok((position, start, end, status[6]))
-}
-
-fn span_cache_kind(
-    cache: KvReadView<'_, CudaBuffer>,
-    shape: AttentionShape,
-) -> Result<BufferStorage, BackendError> {
-    let first = cache.spans().first().ok_or(BackendError::Zero {
-        field: "KV read spans",
-    })?;
-    let storage = first.key().layout.storage();
-    if first.value().layout.storage() != storage {
-        return Err(BackendError::operation(
-            "read KV spans",
-            "key and value cache storage differs",
-        ));
-    }
-    for span in cache.spans().iter().skip(1) {
-        if span.key().layout.storage() != storage || span.value().layout.storage() != storage {
-            return Err(BackendError::operation(
-                "read KV spans",
-                "all spans must use one cache storage",
-            ));
-        }
-    }
-    validate_q8_span_shape(storage, shape)?;
-    match storage {
-        BufferStorage::F32 | BufferStorage::F16 | BufferStorage::Q8Kv => Ok(storage),
-        storage => Err(storage_error("read KV spans", storage)),
-    }
-}
-
-fn validate_span_read_position(
-    cache: KvReadView<'_, CudaBuffer>,
-    shape: AttentionShape,
-    position: Position<'_, CudaBuffer>,
-) -> Result<(), BackendError> {
-    match position {
-        Position::Host(position) => {
-            let end = position.checked_add(1).ok_or(BackendError::SizeOverflow {
-                field: "KV span attention context length",
-            })?;
-            if end > shape.max_context() || end > cache.mapped_tokens() {
-                return Err(BackendError::PositionOutOfBounds {
-                    position: end,
-                    max_context: shape.max_context().min(cache.mapped_tokens()),
-                });
-            }
-        }
-        Position::Device(position) => {
-            position.u32()?;
-            let mapped_tail = cache
-                .spans()
-                .last()
-                .is_some_and(|span| span.token_count() == span.capacity_token_count());
-            if !mapped_tail {
-                return Err(BackendError::operation(
-                    "read KV spans",
-                    "device-position attention requires a fully mapped tail",
-                ));
-            }
-        }
-    }
-    Ok(())
-}
-
-fn prepare_attention_decode_span(
-    backend: &mut CudaBackend,
-    cache: KvReadView<'_, CudaBuffer>,
-    shape: AttentionShape,
-    position: Position<'_, CudaBuffer>,
-) -> Result<(crate::AttentionShape, BufferStorage, usize, usize), BackendError> {
-    let cuda_shape = attention_shape(shape)?;
-    validate_span_read_position(cache, shape, position)?;
-    let cache_kind = span_cache_kind(cache, shape)?;
-    let table_input = read_span_descriptors(cache, shape)?;
-    let table_index = backend.retain_span_table_input(&table_input)?;
-    Ok((
-        cuda_shape,
-        cache_kind,
-        table_index,
-        table_input.mapped_tokens,
-    ))
-}
-
-fn validate_span_attention_range(
-    shape: AttentionShape,
-    mapped_tokens: usize,
-    start_position: usize,
-    positions: usize,
-    field: &'static str,
-) -> Result<(), BackendError> {
-    if positions == 0 {
-        return Err(BackendError::Zero { field });
-    }
-    let end_position = start_position
-        .checked_add(positions)
-        .ok_or(BackendError::SizeOverflow {
-            field: "span attention end position",
-        })?;
-    if end_position > shape.max_context() || end_position > mapped_tokens {
-        return Err(BackendError::PositionOutOfBounds {
-            position: end_position,
-            max_context: shape.max_context().min(mapped_tokens),
-        });
-    }
-    Ok(())
-}
-
-fn span_table_from_parts<'a>(
-    graph_capture_active: bool,
-    graph_tables: &'a [KvSpanTable],
-    eager_tables: &'a [KvSpanTable],
-    table_index: usize,
-) -> Result<&'a DeviceBuffer<KvSpanDescriptor>, BackendError> {
-    let tables = if graph_capture_active {
-        graph_tables
-    } else {
-        eager_tables
-    };
-    tables
-        .get(table_index)
-        .map(KvSpanTable::device)
-        .ok_or_else(|| BackendError::operation("find retained KV span table", "missing entry"))
-}
-
-fn retained_span_table_with_error<'a>(
-    graph_capture_active: bool,
-    graph_span_tables: &'a [KvSpanTable],
-    eager_span_tables: &'a [KvSpanTable],
-    span_error: &'a mut DeviceBuffer<u32>,
-    table_index: usize,
-) -> Result<
-    (
-        &'a DeviceBuffer<KvSpanDescriptor>,
-        &'a mut DeviceBuffer<u32>,
-    ),
-    BackendError,
-> {
-    let tables = if graph_capture_active {
-        graph_span_tables
-    } else {
-        eager_span_tables
-    };
-    let table = tables
-        .get(table_index)
-        .map(KvSpanTable::device)
-        .ok_or_else(|| BackendError::operation("find retained KV span table", "missing entry"))?;
-    Ok((table, span_error))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn run_backend_verify_attention_span(
-    backend: &mut CudaBackend,
-    query: &CudaBuffer,
-    output: &mut CudaBuffer,
-    shape: AttentionShape,
-    positions: usize,
-    prepares_output: bool,
-    cuda_shape: crate::AttentionShape,
-    cache_kind: BufferStorage,
-    table_index: usize,
-    start_position: usize,
-) -> Result<(), BackendError> {
-    let CudaBackend {
-        stream,
-        verify_gemv_scratch,
-        verify_attention_scratch,
-        eager_span_tables,
-        graph_span_tables,
-        graph_capture_active,
-        ..
-    } = backend;
-    let scratch = verify_attention_scratch
-        .get_mut(&(shape, positions))
-        .ok_or_else(|| {
-            BackendError::operation("find span verifier attention scratch", "missing entry")
-        })?;
-    let prepared_output = if prepares_output {
-        let output_key = shape.query_elements()?;
-        verify_gemv_scratch
-            .get_mut(&(output_key, positions))
-            .map(Some)
-            .ok_or_else(|| {
-                BackendError::operation(
-                    "find span verifier attention q8_1 scratch",
-                    "missing entry",
-                )
-            })?
-    } else {
-        None
-    };
-    let table = span_table_from_parts(
-        *graph_capture_active,
-        graph_span_tables,
-        eager_span_tables,
-        table_index,
-    )?;
-    run_verify_attention_spans(
-        stream,
-        query,
-        table,
-        output,
-        scratch,
-        prepared_output,
-        cuda_shape,
-        cache_kind,
-        start_position,
-        positions,
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn run_backend_attention_decode_span(
-    backend: &mut CudaBackend,
-    query: &CudaBuffer,
-    output: &mut CudaBuffer,
-    shape: AttentionShape,
-    output_key: usize,
-    prepared: bool,
-    cuda_shape: crate::AttentionShape,
-    cache_kind: BufferStorage,
-    table_index: usize,
-    position: Position<'_, CudaBuffer>,
-    mapped_tokens: usize,
-) -> Result<(), BackendError> {
-    let CudaBackend {
-        stream,
-        gemv_scratch,
-        attention_scratch,
-        eager_span_tables,
-        graph_span_tables,
-        graph_capture_active,
-        span_error,
-        ..
-    } = backend;
-    let scratch = attention_scratch
-        .get_mut(&shape)
-        .ok_or_else(|| BackendError::operation("find span attention scratch", "missing entry"))?;
-    let prepared_output = if prepared {
-        gemv_scratch.get_mut(&output_key)
-    } else {
-        None
-    };
-    let table = span_table_from_parts(
-        *graph_capture_active,
-        graph_span_tables,
-        eager_span_tables,
-        table_index,
-    )?;
-    run_attention_decode_spans(
-        stream,
-        query,
-        table,
-        output,
-        scratch,
-        prepared_output,
-        cuda_shape,
-        cache_kind,
-        position,
-        mapped_tokens,
-        span_error,
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn run_attention_decode_spans(
-    stream: &Stream,
-    query: &CudaBuffer,
-    table: &DeviceBuffer<KvSpanDescriptor>,
-    output: &mut CudaBuffer,
-    scratch: &mut AttentionScratch,
-    prepared_output: Option<&mut GemvScratch>,
-    cuda_shape: crate::AttentionShape,
-    cache_kind: BufferStorage,
-    position: Position<'_, CudaBuffer>,
-    mapped_tokens: usize,
-    span_error: &mut DeviceBuffer<u32>,
-) -> Result<(), BackendError> {
-    match position {
-        Position::Host(position) => run_attention_decode_span_host(
-            stream,
-            query.f32()?,
-            table,
-            output.f32_mut()?,
-            scratch,
-            prepared_output,
-            cuda_shape,
-            cache_kind,
-            position,
-        ),
-        Position::Device(position) => run_attention_decode_span_device(
-            stream,
-            query.f32()?,
-            table,
-            output.f32_mut()?,
-            scratch,
-            prepared_output,
-            cuda_shape,
-            cache_kind,
-            position.u32()?,
-            mapped_tokens,
-            span_error,
-        ),
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn run_attention_decode_span_host(
-    stream: &Stream,
-    query: &DeviceBuffer<f32>,
-    table: &DeviceBuffer<KvSpanDescriptor>,
-    output: &mut DeviceBuffer<f32>,
-    scratch: &mut AttentionScratch,
-    prepared_output: Option<&mut GemvScratch>,
-    shape: crate::AttentionShape,
-    cache_kind: BufferStorage,
-    position: usize,
-) -> Result<(), BackendError> {
-    let context_length = attention_context_length(position)?;
-    let result = match cache_kind {
-        BufferStorage::F32 => attention_decode_spans(
-            stream,
-            query,
-            table,
-            output,
-            scratch,
-            prepared_output,
-            shape,
-            context_length,
-        ),
-        BufferStorage::F16 => attention_decode_spans_f16(
-            stream,
-            query,
-            table,
-            output,
-            scratch,
-            prepared_output,
-            shape,
-            context_length,
-        ),
-        BufferStorage::Q8Kv => attention_decode_spans_q8(
-            stream,
-            query,
-            table,
-            output,
-            scratch,
-            prepared_output,
-            shape,
-            context_length,
-        ),
-        _ => unreachable!("span attention storage is checked before launch"),
-    };
-    result.map_err(|error| cuda_error("launch span attention", error))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn run_attention_decode_span_device(
-    stream: &Stream,
-    query: &DeviceBuffer<f32>,
-    table: &DeviceBuffer<KvSpanDescriptor>,
-    output: &mut DeviceBuffer<f32>,
-    scratch: &mut AttentionScratch,
-    prepared_output: Option<&mut GemvScratch>,
-    shape: crate::AttentionShape,
-    cache_kind: BufferStorage,
-    position: &DeviceBuffer<u32>,
-    mapped_tokens: usize,
-    error: &mut DeviceBuffer<u32>,
-) -> Result<(), BackendError> {
-    let result = match cache_kind {
-        BufferStorage::F32 => attention_decode_spans_device_position(
-            stream,
-            query,
-            table,
-            output,
-            scratch,
-            prepared_output,
-            shape,
-            position,
-            mapped_tokens,
-            error,
-        ),
-        BufferStorage::F16 => attention_decode_spans_f16_device_position(
-            stream,
-            query,
-            table,
-            output,
-            scratch,
-            prepared_output,
-            shape,
-            position,
-            mapped_tokens,
-            error,
-        ),
-        BufferStorage::Q8Kv => attention_decode_spans_q8_device_position(
-            stream,
-            query,
-            table,
-            output,
-            scratch,
-            prepared_output,
-            shape,
-            position,
-            mapped_tokens,
-            error,
-        ),
-        _ => unreachable!("span attention storage is checked before launch"),
-    };
-    result.map_err(|error| cuda_error("launch span attention", error))
-}
-
-#[allow(clippy::too_many_arguments)]
-fn run_attention_decode(
-    backend: &mut CudaBackend,
-    query: &CudaBuffer,
-    key_cache: &CudaBuffer,
-    value_cache: &CudaBuffer,
-    output: &mut CudaBuffer,
-    shape: AttentionShape,
-    output_key: usize,
-    prepared: bool,
-    cuda_shape: crate::AttentionShape,
-    position: Position<'_, CudaBuffer>,
-) -> Result<(), BackendError> {
-    let scratch = backend
-        .attention_scratch
-        .get_mut(&shape)
-        .ok_or_else(|| BackendError::operation("find attention scratch", "missing entry"))?;
-    let prepared_output = match backend.gemv_scratch.get_mut(&output_key) {
-        Some(scratch) if prepared => Some(scratch),
-        _ => None,
-    };
-    launch_attention_decode(
-        AttentionDecodeArgs {
-            stream: &backend.stream,
-            query,
-            key_cache,
-            value_cache,
-            output,
-            scratch,
-            prepared_output,
-            shape: cuda_shape,
-        },
-        position,
-    )?;
-    if prepared {
-        backend.mark_prepared_input(output_key, output)?;
-    }
-    Ok(())
-}
-
-fn launch_embed_gather(
-    stream: &Stream,
-    table: &CudaBuffer,
-    row: &CudaBuffer,
-    output: &mut CudaBuffer,
-    shape: QuantMatrix,
-) -> Result<(), BackendError> {
-    check_layout("embedding table", shape.layout()?, table.layout)?;
-    let cuda_shape = quant_shape(shape)?;
-    let inputs = embedding_gather_inputs(table, row, output)?;
-    let result = match shape.format() {
-        QuantFormat::Q4K => embedding_gather_q4_k_device_row(
-            stream,
-            inputs.table,
-            inputs.row,
-            inputs.output,
-            cuda_shape,
-        ),
-        QuantFormat::Q6K => embedding_gather_q6_k_device_row(
-            stream,
-            inputs.table,
-            inputs.row,
-            inputs.output,
-            cuda_shape,
-        ),
-    };
-    map_cuda_result(result, "launch embedding gather")
-}
-
-fn ensure_prefill_gemm_scratch(
-    backend: &mut CudaBackend,
-    columns: usize,
-    shape: crate::QuantizedMatrixShape,
-) -> Result<(), BackendError> {
-    if !backend.gemv_scratch.contains_key(&columns) {
-        let scratch = GemvScratch::new(&backend.context, shape)
-            .map_err(|error| cuda_error("allocate future decode GEMV scratch", error))?;
-        backend.gemv_scratch.insert(columns, scratch);
-    }
-    Ok(())
-}
-
-fn allocate_storage(
-    context: &Context,
-    layout: BufferLayout,
-    class: MemoryClass,
-) -> Result<CudaStorage, BackendError> {
-    match layout.storage() {
-        BufferStorage::F16 | BufferStorage::F32 | BufferStorage::U32 => {
-            allocate_dense_storage(context, layout, class)
-        }
-        BufferStorage::Q8Kv | BufferStorage::Q4K | BufferStorage::Q6K => {
-            allocate_quantized_storage(context, layout, class)
-        }
-    }
-}
-
-fn allocate_dense_storage(
-    context: &Context,
-    layout: BufferLayout,
-    class: MemoryClass,
-) -> Result<CudaStorage, BackendError> {
-    match layout.storage() {
-        BufferStorage::F16 => map_cuda_result(
-            context.alloc_class(layout.elements(), class),
-            "allocate f16 buffer",
-        )
-        .map(CudaStorage::F16),
-        BufferStorage::F32 => map_cuda_result(
-            context.alloc_class(layout.elements(), class),
-            "allocate f32 buffer",
-        )
-        .map(CudaStorage::F32),
-        BufferStorage::U32 => map_cuda_result(
-            context.alloc_class(layout.elements(), class),
-            "allocate u32 buffer",
-        )
-        .map(CudaStorage::U32),
-        _ => unreachable!("allocate_dense_storage receives dense storage"),
-    }
-}
-
-fn allocate_quantized_storage(
-    context: &Context,
-    layout: BufferLayout,
-    class: MemoryClass,
-) -> Result<CudaStorage, BackendError> {
-    map_cuda_result(
-        context.alloc_class(layout.bytes(), class),
-        "allocate quantized buffer",
-    )
-    .map(CudaStorage::Bytes)
-}
-
-fn clone_storage(
-    stream: &Stream,
-    source: &CudaStorage,
-    destination: &mut CudaStorage,
-) -> Result<(), BackendError> {
-    match (source, destination) {
-        (CudaStorage::Bytes(source), CudaStorage::Bytes(destination)) => destination
-            .copy_from_device_async(stream, source)
-            .map_err(|error| cuda_error("clone byte buffer", error)),
-        (CudaStorage::F16(source), CudaStorage::F16(destination)) => destination
-            .copy_from_device_async(stream, source)
-            .map_err(|error| cuda_error("clone f16 buffer", error)),
-        (CudaStorage::F32(source), CudaStorage::F32(destination)) => destination
-            .copy_from_device_async(stream, source)
-            .map_err(|error| cuda_error("clone f32 buffer", error)),
-        (CudaStorage::U32(source), CudaStorage::U32(destination)) => destination
-            .copy_from_device_async(stream, source)
-            .map_err(|error| cuda_error("clone u32 buffer", error)),
-        _ => Err(BackendError::operation(
-            "clone buffer",
-            "allocated storage does not match its source",
-        )),
-    }
-}
-
-fn download_storage(storage: &CudaStorage, layout: BufferLayout) -> Result<Vec<u8>, BackendError> {
-    if cfg!(target_endian = "big") {
-        return Err(BackendError::operation(
-            "download buffer",
-            "raw CUDA snapshots require a little-endian host",
-        ));
-    }
-    match storage {
-        CudaStorage::Bytes(buffer) => download_raw(buffer, layout, "download byte snapshot"),
-        CudaStorage::F16(buffer) => download_raw(buffer, layout, "download f16 snapshot"),
-        CudaStorage::F32(buffer) => download_raw(buffer, layout, "download f32 snapshot"),
-        CudaStorage::U32(buffer) => download_raw(buffer, layout, "download u32 snapshot"),
-    }
-}
-
-fn download_raw<T: crate::cuda::DeviceCopy>(
-    buffer: &DeviceBuffer<T>,
-    layout: BufferLayout,
-    operation: &'static str,
-) -> Result<Vec<u8>, BackendError> {
-    let bytes = layout.bytes();
-    let mut values = Vec::new();
-    values
-        .try_reserve_exact(bytes)
-        .map_err(|error| BackendError::operation(operation, error))?;
-    values.resize(bytes, 0);
-    map_cuda_result(buffer.copy_bytes_to(&mut values), operation)?;
-    Ok(values)
-}
-
-fn restore_storage(
-    stream: &Stream,
-    storage: &mut CudaStorage,
-    bytes: &[u8],
-) -> Result<(), BackendError> {
-    match storage {
-        CudaStorage::Bytes(buffer) => buffer
-            .copy_bytes_from_async(stream, bytes)
-            .map_err(|error| cuda_error("restore byte snapshot", error)),
-        CudaStorage::F16(buffer) => buffer
-            .copy_bytes_from_async(stream, bytes)
-            .map_err(|error| cuda_error("restore f16 snapshot", error)),
-        CudaStorage::F32(buffer) => buffer
-            .copy_bytes_from_async(stream, bytes)
-            .map_err(|error| cuda_error("restore f32 snapshot", error)),
-        CudaStorage::U32(buffer) => buffer
-            .copy_bytes_from_async(stream, bytes)
-            .map_err(|error| cuda_error("restore u32 snapshot", error)),
-    }
-}
-
-fn upload_dense_storage(
-    backend: &mut CudaBackend,
-    storage: BufferStorage,
-    bytes: &[u8],
-    staging: Option<&HostStaging>,
-) -> Result<CudaStorage, BackendError> {
-    match storage {
-        BufferStorage::F16 => upload_f16_storage(backend, bytes, staging),
-        BufferStorage::F32 => upload_f32_storage(backend, bytes, staging),
-        BufferStorage::U32 => upload_u32_storage(backend, bytes, staging),
-        _ => unreachable!("upload_dense_storage receives dense storage"),
-    }
-}
-
-fn upload_f16_storage(
-    backend: &CudaBackend,
-    bytes: &[u8],
-    staging: Option<&HostStaging>,
-) -> Result<CudaStorage, BackendError> {
-    let reservation = reserve_host_bytes(staging, bytes.len())?;
-    let values = parse_f16(bytes)?;
-    let staged = StagedHost::commit(reservation, values)?;
-    map_cuda_result(
-        backend
-            .context
-            .copy_to_device_class(&staged.value, MemoryClass::ModelWeight),
-        "upload f16 buffer",
-    )
-    .map(CudaStorage::F16)
-}
-
-fn upload_f32_storage(
-    backend: &CudaBackend,
-    bytes: &[u8],
-    staging: Option<&HostStaging>,
-) -> Result<CudaStorage, BackendError> {
-    let reservation = reserve_host_bytes(staging, bytes.len())?;
-    let values = parse_f32(bytes)?;
-    let staged = StagedHost::commit(reservation, values)?;
-    map_cuda_result(
-        backend
-            .context
-            .copy_to_device_class(&staged.value, MemoryClass::ModelWeight),
-        "upload f32 buffer",
-    )
-    .map(CudaStorage::F32)
-}
-
-fn upload_u32_storage(
-    backend: &CudaBackend,
-    bytes: &[u8],
-    staging: Option<&HostStaging>,
-) -> Result<CudaStorage, BackendError> {
-    let reservation = reserve_host_bytes(staging, bytes.len())?;
-    let values = parse_u32(bytes)?;
-    let staged = StagedHost::commit(reservation, values)?;
-    map_cuda_result(
-        backend
-            .context
-            .copy_to_device_class(&staged.value, MemoryClass::ModelWeight),
-        "upload u32 buffer",
-    )
-    .map(CudaStorage::U32)
-}
-
-fn upload_quantized_storage(
-    backend: &mut CudaBackend,
-    storage: BufferStorage,
-    bytes: &[u8],
-    staging: Option<&HostStaging>,
-) -> Result<CudaStorage, BackendError> {
-    match storage {
-        BufferStorage::Q4K => upload_q4_k_storage(backend, bytes, staging),
-        BufferStorage::Q8Kv | BufferStorage::Q6K => Ok(CudaStorage::Bytes(
-            backend
-                .context
-                .copy_to_device_class(bytes, MemoryClass::ModelWeight)
-                .map_err(|error| cuda_error("upload quantized buffer", error))?,
-        )),
-        _ => unreachable!("upload_quantized_storage receives quantized storage"),
-    }
-}
-
-fn upload_q4_k_storage(
-    backend: &mut CudaBackend,
-    bytes: &[u8],
-    staging: Option<&HostStaging>,
-) -> Result<CudaStorage, BackendError> {
-    let started = Instant::now();
-    let reservation = reserve_host_bytes(staging, bytes.len())?;
-    let repacked = repack_q4_k(bytes)
-        .map_err(|error| BackendError::operation("repack Q4_K weights", error.to_string()))?;
-    let staged = StagedHost::commit(reservation, repacked)?;
-    backend.q4_repack_duration += started.elapsed();
-    backend.q4_repack_source_bytes = backend
-        .q4_repack_source_bytes
-        .checked_add(
-            u64::try_from(bytes.len()).map_err(|_| BackendError::SizeOverflow {
-                field: "Q4_K repack source bytes",
-            })?,
-        )
-        .ok_or(BackendError::SizeOverflow {
-            field: "Q4_K repack source bytes",
-        })?;
-    Ok(CudaStorage::Bytes(
-        backend
-            .context
-            .copy_to_device_class(&staged.value, MemoryClass::RepackedWeight)
-            .map_err(|error| cuda_error("upload repacked Q4_K buffer", error))?,
-    ))
-}
-
-struct StagedHost<T> {
-    value: T,
-    _allocation: Option<MemoryAllocation>,
-}
-
-impl<T> StagedHost<T> {
-    fn commit(reservation: Option<MemoryReservation>, value: T) -> Result<Self, BackendError> {
-        let allocation = match reservation {
-            Some(reservation) => match reservation.commit() {
-                Ok(allocation) => Some(allocation),
-                Err(error) => {
-                    drop(value);
-                    return Err(error.into());
-                }
-            },
-            None => None,
-        };
-        Ok(Self {
-            value,
-            _allocation: allocation,
-        })
-    }
-}
-
-fn reserve_host_bytes(
-    staging: Option<&HostStaging>,
-    bytes: usize,
-) -> Result<Option<MemoryReservation>, BackendError> {
-    let Some(staging) = staging else {
-        return Ok(None);
-    };
-    let bytes = u64::try_from(bytes).map_err(|_| BackendError::SizeOverflow {
-        field: "host staging bytes",
-    })?;
-    staging.reserve(bytes).map(Some).map_err(BackendError::from)
-}
-
-fn quant_shape(shape: QuantMatrix) -> Result<crate::QuantizedMatrixShape, BackendError> {
-    let format = match shape.format() {
-        QuantFormat::Q4K => crate::QuantFormat::Q4K,
-        QuantFormat::Q6K => crate::QuantFormat::Q6K,
-    };
-    crate::QuantizedMatrixShape::new(shape.rows(), shape.columns(), format)
-        .map_err(|error| cuda_error("check CUDA matrix shape", error))
-}
-
-fn vector_shape(shape: VectorShape) -> Result<crate::VectorShape, BackendError> {
-    crate::VectorShape::new(shape.rows(), shape.columns())
-        .map_err(|error| cuda_error("check CUDA vector shape", error))
-}
-
-fn rope_shape(shape: RopeShape) -> Result<crate::RopeShape, BackendError> {
-    crate::RopeShape::new(shape.tokens(), shape.heads(), shape.head_dim())
-        .map_err(|error| cuda_error("check CUDA RoPE shape", error))
-}
-
-/// Returns `position + 1`, the decode attention context length.
-fn attention_context_length(position: usize) -> Result<usize, BackendError> {
-    position.checked_add(1).ok_or(BackendError::SizeOverflow {
-        field: "attention context length",
-    })
-}
-
-fn attention_shape(shape: AttentionShape) -> Result<crate::AttentionShape, BackendError> {
-    crate::AttentionShape::new(
-        shape.n_head(),
-        shape.n_head_kv(),
-        shape.head_dim(),
-        shape.max_context(),
-    )
-    .map_err(|error| cuda_error("check CUDA attention shape", error))
-}
-
-fn parse_f32(bytes: &[u8]) -> Result<Vec<f32>, BackendError> {
-    let mut values = Vec::new();
-    values
-        .try_reserve_exact(bytes.len() / 4)
-        .map_err(|error| BackendError::operation("parse f32 upload", error))?;
-    values.extend(
-        bytes
-            .chunks_exact(4)
-            .map(|value| f32::from_le_bytes([value[0], value[1], value[2], value[3]])),
-    );
-    Ok(values)
-}
-
-fn parse_f16(bytes: &[u8]) -> Result<Vec<u16>, BackendError> {
-    let mut values = Vec::new();
-    values
-        .try_reserve_exact(bytes.len() / 2)
-        .map_err(|error| BackendError::operation("parse f16 upload", error))?;
-    values.extend(
-        bytes
-            .chunks_exact(2)
-            .map(|value| u16::from_le_bytes([value[0], value[1]])),
-    );
-    Ok(values)
-}
-
-fn parse_u32(bytes: &[u8]) -> Result<Vec<u32>, BackendError> {
-    let mut values = Vec::new();
-    values
-        .try_reserve_exact(bytes.len() / 4)
-        .map_err(|error| BackendError::operation("parse u32 upload", error))?;
-    values.extend(
-        bytes
-            .chunks_exact(4)
-            .map(|value| u32::from_le_bytes([value[0], value[1], value[2], value[3]])),
-    );
-    Ok(values)
-}
-
-fn check_layout(
-    name: &'static str,
-    expected: BufferLayout,
-    actual: BufferLayout,
-) -> Result<(), BackendError> {
-    if expected == actual {
-        Ok(())
-    } else {
-        Err(BackendError::Operation {
-            operation: "check buffer layout",
-            message: format!("{name} has {actual:?}, expected {expected:?}"),
-        })
-    }
-}
-
-fn storage_error(operation: &'static str, storage: BufferStorage) -> BackendError {
-    BackendError::Operation {
-        operation,
-        message: format!("buffer storage is {storage:?}"),
-    }
-}
-
-fn cuda_error(operation: &'static str, error: crate::Error) -> BackendError {
-    match error {
-        crate::Error::Memory(error) => BackendError::Memory(error),
-        error => BackendError::operation(operation, error),
-    }
-}
-
-fn map_cuda_result<T>(
-    result: crate::Result<T>,
-    operation: &'static str,
-) -> Result<T, BackendError> {
-    result.map_err(|error| cuda_error(operation, error))
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn cuda_attention_paths_keep_eight_row_runtime_limit() {
-        for path in [
-            CudaAttentionBatchPath::PerRow,
-            CudaAttentionBatchPath::FixedTilePerRow,
-            CudaAttentionBatchPath::SharedReadUnconstrained,
-            CudaAttentionBatchPath::SharedReadFixedReduction,
-        ] {
-            assert_eq!(path.max_batch_size(), RESEARCH_BATCH_SIZE);
-        }
-    }
-
-    #[test]
-    fn memory_budget_errors_remain_typed_at_backend_boundary() {
-        let memory = leone::MemoryError::BudgetExceeded {
-            requested: 8,
-            budget: 16,
-            owned: 16,
-            reserved: 0,
-        };
-        let error = cuda_error("allocate buffer", crate::Error::Memory(memory.clone()));
-        assert_eq!(error, BackendError::Memory(memory));
-    }
-
-    #[test]
-    fn graph_owner_staging_deduplicates_duplicate_candidates() {
-        let pending: [usize; 0] = [];
-        let mut candidates = std::array::from_fn(|_| None);
-        let mut count = 0;
-        let same = |left: &usize, right: &usize| left == right;
-        assert!(!CudaBackend::stage_graph_owner(
-            &pending,
-            &mut candidates,
-            &mut count,
-            7,
-            same,
-        ));
-        assert!(!CudaBackend::stage_graph_owner(
-            &pending,
-            &mut candidates,
-            &mut count,
-            7,
-            same,
-        ));
-        assert_eq!(count, 1);
-        assert_eq!(candidates[0], Some(7));
-    }
-
-    #[test]
-    fn graph_owner_staging_rejects_distinct_owner_at_limit() {
-        let pending: [usize; MAX_DECODE_GRAPH_BUFFERS] = std::array::from_fn(|index| index);
-        let mut candidates = std::array::from_fn(|_| None);
-        let mut count = 0;
-        let same = |left: &usize, right: &usize| left == right;
-        assert!(!CudaBackend::stage_graph_owner(
-            &pending,
-            &mut candidates,
-            &mut count,
-            0,
-            same,
-        ));
-        assert!(CudaBackend::stage_graph_owner(
-            &pending,
-            &mut candidates,
-            &mut count,
-            MAX_DECODE_GRAPH_BUFFERS,
-            same,
-        ));
-        assert_eq!(count, 0);
-        assert!(candidates.iter().all(Option::is_none));
-    }
-
-    #[test]
-    fn graph_owner_staging_fills_only_bounded_slots() {
-        let pending: [usize; MAX_DECODE_GRAPH_BUFFERS - 1] = std::array::from_fn(|index| index);
-        let mut candidates = std::array::from_fn(|_| None);
-        let mut count = 0;
-        let same = |left: &usize, right: &usize| left == right;
-        assert!(!CudaBackend::stage_graph_owner(
-            &pending,
-            &mut candidates,
-            &mut count,
-            MAX_DECODE_GRAPH_BUFFERS - 1,
-            same,
-        ));
-        assert!(CudaBackend::stage_graph_owner(
-            &pending,
-            &mut candidates,
-            &mut count,
-            MAX_DECODE_GRAPH_BUFFERS,
-            same,
-        ));
-        assert_eq!(count, 1);
-        assert_eq!(candidates[0], Some(MAX_DECODE_GRAPH_BUFFERS - 1));
-        assert!(candidates[1..].iter().all(Option::is_none));
-    }
-
-    #[test]
-    fn graph_owner_reservation_uses_vec_length_not_capacity() {
-        let mut owners = Vec::with_capacity(200);
-        owners.resize(100, 0_usize);
-        let additional = CudaBackend::graph_owner_reservation(owners.len(), 120).unwrap();
-        assert_eq!(additional, 120);
-        owners.try_reserve_exact(additional).unwrap();
-        assert!(owners.capacity() >= 220);
-    }
-}
+mod tests;

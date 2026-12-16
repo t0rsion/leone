@@ -1,0 +1,111 @@
+{
+  "schema_version": "leone.model-quality-policy.v1",
+  "status": "frozen_before_modern_model_measurement",
+  "corpus": {
+    "path": "corpus/quality-v03.txt",
+    "sha256": "5ffe6a5add1432254f5a2a4da6596941177af7a94fa8c8b432b4a48ac2fcdad3"
+  },
+  "tokenization": {
+    "producer": "llama-tokenize",
+    "source_commit": "d7fa69b7de2186b16c1024572273130d631038d7",
+    "add_bos": false,
+    "parse_special": false,
+    "escape_processing": false,
+    "selection": "first_2400_token_ids",
+    "token_count": 2400,
+    "token_streams": {
+      "qwen3.8-27b": {
+        "status": "pending_verified_model_artifact"
+      },
+      "qwen3.5-9b": {
+        "status": "pending_verified_model_artifact"
+      }
+    }
+  },
+  "evaluation": {
+    "window_tokens": 512,
+    "stride_tokens": 511,
+    "scored_positions": 2399,
+    "logit_encoding": "row-major-f32-le",
+    "logit_scope": "full_vocabulary_pre_softmax",
+    "window_state": "reset_each_window",
+    "kld_definition": "mean over scored positions of KL(P_oracle || P_subject) in nats, full softmax over full vocab",
+    "kld_accumulation": "fp64"
+  },
+  "oracles": {
+    "qwen3.8-27b": {
+      "model_repository": "ggml-org/Qwen3.8-27B-GGUF",
+      "model_revision": "71bc7b627595dc8a91039addd9c791ae548d6747",
+      "model_artifact": "Qwen3.8-27B-BF16.gguf",
+      "publisher_sha256": "222e1905eef352bae7c06f3d17dd9385bcb2ee96f435573d18457c7ad1002894",
+      "source_repository": "Qwen/Qwen3.8-27B",
+      "source_revision": "1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
+      "storage_dtype": "bf16",
+      "execution_engine": "llama.cpp",
+      "execution_device": "cpu"
+    },
+    "qwen3.5-9b": {
+      "source_repository": "Qwen/Qwen3.5-9B",
+      "source_revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+      "source_config_sha256": "d0883072e01861ed0b2d47be3c16c36a8e81c224c7ffaa310c6558fb3f932b05",
+      "source_tokenizer_sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42",
+      "source_index_sha256": "26d3539b516be613f39563617cb9d33b3f83d401298125be392c80cefb8f7fe5",
+      "source_shards_bytes": 19306310880,
+      "source_shards": [
+        {"name": "model.safetensors-00001-of-00004.safetensors", "bytes": 5276436216, "sha256": "db6f444b43d318c92f360a13a25561a6a65b10c0631b8ed305a426dbaa6c380e"},
+        {"name": "model.safetensors-00002-of-00004.safetensors", "bytes": 5335161512, "sha256": "31c7d7e2dd5d207840b31cc59083c8f4c4718959149e0358c0364052bb9a0330"},
+        {"name": "model.safetensors-00003-of-00004.safetensors", "bytes": 5368717440, "sha256": "7ec36ba3a4176a44c3c0876ad80c56a2f70c84bf008d82e9501df642f17dadec"},
+        {"name": "model.safetensors-00004-of-00004.safetensors", "bytes": 3325995712, "sha256": "b62b0c4cd7e44edee103ee8f4fe225f246d5e768e07bfd5f25b63a8aa1fdd0c6"}
+      ],
+      "conversion_engine": "llama.cpp",
+      "conversion_commit": "d7fa69b7de2186b16c1024572273130d631038d7",
+      "conversion_outtype": "bf16",
+      "converted_artifact": {
+        "status": "pending_conversion",
+        "name": "Qwen3.5-9B-official-c2022362-BF16.gguf"
+      },
+      "storage_dtype": "bf16",
+      "execution_engine": "llama.cpp",
+      "execution_device": "cpu"
+    }
+  },
+  "subjects": {
+    "qwen3.8-27b": {
+      "repository": "ggml-org/Qwen3.8-27B-GGUF",
+      "revision": "71bc7b627595dc8a91039addd9c791ae548d6747",
+      "artifact": "Qwen3.8-27B-Q4_K_M.gguf",
+      "publisher_sha256": "c600de0300ae8a0eb3a6c0b8b5561b8b96f16bd2c863c2a66c42de29d391a747"
+    },
+    "qwen3.5-9b": {
+      "source": "qwen3.5-9b converted BF16 oracle artifact",
+      "quantization_engine": "llama.cpp",
+      "quantization_commit": "d7fa69b7de2186b16c1024572273130d631038d7",
+      "quantization_type": "Q4_K_M",
+      "quantization_threads": 8,
+      "importance_matrix": false,
+      "artifact": {
+        "status": "pending_quantization",
+        "name": "Qwen3.5-9B-official-c2022362-Q4_K_M.gguf"
+      }
+    }
+  },
+  "external_peers": {
+    "qwen3.5-9b": {
+      "repository": "AtomicChat/Qwen3.5-9B-GGUF",
+      "revision": "e9a969f97281651d1950bca29361cea72d6879a5",
+      "artifact": "qwen35-9b-Q4_K_M.gguf",
+      "publisher_sha256": "257d67756177fa088cbebac83a14c9ab7067f5dccc0b5bc79c2ba24610b28266",
+      "upstream_revision_status": "publisher_did_not_pin"
+    }
+  },
+  "bounds": {
+    "absolute_mean_kld_nats_max": 0.10,
+    "same_artifact_leone_excess_mean_kld_nats_max": 0.001,
+    "quality_matched_peer_mean_kld_gap_nats_max": 0.005
+  },
+  "limits": [
+    "The corpus scores text tokens under 512-token reset windows.",
+    "A small corpus cannot establish identical source revisions for separately published artifacts.",
+    "BF16 model quality does not establish Leone hybrid-state or kernel correctness."
+  ]
+}

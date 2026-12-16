@@ -1,10 +1,13 @@
+mod fit;
+
+use crate::cli_args::invalid_input;
 use leone_receipt::{sha256_bytes, sha256_file};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::ffi::OsStr;
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, Read, Seek, SeekFrom, Write};
 #[cfg(unix)]
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
@@ -17,6 +20,8 @@ const BUILTIN_REGISTRY: &str = include_str!("../assets/models.toml");
 struct Registry {
     schema_version: u32,
     models: Vec<ModelEntry>,
+    #[serde(default)]
+    drafts: Vec<DraftEntry>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -27,6 +32,34 @@ struct ModelEntry {
     artifact: String,
     url: String,
     sha256: String,
+    #[serde(default)]
+    size_bytes: Option<u64>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DraftEntry {
+    id: String,
+    aliases: Vec<String>,
+    target: String,
+    target_sha256: String,
+    artifact: String,
+    url: String,
+    sha256: String,
+    size_bytes: u64,
+}
+
+impl DraftEntry {
+    fn artifact_entry(&self) -> ModelEntry {
+        ModelEntry {
+            id: self.id.clone(),
+            aliases: self.aliases.clone(),
+            artifact: self.artifact.clone(),
+            url: self.url.clone(),
+            sha256: self.sha256.clone(),
+            size_bytes: Some(self.size_bytes),
+        }
+    }
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -37,6 +70,7 @@ struct PartialIdentity {
 
 struct PullLock {
     _file: File,
+    mode: LockMode,
 }
 
 impl Drop for PullLock {
@@ -54,6 +88,7 @@ enum LockMode {
 pub(crate) struct VerifiedArtifact {
     path: PathBuf,
     sha256: String,
+    registry_id: String,
     _lease: PullLock,
 }
 
@@ -65,46 +100,102 @@ impl VerifiedArtifact {
     fn cli_path(&self) -> Result<&str, io::Error> {
         self.path
             .to_str()
-            .ok_or_else(|| invalid_data("model cache path must contain valid UTF-8 for run"))
+            .ok_or_else(|| invalid_input("model cache path must contain valid UTF-8 for run"))
     }
 
     pub(crate) fn sha256(&self) -> &str {
         &self.sha256
     }
+
+    pub(crate) fn registry_id(&self) -> &str {
+        &self.registry_id
+    }
 }
 
 pub fn pull(arguments: &[String]) -> Result<(), Box<dyn Error>> {
-    let (name, registry_path, rest) = parse_target(arguments)?;
+    let (name, registry_path, mut rest) = parse_target(arguments)?;
+    let drafter = take_drafter(&mut rest)?;
     if !rest.is_empty() {
-        return Err(invalid_data(format!("pull argument is invalid: {}", rest[0])).into());
+        return Err(invalid_input(format!("pull argument is invalid: {}", rest[0])).into());
     }
     let registry = load_registry(registry_path.as_deref())?;
     let model = registry.resolve(&name)?;
+    let draft = selected_draft(&registry, model, drafter.as_deref())?;
     let artifact = ensure_model(model)?;
-    println!("ready: {}", artifact.path().display());
+    print_pair_ready(&artifact, draft)
+}
+
+fn print_pair_ready(
+    artifact: &VerifiedArtifact,
+    draft: Option<&DraftEntry>,
+) -> Result<(), Box<dyn Error>> {
+    if let Some(draft) = draft {
+        let entry = draft.artifact_entry();
+        let draft_artifact = ensure_model(&entry)?;
+        println!("ready target: {}", artifact.path().display());
+        println!("ready drafter: {}", draft_artifact.path().display());
+    } else {
+        println!("ready: {}", artifact.path().display());
+    }
     Ok(())
+}
+
+fn selected_draft<'a>(
+    registry: &'a Registry,
+    model: &ModelEntry,
+    name: Option<&str>,
+) -> Result<Option<&'a DraftEntry>, io::Error> {
+    name.map(|name| registry.resolve_draft(name, model))
+        .transpose()
 }
 
 pub fn run(arguments: &[String]) -> Result<(), Box<dyn Error>> {
     let (name, registry_path, mut rest) = parse_target(arguments)?;
-    let serve = if let Some(index) = rest.iter().position(|argument| argument == "--serve") {
-        rest.remove(index);
-        true
-    } else {
-        false
-    };
+    let drafter = take_drafter(&mut rest)?;
+    let serve = take_serve(&mut rest);
     reject_model_override(&rest)?;
     let registry = load_registry(registry_path.as_deref())?;
     let model = registry.resolve(&name)?;
+    reject_unavailable_run_drafter(&registry, model, drafter.as_deref())?;
     preflight_run(&rest, serve)?;
     let artifact = ensure_model(model)?;
+    dispatch_verified_run(&artifact, rest, serve)
+}
+
+fn take_serve(arguments: &mut Vec<String>) -> bool {
+    if let Some(index) = arguments.iter().position(|argument| argument == "--serve") {
+        arguments.remove(index);
+        return true;
+    }
+    false
+}
+
+fn dispatch_verified_run(
+    artifact: &VerifiedArtifact,
+    arguments: Vec<String>,
+    serve: bool,
+) -> Result<(), Box<dyn Error>> {
     let mut resolved = vec!["-m".to_owned(), artifact.cli_path()?.to_owned()];
-    resolved.extend(rest);
+    resolved.extend(arguments);
     if serve {
-        crate::server::run_verified(&resolved, &artifact)
+        crate::server::run_verified(&resolved, artifact)
     } else {
         crate::chat::run(&resolved)
     }
+}
+
+fn reject_unavailable_run_drafter(
+    registry: &Registry,
+    model: &ModelEntry,
+    name: Option<&str>,
+) -> Result<(), io::Error> {
+    if let Some(name) = name {
+        registry.resolve_draft(name, model)?;
+        return Err(invalid_input(
+            "trained draft execution is unavailable in run; use pull to cache the verified pair",
+        ));
+    }
+    Ok(())
 }
 
 fn preflight_run(arguments: &[String], serve: bool) -> Result<(), Box<dyn Error>> {
@@ -118,18 +209,75 @@ fn preflight_run(arguments: &[String], serve: bool) -> Result<(), Box<dyn Error>
 }
 
 pub fn list(arguments: &[String]) -> Result<(), Box<dyn Error>> {
-    let registry_path = parse_registry_only(arguments)?;
+    let (registry_path, local) = parse_models_options(arguments)?;
     let registry = load_registry(registry_path.as_deref())?;
-    for model in registry.models {
-        println!("{}\t{}\t{}", model.id, model.artifact, model.sha256);
+    if local {
+        return list_local(&registry);
     }
+    for model in &registry.models {
+        let (source, _) = model.url.split_once("://").expect("validated registry URL");
+        println!(
+            "{}\t{}\t{}\t{source}",
+            model.id, model.artifact, model.sha256
+        );
+    }
+    for draft in &registry.drafts {
+        println!(
+            "draft\t{}\t{}\t{}\ttarget={}",
+            draft.id, draft.artifact, draft.sha256, draft.target
+        );
+    }
+    Ok(())
+}
+
+fn list_local(registry: &Registry) -> Result<(), Box<dyn Error>> {
+    let root = data_home()?;
+    println!("id\tstate\tbytes\tpath");
+    for model in &registry.models {
+        print_local_rows(&model.id, &root, model)?;
+    }
+    for draft in &registry.drafts {
+        let model = draft.artifact_entry();
+        print_local_rows(&format!("draft:{}", draft.id), &root, &model)?;
+    }
+    Ok(())
+}
+
+fn print_local_rows(id: &str, root: &Path, model: &ModelEntry) -> Result<(), io::Error> {
+    let path = model_cache_path(root, model);
+    let partial = partial_path(&path);
+    let mut found = false;
+    if let Some(bytes) = cache_file_len(&path, "model artifact")? {
+        println!("{id}\tpresent\t{bytes}\t{}", path.display());
+        found = true;
+    }
+    if let Some(bytes) = cache_file_len(&partial, "partial download")? {
+        println!("{id}\tpartial\t{bytes}\t{}", partial.display());
+        found = true;
+    }
+    if !found {
+        println!("{id}\tmissing\t-\t-");
+    }
+    Ok(())
+}
+
+pub fn fit(arguments: &[String]) -> Result<(), Box<dyn Error>> {
+    let (name, registry_path, mut rest) = parse_target(arguments)?;
+    let draft_name = take_drafter(&mut rest)?
+        .ok_or_else(|| invalid_input("fit requires --drafter <registry name>"))?;
+    let options = fit::Options::parse(&rest)?;
+    let registry = load_registry(registry_path.as_deref())?;
+    let model = registry.resolve(&name)?;
+    let draft = registry.resolve_draft(&draft_name, model)?;
+    let target = fit::inspect_available_target(model, draft, options)?;
+    print!("{}", fit::render(model, draft, options, target)?);
     Ok(())
 }
 
 impl Registry {
     fn parse(source: &str) -> Result<Self, io::Error> {
         let registry: Self = toml::from_str(source)
-            .map_err(|error| invalid_data(format!("model registry is invalid: {error}")))?;
+            .map_err(|error| invalid_input(format!("model registry is invalid: {error}")))?;
         registry.validate()?;
         Ok(registry)
     }
@@ -139,26 +287,68 @@ impl Registry {
         let mut names = BTreeSet::new();
         self.models
             .iter()
-            .try_for_each(|model| validate_model(model, &mut names))
+            .try_for_each(|model| validate_model(model, &mut names))?;
+        self.drafts
+            .iter()
+            .try_for_each(|draft| self.validate_draft(draft, &mut names))
     }
 
     fn resolve(&self, name: &str) -> Result<&ModelEntry, io::Error> {
+        self.find_model(name)
+            .ok_or_else(|| invalid_input(format!("model {name:?} is not in the selected registry")))
+    }
+
+    fn find_model(&self, name: &str) -> Option<&ModelEntry> {
         self.models
             .iter()
             .find(|model| model.id == name || model.aliases.iter().any(|alias| alias == name))
-            .ok_or_else(|| invalid_data(format!("model {name:?} is not in the selected registry")))
+    }
+
+    fn resolve_draft(&self, name: &str, model: &ModelEntry) -> Result<&DraftEntry, io::Error> {
+        let draft = self
+            .drafts
+            .iter()
+            .find(|draft| draft.id == name || draft.aliases.iter().any(|alias| alias == name))
+            .ok_or_else(|| {
+                invalid_input(format!("drafter {name:?} is not in the selected registry"))
+            })?;
+        if draft.target != model.id || draft.target_sha256 != model.sha256 {
+            return Err(invalid_input(format!(
+                "incompatible_pair: drafter {} is incompatible with target {}",
+                draft.id, model.id
+            )));
+        }
+        Ok(draft)
+    }
+
+    fn validate_draft(
+        &self,
+        draft: &DraftEntry,
+        names: &mut BTreeSet<String>,
+    ) -> Result<(), io::Error> {
+        validate_model(&draft.artifact_entry(), names)?;
+        if draft.size_bytes == 0 {
+            return Err(invalid_input("drafter size_bytes must be positive"));
+        }
+        let target = self.resolve(&draft.target)?;
+        if target.sha256 != draft.target_sha256 {
+            return Err(invalid_input(
+                "drafter target SHA-256 differs from registry target",
+            ));
+        }
+        Ok(())
     }
 }
 
 fn validate_registry_header(registry: &Registry) -> Result<(), io::Error> {
     if registry.schema_version != 1 {
-        return Err(invalid_data(format!(
+        return Err(invalid_input(format!(
             "model registry schema {} is unsupported",
             registry.schema_version
         )));
     }
     if registry.models.is_empty() {
-        return Err(invalid_data(
+        return Err(invalid_input(
             "model registry must contain at least one model",
         ));
     }
@@ -167,13 +357,13 @@ fn validate_registry_header(registry: &Registry) -> Result<(), io::Error> {
 
 fn validate_model(model: &ModelEntry, names: &mut BTreeSet<String>) -> Result<(), io::Error> {
     if model.id.is_empty() || !names.insert(model.id.clone()) {
-        return Err(invalid_data(
+        return Err(invalid_input(
             "model registry identifiers must be nonempty and unique",
         ));
     }
     for alias in &model.aliases {
         if alias.is_empty() || !names.insert(alias.clone()) {
-            return Err(invalid_data(
+            return Err(invalid_input(
                 "model registry aliases must be nonempty and unique",
             ));
         }
@@ -185,12 +375,15 @@ fn validate_model(model: &ModelEntry, names: &mut BTreeSet<String>) -> Result<()
 fn validate_model_artifact(model: &ModelEntry) -> Result<(), io::Error> {
     let artifact = Path::new(&model.artifact);
     if artifact.file_name() != Some(OsStr::new(&model.artifact)) {
-        return Err(invalid_data("model artifact must be one file name"));
+        return Err(invalid_input("model artifact must be one file name"));
     }
     if !valid_sha256(&model.sha256) {
-        return Err(invalid_data(
+        return Err(invalid_input(
             "model SHA-256 must be 64 lowercase hexadecimal digits",
         ));
+    }
+    if model.size_bytes == Some(0) {
+        return Err(invalid_input("model size_bytes must be positive"));
     }
     Ok(())
 }
@@ -199,8 +392,16 @@ fn validate_model_url(model: &ModelEntry) -> Result<(), io::Error> {
     if !model.url.starts_with("https://")
         && !model.url.starts_with("http://")
         && !model.url.starts_with("file://")
+        && !model.url.starts_with("local://")
     {
-        return Err(invalid_data("model URL must use https, http, or file"));
+        return Err(invalid_input(
+            "model URL must use https, http, file, or local",
+        ));
+    }
+    if let Some(name) = model.url.strip_prefix("local://") {
+        if name != model.artifact {
+            return Err(invalid_input("local model URL must name its artifact"));
+        }
     }
     Ok(())
 }
@@ -215,6 +416,77 @@ fn load_registry(path: Option<&Path>) -> Result<Registry, io::Error> {
 fn ensure_model(model: &ModelEntry) -> Result<VerifiedArtifact, Box<dyn Error>> {
     let paths = prepare_model_paths(model)?;
     ensure_locked_model_at_lock(model, &paths.destination, &paths.lock)
+}
+
+/// A local GGUF or a verified registry file with a shared cache lock.
+pub(crate) enum ModelFile {
+    Local(PathBuf),
+    Cached(VerifiedArtifact),
+}
+
+impl ModelFile {
+    pub(crate) fn resolve(path: &Path) -> Result<Self, Box<dyn Error>> {
+        // A dangling symlink still names a local file.
+        if !fs::symlink_metadata(path).is_err_and(|error| error.kind() == io::ErrorKind::NotFound) {
+            return Ok(Self::Local(path.to_owned()));
+        }
+        let registry = load_registry(None)?;
+        let Some(model) = path.to_str().and_then(|name| registry.find_model(name)) else {
+            return Ok(Self::Local(path.to_owned()));
+        };
+        let artifact = cached_model(model)?.ok_or_else(|| {
+            invalid_input(format!(
+                "model {:?} is missing from the cache. Run `leone pull {}`.",
+                model.id, model.id
+            ))
+        })?;
+        Ok(Self::Cached(artifact))
+    }
+
+    pub(crate) fn path(&self) -> &Path {
+        match self {
+            Self::Local(path) => path,
+            Self::Cached(artifact) => artifact.path(),
+        }
+    }
+
+    pub(crate) fn verified_sha256(&self) -> Option<&str> {
+        match self {
+            Self::Local(_) => None,
+            Self::Cached(artifact) => Some(artifact.sha256()),
+        }
+    }
+}
+
+fn cached_model(model: &ModelEntry) -> Result<Option<VerifiedArtifact>, Box<dyn Error>> {
+    cached_model_at(model, &data_home()?)
+}
+
+fn cached_model_at(
+    model: &ModelEntry,
+    root: &Path,
+) -> Result<Option<VerifiedArtifact>, Box<dyn Error>> {
+    let path = model_cache_path(root, model);
+    if !cache_file_state(&path, "model artifact")? {
+        return Ok(None);
+    }
+    let namespace = root.join("models-v04");
+    let lease = acquire_cached_lock(&digest_lock_path(&namespace, model))?;
+    let Some(size) = cache_file_len(&path, "model artifact")? else {
+        return Ok(None);
+    };
+    if model.size_bytes.is_some_and(|expected| size != expected) {
+        return Err(invalid_input("cached model size differs from registry").into());
+    }
+    if sha256_file(&path)? != model.sha256 {
+        return Err(invalid_input("cached model SHA-256 differs from registry").into());
+    }
+    Ok(Some(VerifiedArtifact {
+        path,
+        sha256: model.sha256.clone(),
+        registry_id: model.id.clone(),
+        _lease: lease,
+    }))
 }
 
 struct ModelPaths {
@@ -252,15 +524,15 @@ fn digest_lock_path(namespace: &Path, model: &ModelEntry) -> PathBuf {
 fn ensure_directory(path: &Path, label: &str) -> Result<(), io::Error> {
     match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.file_type().is_symlink() => {
-            Err(invalid_data(format!("{label} must not be a symlink")))
+            Err(invalid_input(format!("{label} must not be a symlink")))
         }
         Ok(metadata) if !metadata.is_dir() => {
-            Err(invalid_data(format!("{label} must be a directory")))
+            Err(invalid_input(format!("{label} must be a directory")))
         }
         Ok(_) => Ok(()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             fs::create_dir(path).map_err(|error| {
-                invalid_data(format!("cannot create {label} {}: {error}", path.display()))
+                invalid_input(format!("cannot create {label} {}: {error}", path.display()))
             })
         }
         Err(error) => Err(error),
@@ -274,7 +546,7 @@ fn ensure_locked_model(
 ) -> Result<VerifiedArtifact, Box<dyn Error>> {
     let namespace = destination
         .parent()
-        .ok_or_else(|| invalid_data("model destination has no parent"))?;
+        .ok_or_else(|| invalid_input("model destination has no parent"))?;
     let lock_namespace = namespace.join(".locks");
     ensure_directory(&lock_namespace, "model lock namespace")?;
     let lock_path = digest_lock_path(namespace, model);
@@ -298,17 +570,17 @@ fn ensure_model_with_exclusive_lock(
     lock_path: &Path,
 ) -> Result<VerifiedArtifact, Box<dyn Error>> {
     let lock = acquire_lock(lock_path, LockMode::Exclusive)?;
-    if use_verified_destination(model, destination)?.is_some() {
+    if verified_destination(model, destination, &lock)?.is_some() {
         drop(lock);
         return verified_destination_with_shared_lock(model, destination, lock_path)?
-            .ok_or_else(|| invalid_data("model artifact changed during verification").into());
+            .ok_or_else(|| invalid_input("model artifact changed during verification").into());
     }
-    let partial = destination.with_extension(format!("{}.part", extension(destination)));
+    let partial = partial_path(destination);
     ensure_partial(model, &partial)?;
     install_verified_partial(model, &partial, destination)?;
     drop(lock);
     verified_destination_with_shared_lock(model, destination, lock_path)?
-        .ok_or_else(|| invalid_data("model artifact changed after installation").into())
+        .ok_or_else(|| invalid_input("model artifact changed after installation").into())
 }
 
 fn verified_destination_with_shared_lock(
@@ -317,13 +589,14 @@ fn verified_destination_with_shared_lock(
     lock_path: &Path,
 ) -> Result<Option<VerifiedArtifact>, Box<dyn Error>> {
     let lock = acquire_lock(lock_path, LockMode::Shared)?;
-    let Some(path) = verified_destination(model, destination)? else {
+    let Some(path) = verified_destination(model, destination, &lock)? else {
         return Ok(None);
     };
     print_verified(model, &path);
     Ok(Some(VerifiedArtifact {
         path,
         sha256: model.sha256.clone(),
+        registry_id: model.id.clone(),
         _lease: lock,
     }))
 }
@@ -331,6 +604,7 @@ fn verified_destination_with_shared_lock(
 fn verified_destination(
     model: &ModelEntry,
     destination: &Path,
+    lock: &PullLock,
 ) -> Result<Option<PathBuf>, Box<dyn Error>> {
     if !cache_file_state(destination, "model artifact")? {
         return Ok(None);
@@ -339,19 +613,8 @@ fn verified_destination(
     if actual == model.sha256 {
         return Ok(Some(destination.to_owned()));
     }
-    Ok(None)
-}
-
-fn use_verified_destination(
-    model: &ModelEntry,
-    destination: &Path,
-) -> Result<Option<PathBuf>, Box<dyn Error>> {
-    if !cache_file_state(destination, "model artifact")? {
+    if matches!(lock.mode, LockMode::Shared) {
         return Ok(None);
-    }
-    let actual = sha256_file(destination)?;
-    if actual == model.sha256 {
-        return Ok(Some(destination.to_owned()));
     }
     let quarantine = quarantine_path(destination, &actual);
     fs::rename(destination, &quarantine)?;
@@ -364,6 +627,12 @@ fn use_verified_destination(
 }
 
 fn is_verified(model: &ModelEntry, path: &Path) -> Result<bool, Box<dyn Error>> {
+    if model
+        .size_bytes
+        .is_some_and(|expected| fs::metadata(path).is_ok_and(|actual| actual.len() != expected))
+    {
+        return Ok(false);
+    }
     Ok(sha256_file(path)? == model.sha256)
 }
 
@@ -373,8 +642,7 @@ fn ensure_partial(model: &ModelEntry, partial: &Path) -> Result<(), Box<dyn Erro
         return Ok(());
     }
     prepare_partial(model, partial)?;
-    download_model(model, partial)?;
-    verify_download(model, partial)
+    download_and_verify(model, partial)
 }
 
 fn prepare_partial(model: &ModelEntry, partial: &Path) -> Result<(), io::Error> {
@@ -388,7 +656,7 @@ fn prepare_partial(model: &ModelEntry, partial: &Path) -> Result<(), io::Error> 
         sha256: model.sha256.clone(),
     };
     let bytes = serde_json::to_vec(&value)
-        .map_err(|error| invalid_data(format!("cannot record partial identity: {error}")))?;
+        .map_err(|error| invalid_input(format!("cannot record partial identity: {error}")))?;
     write_private_file(&identity, &bytes, "partial identity")
 }
 
@@ -433,15 +701,19 @@ fn remove_if_present(path: &Path) -> Result<(), io::Error> {
 }
 
 fn cache_file_state(path: &Path, label: &str) -> Result<bool, io::Error> {
+    cache_file_len(path, label).map(|length| length.is_some())
+}
+
+fn cache_file_len(path: &Path, label: &str) -> Result<Option<u64>, io::Error> {
     match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.file_type().is_symlink() => {
-            Err(invalid_data(format!("{label} must not be a symlink")))
+            Err(invalid_input(format!("{label} must not be a symlink")))
         }
         Ok(metadata) if !metadata.is_file() => {
-            Err(invalid_data(format!("{label} must be a regular file")))
+            Err(invalid_input(format!("{label} must be a regular file")))
         }
-        Ok(_) => Ok(true),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+        Ok(metadata) => Ok(Some(metadata.len())),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
     }
 }
@@ -451,10 +723,9 @@ fn create_private_file(path: &Path, label: &str) -> Result<(), io::Error> {
     options.read(true).write(true).create_new(true);
     #[cfg(unix)]
     options.mode(0o600);
-    options
-        .open(path)
-        .map(|_| ())
-        .map_err(|error| invalid_data(format!("cannot create {label} {}: {error}", path.display())))
+    options.open(path).map(|_| ()).map_err(|error| {
+        invalid_input(format!("cannot create {label} {}: {error}", path.display()))
+    })
 }
 
 fn write_private_file(path: &Path, bytes: &[u8], label: &str) -> Result<(), io::Error> {
@@ -475,22 +746,131 @@ fn write_private_file(path: &Path, bytes: &[u8], label: &str) -> Result<(), io::
     }
 }
 
-fn download_model(model: &ModelEntry, partial: &Path) -> Result<(), Box<dyn Error>> {
+fn download_and_verify(model: &ModelEntry, partial: &Path) -> Result<(), Box<dyn Error>> {
     cache_file_state(partial, "partial download")?;
-    if let Some(source) = model.url.strip_prefix("file://") {
-        report_download_start(&model.url, 0);
-        let mut input = File::open(source)?;
-        let mut output = OpenOptions::new()
-            .write(true)
-            .truncate(true)
-            .open(partial)?;
-        io::copy(&mut input, &mut output)?;
-        return Ok(());
+    if model.url.starts_with("local://") {
+        copy_local_source(model, &local_source_path(model)?, partial)?;
+    } else if let Some(source) = model.url.strip_prefix("file://") {
+        copy_local_source(model, Path::new(source), partial)?;
+    } else {
+        return download_remote(model, partial);
     }
-    let offset = fs::metadata(partial)?.len();
-    let resumed = offset > 0;
-    report_download_start(&model.url, offset);
-    handle_resume_result(model, partial, resumed, run_curl(&model.url, partial))
+    verify_download(model, partial)
+}
+
+fn local_source_path(model: &ModelEntry) -> Result<PathBuf, io::Error> {
+    let root = std::env::var_os("LEONE_MODEL_SOURCE_DIR").ok_or_else(|| {
+        invalid_input(format!(
+            "{} needs a local file. Set LEONE_MODEL_SOURCE_DIR to the directory containing {} (SHA-256 {}).",
+            model.id, model.artifact, model.sha256
+        ))
+    })?;
+    let directory = nonempty_path(root, "LEONE_MODEL_SOURCE_DIR")?;
+    let source = directory.join(&model.artifact);
+    if !cache_file_state(&source, "local model source")? {
+        return Err(invalid_input(format!(
+            "local model source {} is missing",
+            source.display()
+        )));
+    }
+    Ok(source)
+}
+
+fn copy_local_source(
+    model: &ModelEntry,
+    source: &Path,
+    partial: &Path,
+) -> Result<(), Box<dyn Error>> {
+    let (mut input, source_bytes) = checked_local_source(model, source)?;
+    let mut output = OpenOptions::new().read(true).write(true).open(partial)?;
+    reject_identical_local_files(&input, &output)?;
+    let partial_bytes = output.metadata()?.len();
+    let resume = local_resume_offset(&mut input, &mut output, source_bytes, partial_bytes)?;
+    report_local_copy_start(&model.url, resume);
+    io::copy(&mut input, &mut output)?;
+    Ok(())
+}
+
+fn checked_local_source(model: &ModelEntry, source: &Path) -> Result<(File, u64), io::Error> {
+    if !cache_file_state(source, "local model source")? {
+        return Err(invalid_input("local model source is missing"));
+    }
+    let input = File::open(source)?;
+    let source_bytes = input.metadata()?.len();
+    if model
+        .size_bytes
+        .is_some_and(|expected| expected != source_bytes)
+    {
+        return Err(invalid_input(
+            "local model source size differs from registry",
+        ));
+    }
+    Ok((input, source_bytes))
+}
+
+fn reject_identical_local_files(source: &File, partial: &File) -> Result<(), io::Error> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let source = source.metadata()?;
+        let partial = partial.metadata()?;
+        if source.dev() == partial.dev() && source.ino() == partial.ino() {
+            return Err(invalid_input(
+                "local model source and partial file are identical",
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn local_resume_offset(
+    source: &mut File,
+    partial: &mut File,
+    source_bytes: u64,
+    partial_bytes: u64,
+) -> Result<u64, io::Error> {
+    if partial_bytes <= source_bytes && local_prefix_matches(source, partial, partial_bytes)? {
+        source.seek(SeekFrom::Start(partial_bytes))?;
+        partial.seek(SeekFrom::Start(partial_bytes))?;
+        return Ok(partial_bytes);
+    }
+    source.rewind()?;
+    partial.set_len(0)?;
+    partial.rewind()?;
+    Ok(0)
+}
+
+fn local_prefix_matches(
+    source: &mut File,
+    partial: &mut File,
+    bytes: u64,
+) -> Result<bool, io::Error> {
+    const CHUNK: usize = 64 * 1024;
+    let mut source_buffer = [0_u8; CHUNK];
+    let mut partial_buffer = [0_u8; CHUNK];
+    let mut remaining = bytes;
+    while remaining > 0 {
+        let count = remaining.min(CHUNK as u64) as usize;
+        source.read_exact(&mut source_buffer[..count])?;
+        partial.read_exact(&mut partial_buffer[..count])?;
+        if source_buffer[..count] != partial_buffer[..count] {
+            return Ok(false);
+        }
+        remaining -= count as u64;
+    }
+    Ok(true)
+}
+
+fn report_local_copy_start(url: &str, offset: u64) {
+    let action = if offset == 0 {
+        "copying local model"
+    } else {
+        "resuming local model copy"
+    };
+    eprintln!(
+        "{action}: source {}, starting at {offset} bytes",
+        redacted_url(url)
+    );
 }
 
 fn report_download_start(url: &str, offset: u64) {
@@ -505,27 +885,26 @@ fn report_download_start(url: &str, offset: u64) {
     );
 }
 
-fn handle_resume_result(
-    model: &ModelEntry,
-    partial: &Path,
-    resumed: bool,
-    result: Result<(), Box<dyn Error>>,
-) -> Result<(), Box<dyn Error>> {
-    if !resumed {
-        return result;
+fn download_remote(model: &ModelEntry, partial: &Path) -> Result<(), Box<dyn Error>> {
+    let offset = fs::metadata(partial)?.len();
+    report_download_start(&model.url, offset);
+    let result = run_curl(&model.url, partial);
+    if offset == 0 {
+        result?;
+    } else {
+        match result {
+            Ok(()) if is_verified(model, partial)? => return Ok(()),
+            Ok(()) => retry_empty_download(model, partial)?,
+            Err(error) => retry_empty_download(model, partial).map_err(|retry| {
+                let details = format!("{error}; retry: {retry}");
+                invalid_input(format!(
+                    "download failed after resume retry: {}",
+                    bound_download_diagnostic(&details)
+                ))
+            })?,
+        }
     }
-    match result {
-        Ok(()) if is_verified(model, partial)? => Ok(()),
-        Ok(()) => retry_empty_download(model, partial),
-        Err(error) => retry_empty_download(model, partial).map_err(|retry| {
-            let details = format!("{error}; retry: {retry}");
-            invalid_data(format!(
-                "download failed after resume retry: {}",
-                bound_download_diagnostic(&details)
-            ))
-            .into()
-        }),
-    }
+    verify_download(model, partial)
 }
 
 fn retry_empty_download(model: &ModelEntry, partial: &Path) -> Result<(), Box<dyn Error>> {
@@ -554,7 +933,7 @@ fn run_curl(url: &str, partial: &Path) -> Result<(), Box<dyn Error>> {
         .output()
         .map_err(|error| {
             let detail = bound_download_diagnostic(&error.to_string());
-            invalid_data(format!(
+            invalid_input(format!(
                 "download failed: source {}; could not start curl: {}",
                 redacted_url(url),
                 detail
@@ -562,7 +941,7 @@ fn run_curl(url: &str, partial: &Path) -> Result<(), Box<dyn Error>> {
         })?;
     if !output.status.success() {
         let diagnostic = curl_failure_diagnostic(output.status.code(), &output.stdout);
-        return Err(invalid_data(format!(
+        return Err(invalid_input(format!(
             "download failed: source {}; curl {}; {diagnostic}",
             redacted_url(url),
             output.status
@@ -618,6 +997,15 @@ fn parse_http_status(stdout: &[u8]) -> Option<u16> {
 }
 
 fn verify_download(model: &ModelEntry, partial: &Path) -> Result<(), Box<dyn Error>> {
+    if let Some(expected) = model.size_bytes {
+        let actual = fs::metadata(partial)?.len();
+        if actual != expected {
+            return Err(invalid_input(format!(
+                "downloaded model has {actual} bytes, expected {expected}"
+            ))
+            .into());
+        }
+    }
     let actual = sha256_file(partial)?;
     if actual == model.sha256 {
         return Ok(());
@@ -625,7 +1013,7 @@ fn verify_download(model: &ModelEntry, partial: &Path) -> Result<(), Box<dyn Err
     let quarantine = quarantine_path(partial, &actual);
     fs::rename(partial, &quarantine)?;
     remove_if_present(&partial_identity_path(partial))?;
-    Err(invalid_data(format!(
+    Err(invalid_input(format!(
         "downloaded model has sha256 {actual}, expected {}. The invalid file is {}",
         model.sha256,
         quarantine.display()
@@ -661,7 +1049,7 @@ fn recover_install_error(
     let quarantine = quarantine_path(destination, &actual);
     fs::rename(destination, &quarantine)?;
     fs::rename(partial, destination).map_err(|error| {
-        invalid_data(format!(
+        invalid_input(format!(
             "cannot install verified model at {} after rename failed ({rename_error}): {error}",
             destination.display()
         ))
@@ -718,17 +1106,30 @@ fn acquire_lock(path: &Path, mode: LockMode) -> Result<PullLock, io::Error> {
         .create(true)
         .truncate(false)
         .open(path)?;
+    lock_file(path, file, mode)
+}
+
+fn acquire_cached_lock(path: &Path) -> Result<PullLock, io::Error> {
+    if !cache_file_state(path, "model lock")? {
+        return Err(invalid_input(
+            "cached model lock is missing. Run `leone pull` for this model.",
+        ));
+    }
+    lock_file(path, File::open(path)?, LockMode::Shared)
+}
+
+fn lock_file(path: &Path, file: File, mode: LockMode) -> Result<PullLock, io::Error> {
     let result = match mode {
         LockMode::Shared => file.try_lock_shared(),
         LockMode::Exclusive => file.try_lock(),
     };
     result.map_err(|error| match error {
         std::fs::TryLockError::WouldBlock => {
-            invalid_data(format!("another pull holds {}", path.display()))
+            invalid_input(format!("another pull holds {}", path.display()))
         }
         std::fs::TryLockError::Error(error) => error,
     })?;
-    Ok(PullLock { _file: file })
+    Ok(PullLock { _file: file, mode })
 }
 
 fn data_home() -> Result<PathBuf, io::Error> {
@@ -739,14 +1140,14 @@ fn data_home() -> Result<PathBuf, io::Error> {
         return Ok(nonempty_path(path, "XDG_DATA_HOME")?.join("leone"));
     }
     let home = std::env::var_os("HOME").ok_or_else(|| {
-        invalid_data("HOME is not set; set LEONE_HOME to an explicit data directory")
+        invalid_input("HOME is not set; set LEONE_HOME to an explicit data directory")
     })?;
     Ok(nonempty_path(home, "HOME")?.join(".local/share/leone"))
 }
 
 fn nonempty_path(value: std::ffi::OsString, name: &str) -> Result<PathBuf, io::Error> {
     if value.is_empty() {
-        return Err(invalid_data(format!("{name} must not be empty")));
+        return Err(invalid_input(format!("{name} must not be empty")));
     }
     Ok(PathBuf::from(value))
 }
@@ -755,7 +1156,7 @@ fn parse_target(arguments: &[String]) -> Result<(String, Option<PathBuf>, Vec<St
     let name = arguments
         .first()
         .filter(|value| !value.starts_with('-'))
-        .ok_or_else(|| invalid_data("a model name is required"))?
+        .ok_or_else(|| invalid_input("a model name is required"))?
         .clone();
     let mut registry = None;
     let mut rest = Vec::new();
@@ -765,7 +1166,7 @@ fn parse_target(arguments: &[String]) -> Result<(String, Option<PathBuf>, Vec<St
             index += 1;
             let path = arguments
                 .get(index)
-                .ok_or_else(|| invalid_data("--registry needs a TOML path"))?;
+                .ok_or_else(|| invalid_input("--registry needs a TOML path"))?;
             registry = Some(PathBuf::from(path));
         } else {
             rest.push(arguments[index].clone());
@@ -775,14 +1176,49 @@ fn parse_target(arguments: &[String]) -> Result<(String, Option<PathBuf>, Vec<St
     Ok((name, registry, rest))
 }
 
-fn parse_registry_only(arguments: &[String]) -> Result<Option<PathBuf>, io::Error> {
-    if arguments.is_empty() {
-        return Ok(None);
+fn take_drafter(arguments: &mut Vec<String>) -> Result<Option<String>, io::Error> {
+    let mut name = None;
+    let mut index = 0;
+    while index < arguments.len() {
+        if arguments[index] != "--drafter" {
+            index += 1;
+            continue;
+        }
+        if name.is_some() {
+            return Err(invalid_input("--drafter may appear once"));
+        }
+        let value = arguments
+            .get(index + 1)
+            .filter(|value| !value.is_empty() && !value.starts_with('-'))
+            .ok_or_else(|| invalid_input("--drafter needs a registry name"))?
+            .clone();
+        arguments.drain(index..=index + 1);
+        name = Some(value);
     }
-    if arguments.len() == 2 && arguments[0] == "--registry" {
-        return Ok(Some(PathBuf::from(&arguments[1])));
+    Ok(name)
+}
+
+fn parse_models_options(arguments: &[String]) -> Result<(Option<PathBuf>, bool), io::Error> {
+    let mut registry = None;
+    let mut local = false;
+    let mut values = arguments.iter();
+    while let Some(argument) = values.next() {
+        match argument.as_str() {
+            "--local" if !local => local = true,
+            "--registry" if registry.is_none() => {
+                let path = values
+                    .next()
+                    .filter(|value| !value.starts_with('-'))
+                    .ok_or_else(|| invalid_input("--registry needs a TOML path"))?;
+                registry = Some(PathBuf::from(path));
+            }
+            "--local" | "--registry" => {
+                return Err(invalid_input(format!("{argument} may appear once")));
+            }
+            _ => return Err(invalid_input("models accepts --local and --registry")),
+        }
     }
-    Err(invalid_data("models accepts only --registry <toml>"))
+    Ok((registry, local))
 }
 
 fn reject_model_override(arguments: &[String]) -> Result<(), io::Error> {
@@ -790,7 +1226,7 @@ fn reject_model_override(arguments: &[String]) -> Result<(), io::Error> {
         .iter()
         .any(|argument| matches!(argument.as_str(), "-m" | "--model"))
     {
-        return Err(invalid_data("run supplies the verified model path"));
+        return Err(invalid_input("run supplies the verified model path"));
     }
     Ok(())
 }
@@ -811,6 +1247,10 @@ fn extension(path: &Path) -> &str {
     path.extension().and_then(OsStr::to_str).unwrap_or("model")
 }
 
+fn partial_path(path: &Path) -> PathBuf {
+    path.with_extension(format!("{}.part", extension(path)))
+}
+
 fn valid_sha256(value: &str) -> bool {
     value.len() == 64
         && value
@@ -818,776 +1258,5 @@ fn valid_sha256(value: &str) -> bool {
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
-fn invalid_data(message: impl Into<String>) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidInput, message.into())
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use leone_receipt::sha256_bytes;
-    use std::io::{Read, Write};
-    use std::net::TcpListener;
-    #[cfg(unix)]
-    use std::os::unix::fs::symlink;
-    use std::process::{Command, Stdio};
-    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-    use std::sync::Arc;
-    use std::thread;
-    use std::time::Duration;
-    use tempfile::tempdir;
-
-    #[test]
-    fn builtin_registry_resolves_the_release_alias() {
-        let registry = Registry::parse(BUILTIN_REGISTRY).unwrap();
-        let model = registry.resolve("qwen3:8b").unwrap();
-        assert_eq!(model.artifact, "Qwen3-8B-Q4_K_M.gguf");
-        assert_eq!(
-            model.sha256,
-            "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785"
-        );
-    }
-
-    #[test]
-    fn duplicate_aliases_are_rejected() {
-        let source = r#"
-schema_version = 1
-[[models]]
-id = "one"
-aliases = ["same"]
-artifact = "one.gguf"
-url = "file:///one"
-sha256 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-[[models]]
-id = "two"
-aliases = ["same"]
-artifact = "two.gguf"
-url = "file:///two"
-sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-"#;
-        assert!(Registry::parse(source).is_err());
-    }
-
-    #[test]
-    fn run_rejects_a_model_path_override() {
-        assert!(reject_model_override(&["--model".to_owned(), "other.gguf".to_owned()]).is_err());
-        assert!(reject_model_override(&["--backend".to_owned(), "cpu".to_owned()]).is_ok());
-    }
-
-    #[test]
-    fn run_rejects_invalid_options_before_model_download() {
-        let directory = tempdir().unwrap();
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        listener.set_nonblocking(true).unwrap();
-        let address = listener.local_addr().unwrap();
-        let request_count = Arc::new(AtomicUsize::new(0));
-        let stop_server = Arc::new(AtomicBool::new(false));
-        let server_requests = Arc::clone(&request_count);
-        let server_stop = Arc::clone(&stop_server);
-        let server = thread::spawn(move || {
-            while !server_stop.load(Ordering::Acquire) {
-                match listener.accept() {
-                    Ok((mut stream, _)) => {
-                        server_requests.fetch_add(1, Ordering::Relaxed);
-                        let _ = stream.set_read_timeout(Some(Duration::from_millis(100)));
-                        let mut request = [0_u8; 4096];
-                        let _ = stream.read(&mut request);
-                        let _ = stream.write_all(
-                            b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
-                        );
-                    }
-                    Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                        thread::sleep(Duration::from_millis(1));
-                    }
-                    Err(_) => break,
-                }
-            }
-        });
-        let registry = directory.path().join("registry.toml");
-        fs::write(
-            &registry,
-            format!(
-                "schema_version = 1\n[[models]]\nid = \"test\"\naliases = []\nartifact = \"model.gguf\"\nurl = \"http://{address}/model.gguf?token=private\"\nsha256 = \"{}\"\n",
-                "a".repeat(64)
-            ),
-        )
-        .unwrap();
-        let registry = registry.to_string_lossy().into_owned();
-        let mut cases = vec![
-            (
-                vec![
-                    "test".to_owned(),
-                    "--registry".to_owned(),
-                    registry.clone(),
-                    "--tokens".to_owned(),
-                    "bad".to_owned(),
-                ],
-                "chat token count is invalid",
-            ),
-            (
-                vec![
-                    "test".to_owned(),
-                    "--registry".to_owned(),
-                    registry.clone(),
-                    "--backend".to_owned(),
-                    "unknown".to_owned(),
-                ],
-                "backend is invalid",
-            ),
-            (
-                vec![
-                    "test".to_owned(),
-                    "--registry".to_owned(),
-                    registry.clone(),
-                    "--serve".to_owned(),
-                    "--bind".to_owned(),
-                    "bad".to_owned(),
-                ],
-                "bind address is invalid",
-            ),
-        ];
-        let (missing_backend, expected) = if cfg!(feature = "metal") {
-            ("cuda", "the cuda backend is unavailable")
-        } else {
-            ("metal", "the metal backend is unavailable")
-        };
-        if !cfg!(all(feature = "cuda", feature = "metal")) {
-            cases.push((
-                vec![
-                    "test".to_owned(),
-                    "--registry".to_owned(),
-                    registry.clone(),
-                    "--backend".to_owned(),
-                    missing_backend.to_owned(),
-                ],
-                expected,
-            ));
-        }
-
-        let payload = serde_json::to_string(&cases).unwrap();
-        let child = Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", "registry::tests::preflight_child", "--nocapture"])
-            .env("LEONE_HOME", directory.path())
-            .env("LEONE_PREFLIGHT_CASES", payload)
-            .output()
-            .unwrap();
-        stop_server.store(true, Ordering::Release);
-        server.join().unwrap();
-        assert!(
-            child.status.success(),
-            "{}",
-            String::from_utf8_lossy(&child.stderr)
-        );
-        assert_eq!(request_count.load(Ordering::Acquire), 0);
-    }
-
-    #[test]
-    fn preflight_child() {
-        let Some(payload) = std::env::var_os("LEONE_PREFLIGHT_CASES") else {
-            return;
-        };
-        let cases: Vec<(Vec<String>, String)> =
-            serde_json::from_str(payload.to_string_lossy().as_ref()).unwrap();
-        for (arguments, expected) in cases {
-            let error = run(&arguments).unwrap_err().to_string();
-            assert!(error.contains(&expected), "{error}");
-        }
-    }
-
-    #[test]
-    fn download_diagnostic_keeps_category_and_is_bounded() {
-        let diagnostic = curl_failure_diagnostic(Some(22), b"404");
-        assert_eq!(diagnostic, "the HTTP request failed with HTTP status 404");
-        let bounded = bound_download_diagnostic(&"x".repeat(800));
-        assert!(bounded.len() <= MAX_DOWNLOAD_DIAGNOSTIC_BYTES + 3);
-        assert!(bounded.ends_with("..."));
-    }
-
-    #[test]
-    fn curl_failure_keeps_status_without_source_or_cache_path() {
-        let directory = tempdir().unwrap();
-        let partial = directory.path().join("model.gguf.part");
-        fs::write(&partial, b"").unwrap();
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = listener.local_addr().unwrap();
-        let server = thread::spawn(move || {
-            let (mut stream, _) = listener.accept().unwrap();
-            let mut request = [0_u8; 4096];
-            let _ = stream.read(&mut request).unwrap();
-            stream
-                .write_all(
-                    b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
-                )
-                .unwrap();
-        });
-        let source =
-            format!("http://user%3Asecret@{address}/model%2Egguf?token=private%26other#fragment");
-
-        let error = run_curl(&source, &partial).unwrap_err().to_string();
-        server.join().unwrap();
-
-        assert!(error.contains("curl"), "{error}");
-        assert!(error.contains("22"), "{error}");
-        assert!(!error.contains("user%3Asecret"));
-        assert!(!error.contains("token=private"));
-        assert!(!error.contains("private%26other"));
-        assert!(!error.contains("#fragment"));
-        assert!(!error.contains(directory.path().to_str().unwrap()));
-    }
-
-    #[test]
-    fn verified_server_rejects_a_different_model_path() {
-        let directory = tempdir().unwrap();
-        let source = directory.path().join("source.gguf");
-        let destination = directory.path().join("model.gguf");
-        let payload = b"server model bytes";
-        fs::write(&source, payload).unwrap();
-        let model = test_model("server", &source, payload);
-        let artifact = ensure_locked_model(&model, &destination).unwrap();
-        let arguments = vec![
-            "-m".to_owned(),
-            directory
-                .path()
-                .join("other.gguf")
-                .to_string_lossy()
-                .into_owned(),
-        ];
-
-        let error = crate::server::run_verified(&arguments, &artifact)
-            .unwrap_err()
-            .to_string();
-        assert!(error.contains("verified model path does not match server model"));
-    }
-
-    #[test]
-    fn advisory_lock_recovers_from_existing_lock_file() {
-        let directory = tempdir().unwrap();
-        let path = directory.path().join("model.gguf.lock");
-        fs::write(&path, b"lock left by an exited process").unwrap();
-
-        let first = acquire_lock(&path, LockMode::Exclusive).unwrap();
-        assert!(acquire_lock(&path, LockMode::Exclusive).is_err());
-        drop(first);
-        assert!(acquire_lock(&path, LockMode::Exclusive).is_ok());
-        assert!(path.exists());
-    }
-
-    #[test]
-    fn advisory_lock_release_does_not_wait_for_a_duplicated_descriptor() {
-        let directory = tempdir().unwrap();
-        let path = directory.path().join("model.gguf.lock");
-        let lease = acquire_lock(&path, LockMode::Exclusive).unwrap();
-        let duplicate = lease._file.try_clone().unwrap();
-        drop(lease);
-        let next = acquire_lock(&path, LockMode::Exclusive).unwrap();
-        drop(duplicate);
-        assert!(acquire_lock(&path, LockMode::Exclusive).is_err());
-        drop(next);
-        assert!(acquire_lock(&path, LockMode::Exclusive).is_ok());
-    }
-
-    #[test]
-    fn lock_is_released_after_the_owner_process_is_killed() {
-        let directory = tempdir().unwrap();
-        let path = directory.path().join("model.gguf.lock");
-        let executable = std::env::current_exe().unwrap();
-        let mut child = Command::new(executable)
-            .args(["--exact", "registry::tests::lock_child", "--nocapture"])
-            .env("LEONE_LOCK_CHILD", &path)
-            .stdout(Stdio::null())
-            .spawn()
-            .unwrap();
-        let mut ready = false;
-        let ready_path = path.with_extension("ready");
-        for _ in 0..100 {
-            if ready_path.exists() {
-                ready = true;
-                break;
-            }
-            thread::sleep(Duration::from_millis(10));
-        }
-        let held = acquire_lock(&path, LockMode::Exclusive).is_err();
-        let _ = child.kill();
-        let _ = child.wait();
-
-        assert!(ready);
-        assert!(held);
-        assert!(acquire_lock(&path, LockMode::Exclusive).is_ok());
-    }
-
-    #[test]
-    fn lock_child() {
-        let Some(path) = std::env::var_os("LEONE_LOCK_CHILD") else {
-            return;
-        };
-        let _lock = acquire_lock(Path::new(&path), LockMode::Exclusive).unwrap();
-        fs::write(Path::new(&path).with_extension("ready"), b"ready").unwrap();
-        loop {
-            thread::sleep(Duration::from_secs(1));
-        }
-    }
-
-    #[test]
-    fn verified_partial_is_installed_without_source_access() {
-        let directory = tempdir().unwrap();
-        let payload = b"verified model payload";
-        let destination = directory.path().join("model.gguf");
-        let partial = destination.with_extension("gguf.part");
-        let model = ModelEntry {
-            id: "test".to_owned(),
-            aliases: Vec::new(),
-            artifact: "model.gguf".to_owned(),
-            url: "file:///source-that-is-not-present".to_owned(),
-            sha256: sha256_bytes(payload),
-        };
-
-        prepare_partial(&model, &partial).unwrap();
-        fs::write(&partial, payload).unwrap();
-        ensure_locked_model(&model, &destination).unwrap();
-
-        assert_eq!(fs::read(&destination).unwrap(), payload);
-        assert!(!partial.exists());
-        assert!(!partial_identity_path(&partial).exists());
-    }
-
-    #[test]
-    fn file_source_copy_does_not_alias_the_source() {
-        let directory = tempdir().unwrap();
-        let source = directory.path().join("source.gguf");
-        let destination = directory.path().join("model.gguf");
-        let original = b"original source bytes";
-        let model = ModelEntry {
-            id: "test".to_owned(),
-            aliases: Vec::new(),
-            artifact: "model.gguf".to_owned(),
-            url: format!("file://{}", source.display()),
-            sha256: sha256_bytes(original),
-        };
-        fs::write(&source, original).unwrap();
-
-        let artifact = ensure_locked_model(&model, &destination).unwrap();
-        fs::write(&source, b"mutated source bytes").unwrap();
-
-        assert_eq!(fs::read(artifact.path()).unwrap(), original);
-        assert_eq!(sha256_file(artifact.path()).unwrap(), model.sha256);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn file_source_permissions_do_not_make_cached_model_public() {
-        use std::os::unix::fs::PermissionsExt;
-
-        let directory = tempdir().unwrap();
-        let source = directory.path().join("source.gguf");
-        let destination = directory.path().join("model.gguf");
-        let payload = b"private cached model";
-        fs::write(&source, payload).unwrap();
-        fs::set_permissions(&source, fs::Permissions::from_mode(0o666)).unwrap();
-        let model = test_model("private", &source, payload);
-
-        let artifact = ensure_locked_model(&model, &destination).unwrap();
-        let mode = fs::metadata(artifact.path()).unwrap().permissions().mode();
-        assert_eq!(mode & 0o777, 0o600);
-        assert_eq!(fs::read(artifact.path()).unwrap(), payload);
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn non_utf8_verified_path_is_not_replaced_for_run() {
-        use std::os::unix::ffi::OsStrExt;
-
-        let directory = tempdir().unwrap();
-        let source = directory.path().join("source.gguf");
-        let destination = directory.path().join(OsStr::from_bytes(b"model-\xff.gguf"));
-        let payload = b"exact path identity";
-        fs::write(&source, payload).unwrap();
-        let model = test_model("exact", &source, payload);
-
-        let result = ensure_locked_model(&model, &destination);
-        #[cfg(target_os = "macos")]
-        if let Err(error) = &result {
-            // APFS rejects a name that is not valid UTF-8 with EILSEQ (os error 92).
-            let error = error.downcast_ref::<io::Error>().expect("filesystem error");
-            assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
-            let message = error.to_string();
-            assert!(message.starts_with("cannot create partial download "));
-            assert!(message.ends_with("(os error 92)"));
-            let mut names: Vec<_> = fs::read_dir(directory.path())
-                .unwrap()
-                .map(|entry| entry.unwrap().file_name())
-                .collect();
-            names.sort();
-            assert_eq!(names, [".locks", "source.gguf"]);
-            return;
-        }
-        let artifact = result.unwrap();
-        assert_eq!(artifact.path(), destination);
-        assert!(artifact.cli_path().is_err());
-    }
-
-    #[test]
-    fn verified_readers_share_the_cache_lock() {
-        let directory = tempdir().unwrap();
-        let source = directory.path().join("source.gguf");
-        let destination = directory.path().join("model.gguf");
-        let bytes = b"shared model bytes";
-        fs::write(&source, bytes).unwrap();
-        let model = test_model("test", &source, bytes);
-
-        let first = ensure_locked_model(&model, &destination).unwrap();
-        let second = ensure_locked_model(&model, &destination).unwrap();
-
-        assert_eq!(first.path(), second.path());
-        drop(second);
-        drop(first);
-    }
-
-    #[test]
-    fn repair_is_blocked_while_a_verified_reader_holds_the_shared_lock() {
-        let directory = tempdir().unwrap();
-        let source_a = directory.path().join("source-a.gguf");
-        let source_b = directory.path().join("source-b.gguf");
-        let destination = directory.path().join("model.gguf");
-        let bytes_a = b"first model bytes";
-        let bytes_b = b"second model bytes";
-        fs::write(&source_a, bytes_a).unwrap();
-        fs::write(&source_b, bytes_b).unwrap();
-        let model_a = test_model("a", &source_a, bytes_a);
-        let model_b = test_model("a", &source_b, bytes_b);
-        let lock_path = directory.path().join("digest.lock");
-
-        let artifact_a = ensure_locked_model_at_lock(&model_a, &destination, &lock_path).unwrap();
-        assert!(ensure_locked_model_at_lock(&model_b, &destination, &lock_path).is_err());
-        drop(artifact_a);
-        let artifact_b = ensure_locked_model_at_lock(&model_b, &destination, &lock_path).unwrap();
-        assert_eq!(fs::read(artifact_b.path()).unwrap(), bytes_b);
-    }
-
-    #[test]
-    fn content_addressed_cache_paths_do_not_merge_ids() {
-        let root = Path::new("cache");
-        let source = Path::new("source");
-        let first = test_model("a:b", source, b"first");
-        let second = test_model("a/b", source, b"second");
-
-        assert_ne!(
-            model_cache_path(root, &first),
-            model_cache_path(root, &second)
-        );
-        assert_eq!(
-            model_cache_path(root, &first).parent().unwrap().file_name(),
-            Some(OsStr::new(&first.sha256))
-        );
-    }
-
-    #[test]
-    fn digest_lock_does_not_collide_with_an_artifact_named_like_a_lock() {
-        let directory = tempdir().unwrap();
-        let root = directory.path().join("cache");
-        let namespace = root.join("models-v04");
-        let digest_dir = namespace.join(sha256_bytes(b"shared payload"));
-        let source = directory.path().join("source.gguf");
-        let bytes = b"shared payload";
-        fs::create_dir_all(&digest_dir).unwrap();
-        fs::create_dir_all(namespace.join(".locks")).unwrap();
-        fs::write(&source, bytes).unwrap();
-        let first = test_model_with_artifact("first", &source, "model.gguf", bytes);
-        let second = test_model_with_artifact("second", &source, "model.gguf.lock", bytes);
-        let first_destination = model_cache_path(&root, &first);
-        let second_destination = model_cache_path(&root, &second);
-        fs::write(&first_destination, bytes).unwrap();
-        let lock_path = digest_lock_path(&namespace, &first);
-
-        let reader = ensure_locked_model_at_lock(&first, &first_destination, &lock_path).unwrap();
-        assert_eq!(
-            lock_path,
-            namespace
-                .join(".locks")
-                .join(format!("{}.lock", first.sha256))
-        );
-        assert!(ensure_locked_model_at_lock(&second, &second_destination, &lock_path).is_err());
-        drop(reader);
-
-        ensure_locked_model_at_lock(&second, &second_destination, &lock_path).unwrap();
-        assert_eq!(fs::read(second_destination).unwrap(), bytes);
-    }
-
-    #[test]
-    fn partial_identity_does_not_store_url_credentials() {
-        let directory = tempdir().unwrap();
-        let partial = directory.path().join("model.gguf.part");
-        let userinfo = "user:credential";
-        let host = "example.invalid";
-        let query_value = "query-value";
-        let model = ModelEntry {
-            id: "test".to_owned(),
-            aliases: Vec::new(),
-            artifact: "model.gguf".to_owned(),
-            url: format!("https://{userinfo}@{host}/model.gguf?access_key={query_value}"),
-            sha256: sha256_bytes(b"model"),
-        };
-
-        prepare_partial(&model, &partial).unwrap();
-        let metadata = fs::read_to_string(partial_identity_path(&partial)).unwrap();
-        assert!(!metadata.contains(userinfo));
-        assert!(!metadata.contains(query_value));
-        assert_eq!(
-            redacted_url(&model.url),
-            "https://example.invalid/model.gguf"
-        );
-    }
-
-    #[test]
-    fn rejected_resume_retries_from_an_empty_partial() {
-        let directory = tempdir().unwrap();
-        let partial = directory.path().join("model.gguf.part");
-        let payload = b"complete model bytes";
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = listener.local_addr().unwrap();
-        let server = thread::spawn(move || {
-            let mut saw_resume = false;
-            for _ in 0..8 {
-                let Ok((mut stream, _)) = listener.accept() else {
-                    break;
-                };
-                let mut request = [0_u8; 4096];
-                let length = stream.read(&mut request).unwrap();
-                let request = String::from_utf8_lossy(&request[..length]);
-                if request.contains("Range: bytes=") {
-                    saw_resume = true;
-                    stream
-                        .write_all(
-                            b"HTTP/1.1 416 Range Not Satisfiable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
-                        )
-                        .unwrap();
-                } else {
-                    let header = format!(
-                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                        payload.len()
-                    );
-                    stream.write_all(header.as_bytes()).unwrap();
-                    stream.write_all(payload).unwrap();
-                    break;
-                }
-            }
-            saw_resume
-        });
-        let model = ModelEntry {
-            id: "test".to_owned(),
-            aliases: Vec::new(),
-            artifact: "model.gguf".to_owned(),
-            url: format!("http://{address}/model.gguf"),
-            sha256: sha256_bytes(payload),
-        };
-        fs::write(&partial, b"partial").unwrap();
-
-        download_model(&model, &partial).unwrap();
-        verify_download(&model, &partial).unwrap();
-
-        assert_eq!(fs::read(partial).unwrap(), payload);
-        assert!(server.join().unwrap());
-    }
-
-    #[test]
-    fn hash_mismatch_quarantines_partial() {
-        let directory = tempdir().unwrap();
-        let partial = directory.path().join("model.gguf.part");
-        let model = ModelEntry {
-            id: "test".to_owned(),
-            aliases: Vec::new(),
-            artifact: "model.gguf".to_owned(),
-            url: "file:///source".to_owned(),
-            sha256: sha256_bytes(b"expected"),
-        };
-        fs::write(&partial, b"wrong").unwrap();
-
-        let error = verify_download(&model, &partial).unwrap_err().to_string();
-        let actual = sha256_bytes(b"wrong");
-        let quarantine = directory
-            .path()
-            .join(format!("model.gguf.part.invalid-{}", &actual[..12]));
-        assert!(error.contains(&actual));
-        assert!(quarantine.exists());
-        assert!(!partial.exists());
-    }
-
-    #[test]
-    fn invalid_destination_is_quarantined_before_install() {
-        let directory = tempdir().unwrap();
-        let source = directory.path().join("source.gguf");
-        let destination = directory.path().join("model.gguf");
-        let payload = b"verified source";
-        fs::write(&source, payload).unwrap();
-        fs::write(&destination, b"wrong destination").unwrap();
-        let model = ModelEntry {
-            id: "test".to_owned(),
-            aliases: Vec::new(),
-            artifact: "model.gguf".to_owned(),
-            url: format!("file://{}", source.display()),
-            sha256: sha256_bytes(payload),
-        };
-
-        ensure_locked_model(&model, &destination).unwrap();
-
-        assert_eq!(fs::read(&destination).unwrap(), payload);
-        let invalid = directory.path().join(format!(
-            "model.gguf.invalid-{}",
-            &sha256_bytes(b"wrong destination")[..12]
-        ));
-        assert_eq!(fs::read(invalid).unwrap(), b"wrong destination");
-    }
-
-    #[test]
-    fn install_recovery_quarantines_an_invalid_existing_destination() {
-        let directory = tempdir().unwrap();
-        let destination = directory.path().join("model.gguf");
-        let partial = destination.with_extension("gguf.part");
-        let payload = b"verified partial";
-        let invalid = b"invalid destination";
-        let model = ModelEntry {
-            id: "test".to_owned(),
-            aliases: Vec::new(),
-            artifact: "model.gguf".to_owned(),
-            url: "file:///source".to_owned(),
-            sha256: sha256_bytes(payload),
-        };
-        fs::write(&destination, invalid).unwrap();
-        fs::write(&partial, payload).unwrap();
-        fs::write(partial_identity_path(&partial), b"identity").unwrap();
-
-        recover_install_error(
-            &model,
-            &partial,
-            &destination,
-            io::Error::new(io::ErrorKind::AlreadyExists, "destination exists"),
-        )
-        .unwrap();
-
-        assert_eq!(fs::read(&destination).unwrap(), payload);
-        let quarantine = directory.path().join(format!(
-            "model.gguf.invalid-{}",
-            &sha256_bytes(invalid)[..12]
-        ));
-        assert_eq!(fs::read(quarantine).unwrap(), invalid);
-        assert!(!partial.exists());
-        assert!(!partial_identity_path(&partial).exists());
-    }
-
-    #[test]
-    fn stale_partial_identity_starts_a_new_download() {
-        let directory = tempdir().unwrap();
-        let source = directory.path().join("source.gguf");
-        let destination = directory.path().join("model.gguf");
-        let partial = destination.with_extension("gguf.part");
-        let old = b"old model bytes";
-        let current = b"current model bytes";
-        fs::write(&source, current).unwrap();
-        let old_model = test_model("test", &source, old);
-        let current_model = test_model("test", &source, current);
-        prepare_partial(&old_model, &partial).unwrap();
-        fs::write(&partial, old).unwrap();
-
-        ensure_locked_model(&current_model, &destination).unwrap();
-
-        assert_eq!(fs::read(destination).unwrap(), current);
-    }
-
-    #[test]
-    fn failed_source_does_not_publish_an_artifact() {
-        let directory = tempdir().unwrap();
-        let source = directory.path().join("source.gguf");
-        let destination = directory.path().join("model.gguf");
-        let payload = b"verified source";
-        let model = ModelEntry {
-            id: "test".to_owned(),
-            aliases: Vec::new(),
-            artifact: "model.gguf".to_owned(),
-            url: format!("file://{}", source.display()),
-            sha256: sha256_bytes(payload),
-        };
-
-        assert!(ensure_locked_model(&model, &destination).is_err());
-        assert!(!destination.exists());
-        fs::write(&source, payload).unwrap();
-        ensure_locked_model(&model, &destination).unwrap();
-        assert_eq!(fs::read(destination).unwrap(), payload);
-    }
-
-    fn test_model(id: &str, source: &Path, bytes: &[u8]) -> ModelEntry {
-        test_model_with_artifact(id, source, "model.gguf", bytes)
-    }
-
-    fn test_model_with_artifact(
-        id: &str,
-        source: &Path,
-        artifact: &str,
-        bytes: &[u8],
-    ) -> ModelEntry {
-        ModelEntry {
-            id: id.to_owned(),
-            aliases: Vec::new(),
-            artifact: artifact.to_owned(),
-            url: format!("file://{}", source.display()),
-            sha256: sha256_bytes(bytes),
-        }
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn lock_symlink_is_rejected_without_touching_target() {
-        let directory = tempdir().unwrap();
-        let target = directory.path().join("outside");
-        let link = directory.path().join("model.lock");
-        fs::write(&target, b"outside").unwrap();
-        symlink(&target, &link).unwrap();
-
-        assert!(acquire_lock(&link, LockMode::Exclusive).is_err());
-        assert_eq!(fs::read(target).unwrap(), b"outside");
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn destination_symlink_is_rejected_without_touching_target() {
-        let directory = tempdir().unwrap();
-        let target = directory.path().join("outside");
-        let destination = directory.path().join("model.gguf");
-        fs::write(&target, b"outside").unwrap();
-        symlink(&target, &destination).unwrap();
-        let model = test_model("test", &target, b"expected");
-
-        assert!(ensure_locked_model(&model, &destination).is_err());
-        assert_eq!(fs::read(target).unwrap(), b"outside");
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn partial_symlink_is_rejected_without_touching_target() {
-        let directory = tempdir().unwrap();
-        let target = directory.path().join("outside");
-        let destination = directory.path().join("model.gguf");
-        let partial = destination.with_extension("gguf.part");
-        fs::write(&target, b"outside").unwrap();
-        symlink(&target, &partial).unwrap();
-        let model = test_model("test", &target, b"expected");
-
-        assert!(ensure_locked_model(&model, &destination).is_err());
-        assert_eq!(fs::read(target).unwrap(), b"outside");
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn partial_identity_symlink_is_rejected_without_touching_target() {
-        let directory = tempdir().unwrap();
-        let target = directory.path().join("outside");
-        let destination = directory.path().join("model.gguf");
-        let partial = destination.with_extension("gguf.part");
-        let identity = partial_identity_path(&partial);
-        fs::write(&target, b"outside").unwrap();
-        fs::write(&partial, b"partial").unwrap();
-        symlink(&target, &identity).unwrap();
-        let model = test_model("test", &target, b"expected");
-
-        assert!(ensure_locked_model(&model, &destination).is_err());
-        assert_eq!(fs::read(target).unwrap(), b"outside");
-    }
-}
+mod tests;

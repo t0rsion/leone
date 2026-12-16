@@ -1,0 +1,209 @@
+{
+  "schema_version": 4,
+  "receipt_id": "c6d041ba-827d-483f-a7bd-081a81d5cb68",
+  "created_utc": "2026-10-17T14:38:23.940774353Z",
+  "machine": {
+    "hostname": "redacted",
+    "gpu_name": "NVIDIA GeForce RTX 4090",
+    "gpu_vram_mib": 24141,
+    "compute_cap": "8.9",
+    "driver": "13.4",
+    "cuda": "13.4",
+    "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900KS",
+    "ram_gib": 188,
+    "active_compute": {
+      "backend": "cuda",
+      "device": "NVIDIA GeForce RTX 4090",
+      "vram_mib": {
+        "status": "measured",
+        "value": 24141
+      },
+      "compute_cap": "8.9",
+      "driver": "13.4",
+      "cuda": "13.4",
+      "clocks_mhz": {
+        "status": "unavailable",
+        "reason": "CUDA runtime metadata does not expose current clocks"
+      },
+      "power_limit_w": {
+        "status": "unavailable",
+        "reason": "CUDA runtime metadata does not expose the power limit"
+      }
+    }
+  },
+  "engine": {
+    "name": "leone",
+    "git_commit": "4377379fbb47693733526256b3f9b1068e485e20",
+    "build_flags": [
+      "",
+      "features=cuda,default"
+    ]
+  },
+  "model_artifact": {
+    "path": "models/Qwen3.5-9B-official-c2022362-Q4_K_M.gguf",
+    "sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+    "file_bytes": 5629108704,
+    "format": "gguf"
+  },
+  "backend": "cuda",
+  "gate": {
+    "sampler_definition": "leone-sampler-2",
+    "definition": "decode wall time of N continuations from one resident shared prefix against one continuation from the same prefix; same engine and precision; prefill excluded",
+    "branches": 5,
+    "decode_tokens": 1024,
+    "temperature": 0.8,
+    "top_p": 0.95,
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "eos_ignored": true,
+    "kv_dtype": "f16",
+    "ratio_limit": 1.5,
+    "repetitions": 5
+  },
+  "prefix": {
+    "corpus_name": "models/quality-long-v3.txt",
+    "corpus_sha256": "a4f81b97182b0fb2f48c1e58c14e9ffee8f8e4472aa2742ecf39dd84ac8d95b8",
+    "suffix_tokens": 2,
+    "suffix_sha256": "f3daf2941865055833e9db4c9bab5d1280281952bb1699514a28ee4c67256573"
+  },
+  "aggregation": "per context: median over repetitions of each arm's decode wall time; ratio = median N-branch time / median one-branch time",
+  "contexts": [
+    {
+      "context_tokens": 131072,
+      "prefix_tokens_sha256": "041dfa31925ab751e654fe97e2da6f2b224f329c4d0b4996cb807ae3e7fc792b",
+      "one_branch_decode_ms": {
+        "median": 14089.977841,
+        "p10": 14071.184772,
+        "p90": 14215.3869262,
+        "reps": [
+          14071.101408,
+          14089.977841,
+          14071.309818,
+          14090.604868,
+          14298.574965
+        ]
+      },
+      "branches_decode_ms": {
+        "median": 32413.21608,
+        "p10": 32393.6586084,
+        "p90": 32422.7536798,
+        "reps": [
+          32393.489158,
+          32393.912784,
+          32423.540099,
+          32413.21608,
+          32421.574051
+        ]
+      },
+      "ratio": 2.300444787477363,
+      "gate_met": false,
+      "cold_prefill_ms": {
+        "median": 30081.465092,
+        "p10": 30081.465092,
+        "p90": 30081.465092,
+        "reps": [
+          30081.465092
+        ]
+      },
+      "warm_prefill_ms": {
+        "median": 30101.663527,
+        "p10": 30097.2767626,
+        "p90": 30107.0774196,
+        "reps": [
+          30103.936224,
+          30095.674369,
+          30101.663527,
+          30099.680353,
+          30109.17155
+        ]
+      },
+      "tokens_emitted": 30720,
+      "quality_ref": "ff64605e-a9f7-4155-b6fb-ecd3b32f9c3a",
+      "quality": {
+        "status": "verified",
+        "receipt_id": "ff64605e-a9f7-4155-b6fb-ecd3b32f9c3a",
+        "sha256": "a33243cbeb36051099be1c1c4ad3766912f79179882530717a0159f474495c2b"
+      },
+      "variability": {
+        "one_branch_decode_ms": {
+          "range": {
+            "min": 14071.101408,
+            "max": 14298.574965
+          },
+          "aggregation": "median over recorded repetitions; range is the inclusive minimum to maximum"
+        },
+        "branches_decode_ms": {
+          "range": {
+            "min": 32393.489158,
+            "max": 32423.540099
+          },
+          "aggregation": "median over recorded repetitions; range is the inclusive minimum to maximum"
+        },
+        "cold_prefill_ms": {
+          "range": {
+            "min": 30081.465092,
+            "max": 30081.465092
+          },
+          "aggregation": "median over recorded repetitions; range is the inclusive minimum to maximum"
+        },
+        "warm_prefill_ms": {
+          "range": {
+            "min": 30095.674369,
+            "max": 30109.17155
+          },
+          "aggregation": "median over recorded repetitions; range is the inclusive minimum to maximum"
+        }
+      },
+      "decode_steps": {
+        "one_branch_serial_steps": 5120,
+        "branches_batched_steps": 5115,
+        "branches_serial_steps": 5,
+        "batch_width": 5
+      }
+    }
+  ],
+  "notes": [
+    "Suffix SHA-256 hashes UTF-8 text: Continue."
+  ],
+  "workload": "production",
+  "decode_execution": "eager",
+  "memory_peak": {
+    "definition": "Leone-owned tracked high-water marks since backend creation; sampled after the final arm, including N2 equivalence, across every context; includes admitted reservations; excludes physical-device and RSS peaks",
+    "peak_live_bytes": 14663123080,
+    "peak_owned_and_reserved_bytes": 14663123080,
+    "classes": {
+      "activation": {
+        "peak_live_bytes": 2026714708
+      },
+      "backend_scratch": {
+        "peak_live_bytes": 288304256
+      },
+      "contract_buffer": {
+        "peak_live_bytes": 0
+      },
+      "graph_buffer": {
+        "peak_live_bytes": 320
+      },
+      "kv_cache": {
+        "peak_live_bytes": 4462739480
+      },
+      "model_weight": {
+        "peak_live_bytes": 1843267584
+      },
+      "prefill_scratch": {
+        "peak_live_bytes": 2385510400
+      },
+      "recurrent_state": {
+        "peak_live_bytes": 374341632
+      },
+      "repacked_weight": {
+        "peak_live_bytes": 3774873600
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+
+running 1 test
+device=Apple M4; stock_speculator=disabled
+test uzu_engine::speculators::dflash_tfm::tests::pinned_m4_shape_disables_stock_speculator ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 457 filtered out; finished in 0.05s
+

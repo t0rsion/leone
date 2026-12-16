@@ -1,0 +1,97 @@
+{
+  "contract": "short",
+  "corpus": {
+    "path": "corpus/quality-v03.txt",
+    "sha256": "5ffe6a5add1432254f5a2a4da6596941177af7a94fa8c8b432b4a48ac2fcdad3"
+  },
+  "derived_model": {
+    "path": "research/model_quality/qwen35-conversion-manifest.json",
+    "sha256": "cc9f0edfce143c7518e96d02359ce656c1a2cc1b1281db652e715c8379bfcc83"
+  },
+  "evaluation": {
+    "scored_positions": 2399,
+    "stride_tokens": 511,
+    "window_tokens": 512
+  },
+  "family": "qwen3.5-9b",
+  "full_corpus_token_count": 2474,
+  "oracle_model": {
+    "name": "Qwen3.5-9B-official-c2022362-BF16.gguf",
+    "sha256": "ced2454ea7b9caa94921cf95baa5ef0a61b4e2c1f0017bf393d1e81b68d0a7ec"
+  },
+  "policy_sha256": "b0d920f8d5a030c8bf64f7e5ec297fca42e0e6b34a6f30f2ce3a330747932f90",
+  "producer": {
+    "add_bos": false,
+    "escape_processing": false,
+    "executable_sha256": "f1484ca3652892bfc6ab750ac99d71dafbe5d7abb530ab0c2df8fa4bafbf0014",
+    "name": "llama-tokenize",
+    "parse_special": false,
+    "source_commit": "d7fa69b7de2186b16c1024572273130d631038d7"
+  },
+  "schema_version": "leone.model-quality-tokens.v1",
+  "selection": "first_2400_token_ids",
+  "source_corpus_prefix_parity": {
+    "executor_sha256": "df5c51c1a7504b49fed814ff14ed2b0b084c178c9a92b277c92888cfccf50cc3",
+    "fixture": {
+      "path": "fixtures/qwen35-tokenizer-parity.json",
+      "sha256": "a871462258328dd310b7d3d33ad9d78aed09a1821cd8354816d5f18137b65890"
+    },
+    "metadata_pin": {
+      "path": "research/model_quality/qwen35-source-metadata.json",
+      "sha256": "a8bf05b9c29c07b41a6af464f394ed471ed2da62cc5eaabdef5c9bd4df89615e"
+    },
+    "prefix_u32le_sha256": "cc4229c8fc8b8dbb8e2196203775c2bd5367f412774a3c9dacb1e8f02e5c789c",
+    "source_repository": "Qwen/Qwen3.5-9B",
+    "source_revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+    "source_total_token_count": 2474
+  },
+  "subject_model": {
+    "name": "Qwen3.5-9B-official-c2022362-Q4_K_M.gguf",
+    "sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9"
+  },
+  "tokens": {
+    "bytes": 9600,
+    "count": 2400,
+    "encoding": "u32le",
+    "path": "tokens.u32le",
+    "sha256": "cc4229c8fc8b8dbb8e2196203775c2bd5367f412774a3c9dacb1e8f02e5c789c"
+  },
+  "vocabulary": {
+    "oracle_metadata": {
+      "keys": [
+        "tokenizer.ggml.add_bos_token",
+        "tokenizer.ggml.eos_token_id",
+        "tokenizer.ggml.merges",
+        "tokenizer.ggml.model",
+        "tokenizer.ggml.padding_token_id",
+        "tokenizer.ggml.pre",
+        "tokenizer.ggml.token_type",
+        "tokenizer.ggml.tokens"
+      ],
+      "sha256": "5020a155d6e511cbd6538ab7f134a35741aefcfac214aa15b243327d5d3214d5"
+    },
+    "subject_metadata": {
+      "keys": [
+        "tokenizer.ggml.add_bos_token",
+        "tokenizer.ggml.eos_token_id",
+        "tokenizer.ggml.merges",
+        "tokenizer.ggml.model",
+        "tokenizer.ggml.padding_token_id",
+        "tokenizer.ggml.pre",
+        "tokenizer.ggml.token_type",
+        "tokenizer.ggml.tokens"
+      ],
+      "sha256": "5020a155d6e511cbd6538ab7f134a35741aefcfac214aa15b243327d5d3214d5"
+    },
+    "tokenizer_keys": [
+      "tokenizer.ggml.eos_token_id",
+      "tokenizer.ggml.merges",
+      "tokenizer.ggml.model",
+      "tokenizer.ggml.pre",
+      "tokenizer.ggml.token_type",
+      "tokenizer.ggml.tokens"
+    ],
+    "tokenizer_sha256": "acccebd1c376cc6c262cc6cb2bebecf89cec4cc7fa4fa566d3dc8d9598c0be05",
+    "vocab_size": 248320
+  }
+}

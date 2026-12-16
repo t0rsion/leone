@@ -1,0 +1,68 @@
+{
+ "schema_version": "leone.n4-record.v2",
+ "status": "complete",
+ "positions": "heldout-v1",
+ "top1_rule": "near-tie-v1",
+ "contexts": [
+  {
+   "context_tokens": 8192,
+   "oracle_device": "G4",
+   "rows": 512,
+   "exact_top1_rows": 507,
+   "top1_agreement_rows": 509,
+   "near_tie_margin_logits": 0.6416215896606445,
+   "kl_chunked_vs_sequential_mean": 0.02877945680793576,
+   "kl_oracle_vs_sequential_mean": 0.23525834512096322
+  },
+  {
+   "context_tokens": 8192,
+   "oracle_device": "A100",
+   "rows": 512,
+   "exact_top1_rows": 507,
+   "top1_agreement_rows": 509,
+   "near_tie_margin_logits": 0.6488285064697266,
+   "kl_chunked_vs_sequential_mean": 0.02877945680793576,
+   "kl_oracle_vs_sequential_mean": 0.23527148246206142
+  },
+  {
+   "context_tokens": 32768,
+   "oracle_device": "G4",
+   "rows": 512,
+   "exact_top1_rows": 508,
+   "top1_agreement_rows": 511,
+   "near_tie_margin_logits": 0.4972410202026367,
+   "kl_chunked_vs_sequential_mean": 0.00404146043633149,
+   "kl_oracle_vs_sequential_mean": 0.058905059391755485
+  },
+  {
+   "context_tokens": 32768,
+   "oracle_device": "A100",
+   "rows": 512,
+   "exact_top1_rows": 508,
+   "top1_agreement_rows": 511,
+   "near_tie_margin_logits": 0.5062751770019531,
+   "kl_chunked_vs_sequential_mean": 0.00404146043633149,
+   "kl_oracle_vs_sequential_mean": 0.0607123533196907
+  },
+  {
+   "context_tokens": 131072,
+   "oracle_device": "G4",
+   "rows": 512,
+   "exact_top1_rows": 512,
+   "top1_agreement_rows": 512,
+   "near_tie_margin_logits": 0.4312734603881836,
+   "kl_chunked_vs_sequential_mean": 0.00036708085837931304,
+   "kl_oracle_vs_sequential_mean": 0.021466979342633415
+  },
+  {
+   "context_tokens": 131072,
+   "oracle_device": "A100",
+   "rows": 512,
+   "exact_top1_rows": 512,
+   "top1_agreement_rows": 512,
+   "near_tie_margin_logits": 0.44347476959228516,
+   "kl_chunked_vs_sequential_mean": 0.00036708085837931304,
+   "kl_oracle_vs_sequential_mean": 0.03139420917956473
+  }
+ ]
+}

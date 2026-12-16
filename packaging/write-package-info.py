@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write deterministic package and build environment records."""
+"""Write deterministic runtime package and build environment records."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ def write_records(args: argparse.Namespace) -> None:
     features = [args.backend]
     package = {
         "schema_version": "leone.package.v1",
-        "package": args.package_kind,
+        "package": "runtime",
         "version": args.version,
         "platform": args.platform,
         "target": args.target,
@@ -26,7 +26,7 @@ def write_records(args: argparse.Namespace) -> None:
     }
     environment = {
         "schema_version": "leone.package-environment.v1",
-        "package": args.package_kind,
+        "package": "runtime",
         "target": args.target,
         "platform": args.platform,
         "backend": args.backend,
@@ -56,9 +56,6 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--target", required=True)
     parser.add_argument("--backend", required=True)
     parser.add_argument("--epoch", type=int, required=True)
-    parser.add_argument(
-        "--package-kind", choices=("runtime", "evidence"), default="runtime"
-    )
     args = parser.parse_args(arguments)
     write_records(args)
     return 0

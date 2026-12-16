@@ -1,0 +1,140 @@
+[
+  {
+    "task": {
+      "identifier": "leone-m4-metal-prompt-greedy-32",
+      "repo_id": "trymirai/Qwen3.5-9B-M",
+      "number_of_runs": 3,
+      "tokens_limit": 32,
+      "messages": [
+        {
+          "role": "user",
+          "content": "An inference service runs on one GPU with a fixed memory budget. Four clients have active sessions. One client sends a new prompt while the others wait for decode tokens. Each session owns its mutable KV state and a reservation for future tokens. Sessions may share an immutable prompt prefix, but a write to that prefix must create private state. The scheduler processes prefill in bounded chunks so a new prompt does not block every active decode session until prefill ends.\n\nThe service tracks physical allocations and logical reservations separately. Weights, KV pages, scratch buffers, and transport buffers have different lifetimes. A reservation can exist before the service allocates a KV page. A scratch buffer can remain allocated after one request ends because another request may reuse it. A memory report must identify which total it shows. A host copy on unified memory does not reduce physical memory use.\n\nCancellation can arrive during prefill, decode, or output streaming. The server records the request outcome after it releases active state and the scheduler removes its reservation. A disconnected socket does not prove that cleanup finished. A slow reader can retain output buffers while other requests continue on the GPU. The server therefore records transport pressure and compute progress as separate events.\n\nExplain how the scheduler can admit the new prompt, make progress on the three existing sessions, and reclaim state after cancellation. State which observations would support each claim. Keep the answer under 180 words.",
+          "reasoning_content": null
+        }
+      ],
+      "greedy": true
+    },
+    "device": {
+      "os_name": "macOS 27.0",
+      "cpu_name": "Apple M4",
+      "memory_total": 17179869184
+    },
+    "engine_version": "0.6.1",
+    "timestamp": 1791688964,
+    "data_type": "bfloat16",
+    "memory_used": 5412503552,
+    "tokens_count_input": 295,
+    "tokens_count_output": 32,
+    "time_to_first_token": 1.343614,
+    "prompt_tokens_per_second": 219.55710494234205,
+    "generate_tokens_per_second": 19.65584049919494,
+    "input_energy": {
+      "type": "components",
+      "cpu": 0.0,
+      "gpu": 23.120223999023438,
+      "ane": 0.0,
+      "dram": 0.0
+    },
+    "output_energy": {
+      "type": "components",
+      "cpu": 0.0,
+      "gpu": 17.90092658996582,
+      "ane": 0.0,
+      "dram": 0.0
+    },
+    "joules_per_token": 0.12544694369721485,
+    "text": ""
+  },
+  {
+    "task": {
+      "identifier": "leone-m4-metal-prompt-greedy-32",
+      "repo_id": "trymirai/Qwen3.5-9B-M",
+      "number_of_runs": 3,
+      "tokens_limit": 32,
+      "messages": [
+        {
+          "role": "user",
+          "content": "An inference service runs on one GPU with a fixed memory budget. Four clients have active sessions. One client sends a new prompt while the others wait for decode tokens. Each session owns its mutable KV state and a reservation for future tokens. Sessions may share an immutable prompt prefix, but a write to that prefix must create private state. The scheduler processes prefill in bounded chunks so a new prompt does not block every active decode session until prefill ends.\n\nThe service tracks physical allocations and logical reservations separately. Weights, KV pages, scratch buffers, and transport buffers have different lifetimes. A reservation can exist before the service allocates a KV page. A scratch buffer can remain allocated after one request ends because another request may reuse it. A memory report must identify which total it shows. A host copy on unified memory does not reduce physical memory use.\n\nCancellation can arrive during prefill, decode, or output streaming. The server records the request outcome after it releases active state and the scheduler removes its reservation. A disconnected socket does not prove that cleanup finished. A slow reader can retain output buffers while other requests continue on the GPU. The server therefore records transport pressure and compute progress as separate events.\n\nExplain how the scheduler can admit the new prompt, make progress on the three existing sessions, and reclaim state after cancellation. State which observations would support each claim. Keep the answer under 180 words.",
+          "reasoning_content": null
+        }
+      ],
+      "greedy": true
+    },
+    "device": {
+      "os_name": "macOS 27.0",
+      "cpu_name": "Apple M4",
+      "memory_total": 17179869184
+    },
+    "engine_version": "0.6.1",
+    "timestamp": 1791688967,
+    "data_type": "bfloat16",
+    "memory_used": 5412503552,
+    "tokens_count_input": 295,
+    "tokens_count_output": 32,
+    "time_to_first_token": 1.330482125,
+    "prompt_tokens_per_second": 221.72413627879442,
+    "generate_tokens_per_second": 19.448246447667056,
+    "input_energy": {
+      "type": "components",
+      "cpu": 0.0,
+      "gpu": 23.085216522216797,
+      "ane": 0.0,
+      "dram": 0.0
+    },
+    "output_energy": {
+      "type": "components",
+      "cpu": 0.0,
+      "gpu": 18.221914291381836,
+      "ane": 0.0,
+      "dram": 0.0
+    },
+    "joules_per_token": 0.12632150095901723,
+    "text": ""
+  },
+  {
+    "task": {
+      "identifier": "leone-m4-metal-prompt-greedy-32",
+      "repo_id": "trymirai/Qwen3.5-9B-M",
+      "number_of_runs": 3,
+      "tokens_limit": 32,
+      "messages": [
+        {
+          "role": "user",
+          "content": "An inference service runs on one GPU with a fixed memory budget. Four clients have active sessions. One client sends a new prompt while the others wait for decode tokens. Each session owns its mutable KV state and a reservation for future tokens. Sessions may share an immutable prompt prefix, but a write to that prefix must create private state. The scheduler processes prefill in bounded chunks so a new prompt does not block every active decode session until prefill ends.\n\nThe service tracks physical allocations and logical reservations separately. Weights, KV pages, scratch buffers, and transport buffers have different lifetimes. A reservation can exist before the service allocates a KV page. A scratch buffer can remain allocated after one request ends because another request may reuse it. A memory report must identify which total it shows. A host copy on unified memory does not reduce physical memory use.\n\nCancellation can arrive during prefill, decode, or output streaming. The server records the request outcome after it releases active state and the scheduler removes its reservation. A disconnected socket does not prove that cleanup finished. A slow reader can retain output buffers while other requests continue on the GPU. The server therefore records transport pressure and compute progress as separate events.\n\nExplain how the scheduler can admit the new prompt, make progress on the three existing sessions, and reclaim state after cancellation. State which observations would support each claim. Keep the answer under 180 words.",
+          "reasoning_content": null
+        }
+      ],
+      "greedy": true
+    },
+    "device": {
+      "os_name": "macOS 27.0",
+      "cpu_name": "Apple M4",
+      "memory_total": 17179869184
+    },
+    "engine_version": "0.6.1",
+    "timestamp": 1791688970,
+    "data_type": "bfloat16",
+    "memory_used": 5412503552,
+    "tokens_count_input": 295,
+    "tokens_count_output": 32,
+    "time_to_first_token": 1.330505375,
+    "prompt_tokens_per_second": 221.72026174640595,
+    "generate_tokens_per_second": 20.359828777123827,
+    "input_energy": {
+      "type": "components",
+      "cpu": 0.0,
+      "gpu": 23.202646255493164,
+      "ane": 0.0,
+      "dram": 0.0
+    },
+    "output_energy": {
+      "type": "components",
+      "cpu": 32.69200134277344,
+      "gpu": 18.027624130249023,
+      "ane": 0.0,
+      "dram": 46.2969970703125
+    },
+    "joules_per_token": 0.36764302384962727,
+    "text": ""
+  }
+]

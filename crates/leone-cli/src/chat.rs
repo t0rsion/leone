@@ -1,17 +1,14 @@
 use crate::backend_choice::{default_backend, validate_compiled, BackendChoice};
-use crate::cli_args::flag_value;
+use crate::cli_args::{invalid_data_error as invalid_data, parse_flags, DecodeFlags, FlagCursor};
+use crate::qwen35_template::{Qwen35Profile, ReasoningEffort};
+use crate::sampling_args::{build_speculation, SamplingCommand};
+use crate::utf8_stream::Utf8Stream;
 use leone::{
-    AdaptiveDrafter, AdaptiveDrafterConfig, Backend, CpuBackend, DecodeProfileMode,
-    GenerateOptions, KvCacheDtype, LogitCapture, Penalties, PenaltyWindow, Runtime, RuntimeError,
-    Sampler, Speculation, SuffixDrafter, Temperature, Tokenizer, Truncation,
+    Backend, DecodeProfileMode, GenerateOptions, GenerationTermination, KvCacheDtype, LogitCapture,
+    Penalties, Runtime, RuntimeError, Sampler, Speculation, Tokenizer,
 };
-#[cfg(feature = "cuda")]
-use leone_cuda::CudaBackend;
-#[cfg(feature = "metal")]
-use leone_metal::MetalBackend;
 use std::error::Error;
 use std::io::{self, Write};
-use std::num::NonZeroUsize;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -19,6 +16,8 @@ use std::sync::Arc;
 const DEFAULT_MAX_TOKENS: usize = 512;
 const IM_START: &str = "<|im_start|>";
 const IM_END: &str = "<|im_end|>";
+const THINK_START: &str = "<think>";
+const THINK_END: &str = "</think>";
 const LLAMA_BEGIN: &str = "<|begin_of_text|>";
 const LLAMA_HEADER_START: &str = "<|start_header_id|>";
 const LLAMA_HEADER_END: &str = "<|end_header_id|>";
@@ -30,12 +29,14 @@ struct ChatArgs {
     tokens: usize,
     backend: BackendChoice,
     eager_decode: bool,
-    kv_cache_dtype: KvCacheDtype,
+    kv_cache_dtype: Option<KvCacheDtype>,
     sampler: Sampler,
     penalties: Penalties,
     seed: u64,
     speculation: Speculation,
     plan: Option<PathBuf>,
+    thinking: bool,
+    reasoning_effort: Option<ReasoningEffort>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,6 +58,7 @@ impl Role {
 struct Turn {
     role: Role,
     content: String,
+    reasoning_content: Option<String>,
 }
 
 enum PromptPart<'a> {
@@ -67,10 +69,10 @@ enum PromptPart<'a> {
 pub fn run(arguments: &[String]) -> Result<(), Box<dyn Error>> {
     let arguments = parse(arguments)?;
     validate_options(&arguments)?;
-    let interrupted = Arc::new(AtomicBool::new(false));
-    let handler_flag = Arc::clone(&interrupted);
-    ctrlc::set_handler(move || handler_flag.store(true, Ordering::Relaxed))?;
-    run_backend(arguments, interrupted)
+    arguments.backend.run(ChatCommand {
+        arguments,
+        interrupted: crate::install_interrupt_handler()?,
+    })
 }
 
 pub(crate) fn preflight(arguments: &[String]) -> Result<(), Box<dyn Error>> {
@@ -81,530 +83,144 @@ pub(crate) fn preflight(arguments: &[String]) -> Result<(), Box<dyn Error>> {
 
 fn validate_options(arguments: &ChatArgs) -> Result<(), io::Error> {
     validate_compiled(arguments.backend)?;
+    crate::backend_choice::validate_kv_dtype(
+        arguments.backend,
+        arguments.kv_cache_dtype.unwrap_or(KvCacheDtype::F16),
+    )?;
     if arguments.plan.is_some() && arguments.backend != BackendChoice::Cuda {
         return Err(invalid_data("--plan requires the CUDA backend"));
     }
     Ok(())
 }
 
-fn run_backend(arguments: ChatArgs, interrupted: Arc<AtomicBool>) -> Result<(), Box<dyn Error>> {
-    match arguments.backend {
-        #[cfg(feature = "cuda")]
-        BackendChoice::Cuda => run_chat(CudaBackend::new(0)?, arguments, interrupted),
-        #[cfg(not(feature = "cuda"))]
-        BackendChoice::Cuda => validate_compiled(BackendChoice::Cuda).map_err(Into::into),
-        #[cfg(feature = "metal")]
-        BackendChoice::Metal => run_chat(MetalBackend::new()?, arguments, interrupted),
-        #[cfg(not(feature = "metal"))]
-        BackendChoice::Metal => validate_compiled(BackendChoice::Metal).map_err(Into::into),
-        BackendChoice::Cpu => run_chat(CpuBackend::new(), arguments, interrupted),
-    }
+struct ChatCommand {
+    arguments: ChatArgs,
+    interrupted: Arc<AtomicBool>,
 }
 
-fn parse(arguments: &[String]) -> Result<ChatArgs, io::Error> {
-    let mut parsed = ChatBuilder::default();
-    parse_chat_arguments(arguments, &mut parsed)?;
-    parsed.finish()
+fn parse(arguments: &[String]) -> io::Result<ChatArgs> {
+    let mut parsed = ChatFlags::default();
+    parse_flags("chat", arguments, |flags| parsed.parse(flags))?;
+    let common = parsed.common;
+    Ok(ChatArgs {
+        model: common
+            .model
+            .ok_or_else(|| invalid_data("chat requires -m <gguf>"))?,
+        tokens: common.tokens.unwrap_or(DEFAULT_MAX_TOKENS),
+        backend: common.backend.unwrap_or_else(default_backend),
+        eager_decode: common.eager_decode,
+        kv_cache_dtype: common.kv_cache_dtype,
+        sampler: common.sampling.sampler,
+        penalties: common.sampling.penalties,
+        seed: common.sampling.seed,
+        speculation: build_speculation(common.draft, !parsed.no_draft)?,
+        plan: common.plan,
+        thinking: !parsed.no_thinking,
+        reasoning_effort: parsed.reasoning_effort,
+    })
 }
 
-fn parse_chat_arguments(arguments: &[String], parsed: &mut ChatBuilder) -> Result<(), io::Error> {
-    let mut index = 0;
-    while index < arguments.len() {
-        if parse_chat_argument(parsed, arguments, &mut index)? {
-            index += 1;
-            continue;
+#[derive(Default)]
+struct ChatFlags {
+    common: DecodeFlags,
+    no_draft: bool,
+    no_thinking: bool,
+    reasoning_effort: Option<ReasoningEffort>,
+}
+
+impl ChatFlags {
+    fn parse(&mut self, flags: &mut FlagCursor<'_>) -> io::Result<bool> {
+        match flags.name() {
+            "--no-draft" => self.no_draft = true,
+            "--no-thinking" => self.no_thinking = true,
+            "--reasoning-effort" => {
+                self.reasoning_effort = Some(ReasoningEffort::parse(flags.value()?)?)
+            }
+            _ => return self.common.parse(flags, SamplingCommand::Chat),
         }
-        let flag = arguments[index].as_str();
-        return Err(invalid_data(format!("chat argument is invalid: {flag}")));
+        Ok(true)
     }
+}
+
+impl crate::backend_choice::BackendCommand for ChatCommand {
+    fn execute<B: Backend>(self, backend: B) -> Result<(), Box<dyn Error>> {
+        let Self {
+            arguments,
+            interrupted,
+        } = self;
+        #[cfg(feature = "cuda")]
+        let execution_plan = crate::execution_plan::load_optional(
+            arguments.plan.as_deref(),
+            &arguments.model,
+            backend.name(),
+            None,
+            arguments.kv_cache_dtype,
+            arguments.eager_decode,
+        )?;
+        let mut runtime = Runtime::load(backend, &arguments.model)?;
+        let mut stdout = io::stdout().lock();
+        let architecture = runtime.model().config().architecture;
+        validate_template_options(runtime.model().config(), &arguments)?;
+        writeln!(
+            stdout,
+            "Leone {} chat. Use /clear to reset or /exit to quit.",
+            architecture.name()
+        )?;
+        run_chat_loop(
+            &mut runtime,
+            &arguments,
+            |_options| {
+                #[cfg(feature = "cuda")]
+                if let Some(plan) = execution_plan.as_ref() {
+                    plan.apply(_options);
+                }
+            },
+            &interrupted,
+            architecture,
+            &mut stdout,
+        )
+    }
+}
+
+fn validate_template_options(
+    config: &leone::ModelConfig,
+    arguments: &ChatArgs,
+) -> Result<(), io::Error> {
+    if config.architecture != leone::ModelArchitecture::Qwen35 {
+        if !arguments.thinking || arguments.reasoning_effort.is_some() {
+            return Err(invalid_data(
+                "Qwen3.5 reasoning options require a Qwen3.5 model",
+            ));
+        }
+        return Ok(());
+    }
+    let profile = Qwen35Profile::from_config(config)?;
+    if arguments.reasoning_effort.is_some() && profile != Qwen35Profile::TwentySevenB {
+        return Err(invalid_data("--reasoning-effort requires Qwen3.8-27B"));
+    }
+    if arguments.reasoning_effort.is_some() && !arguments.thinking {
+        return Err(invalid_data("--reasoning-effort requires thinking"));
+    }
+    chat_speculation_for_architecture(config.architecture, arguments.speculation)?;
     Ok(())
 }
 
-fn parse_chat_argument(
-    parsed: &mut ChatBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    if parse_chat_paths(parsed, arguments, index)? || parse_chat_runtime(parsed, arguments, index)?
-    {
-        return Ok(true);
-    }
-    if parse_chat_sampling(parsed, arguments, index)?
-        || parse_chat_penalties(parsed, arguments, index)?
-    {
-        return Ok(true);
-    }
-    parse_chat_speculation(parsed, arguments, index)
-}
-
-#[derive(Debug)]
-struct ChatBuilder {
-    model: Option<PathBuf>,
-    tokens: usize,
-    backend: BackendChoice,
-    eager_decode: bool,
-    kv_cache_dtype: KvCacheDtype,
-    temperature: Temperature,
-    truncations: Vec<Truncation>,
-    penalties: Penalties,
-    seed: u64,
-    draft: Option<NonZeroUsize>,
-    adaptive_draft: bool,
-    plan: Option<PathBuf>,
-}
-
-impl Default for ChatBuilder {
-    fn default() -> Self {
-        Self {
-            model: None,
-            tokens: DEFAULT_MAX_TOKENS,
-            backend: default_backend(),
-            eager_decode: false,
-            kv_cache_dtype: KvCacheDtype::F16,
-            temperature: Temperature::Greedy,
-            truncations: Vec::new(),
-            penalties: Penalties::none(),
-            seed: 0,
-            draft: None,
-            adaptive_draft: true,
-            plan: None,
-        }
-    }
-}
-
-impl ChatBuilder {
-    fn finish(self) -> Result<ChatArgs, io::Error> {
-        Ok(ChatArgs {
-            model: self
-                .model
-                .ok_or_else(|| invalid_data("chat requires -m <gguf>"))?,
-            tokens: self.tokens,
-            backend: self.backend,
-            eager_decode: self.eager_decode,
-            kv_cache_dtype: self.kv_cache_dtype,
-            sampler: Sampler {
-                temperature: self.temperature,
-                truncations: self.truncations,
-            },
-            penalties: self.penalties,
-            seed: self.seed,
-            speculation: chat_speculation(self.draft, self.adaptive_draft)?,
-            plan: self.plan,
-        })
-    }
-}
-
-fn parse_chat_paths(
-    parsed: &mut ChatBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    if parse_chat_model(parsed, arguments, index)? {
-        return Ok(true);
-    }
-    if parse_chat_tokens(parsed, arguments, index)? {
-        return Ok(true);
-    }
-    parse_chat_plan(parsed, arguments, index)
-}
-
-fn parse_chat_model(
-    parsed: &mut ChatBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    if arguments[*index] != "-m" && arguments[*index] != "--model" {
-        return Ok(false);
-    }
-    parsed.model = Some(PathBuf::from(flag_value(arguments, index)?));
-    Ok(true)
-}
-
-fn parse_chat_tokens(
-    parsed: &mut ChatBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    if arguments[*index] != "-n" && arguments[*index] != "--tokens" {
-        return Ok(false);
-    }
-    let value = flag_value(arguments, index)?;
-    parsed.tokens = value
-        .parse()
-        .map_err(|_| invalid_data(format!("chat token count is invalid: {value}")))?;
-    if parsed.tokens == 0 {
-        return Err(invalid_data("chat token count must be nonzero"));
-    }
-    Ok(true)
-}
-
-fn parse_chat_plan(
-    parsed: &mut ChatBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    if arguments[*index] != "--plan" {
-        return Ok(false);
-    }
-    parsed.plan = Some(PathBuf::from(flag_value(arguments, index)?));
-    Ok(true)
-}
-
-fn parse_chat_runtime(
-    parsed: &mut ChatBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    if parse_chat_backend(parsed, arguments, index)? {
-        return Ok(true);
-    }
-    if arguments[*index] == "--eager-decode" {
-        parsed.eager_decode = true;
-        return Ok(true);
-    }
-    parse_chat_kv(parsed, arguments, index)
-}
-
-fn parse_chat_backend(
-    parsed: &mut ChatBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    if arguments[*index] != "--backend" {
-        return Ok(false);
-    }
-    parsed.backend = match flag_value(arguments, index)? {
-        "cuda" => BackendChoice::Cuda,
-        "cpu" => BackendChoice::Cpu,
-        "metal" => BackendChoice::Metal,
-        value => return Err(invalid_data(format!("backend is invalid: {value}"))),
-    };
-    Ok(true)
-}
-
-fn parse_chat_kv(
-    parsed: &mut ChatBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    if arguments[*index] != "--kv" {
-        return Ok(false);
-    }
-    parsed.kv_cache_dtype = match flag_value(arguments, index)? {
-        "q8" => KvCacheDtype::Q8,
-        "f16" => KvCacheDtype::F16,
-        "f32" => KvCacheDtype::F32,
-        value => return Err(invalid_data(format!("KV dtype is invalid: {value}"))),
-    };
-    Ok(true)
-}
-
-fn parse_chat_sampling(
-    parsed: &mut ChatBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    if parse_chat_sampling_control(parsed, arguments, index)? {
-        return Ok(true);
-    }
-    if parse_chat_top_truncation(parsed, arguments, index)? {
-        return Ok(true);
-    }
-    if parse_chat_tail_truncation(parsed, arguments, index)? {
-        return Ok(true);
-    }
-    parse_chat_raw_truncation(parsed, arguments, index)
-}
-
-fn parse_chat_sampling_control(
-    parsed: &mut ChatBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    match arguments[*index].as_str() {
-        "--temp" | "--temperature" => {
-            parsed.temperature = Temperature::Scaled(parse_f64(arguments, index, "--temp")?);
-        }
-        "--seed" => {
-            let value = flag_value(arguments, index)?;
-            parsed.seed = value
-                .parse()
-                .map_err(|_| invalid_data(format!("seed is invalid: {value}")))?;
-        }
-        _ => return Ok(false),
-    }
-    Ok(true)
-}
-
-fn parse_chat_top_truncation(
-    parsed: &mut ChatBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    if parse_chat_top_k(parsed, arguments, index)? {
-        return Ok(true);
-    }
-    parse_chat_top_mass(parsed, arguments, index)
-}
-
-fn parse_chat_top_k(
-    parsed: &mut ChatBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    if arguments[*index] != "--top-k" {
-        return Ok(false);
-    }
-    let value = flag_value(arguments, index)?;
-    let count = value
-        .parse::<usize>()
-        .ok()
-        .and_then(NonZeroUsize::new)
-        .ok_or_else(|| invalid_data(format!("top-k is invalid: {value}")))?;
-    parsed.truncations.push(Truncation::TopK(count));
-    Ok(true)
-}
-
-fn parse_chat_top_mass(
-    parsed: &mut ChatBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    let truncation = match arguments[*index].as_str() {
-        "--top-p" => Truncation::TopP(parse_f64(arguments, index, "--top-p")?),
-        "--min-p" => Truncation::MinP(parse_f64(arguments, index, "--min-p")?),
-        "--top-a" => Truncation::TopA(parse_f64(arguments, index, "--top-a")?),
-        _ => return Ok(false),
-    };
-    parsed.truncations.push(truncation);
-    Ok(true)
-}
-
-fn parse_chat_tail_truncation(
-    parsed: &mut ChatBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    let truncation = match arguments[*index].as_str() {
-        "--tfs" => Truncation::TailFree(parse_f64(arguments, index, "--tfs")?),
-        "--typical" => Truncation::Typical(parse_f64(arguments, index, "--typical")?),
-        "--epsilon" => Truncation::Epsilon(parse_f64(arguments, index, "--epsilon")?),
-        "--eta" => Truncation::Eta(parse_f64(arguments, index, "--eta")?),
-        _ => return Ok(false),
-    };
-    parsed.truncations.push(truncation);
-    Ok(true)
-}
-
-fn parse_chat_raw_truncation(
-    parsed: &mut ChatBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    let truncation = match arguments[*index].as_str() {
-        "--min-k" => Truncation::MinK(parse_f64(arguments, index, "--min-k")?),
-        "--top-n-sigma" => Truncation::TopNSigma(parse_f64(arguments, index, "--top-n-sigma")?),
-        _ => return Ok(false),
-    };
-    parsed.truncations.push(truncation);
-    Ok(true)
-}
-
-fn parse_chat_penalties(
-    parsed: &mut ChatBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    if parse_chat_basic_penalty(parsed, arguments, index)? {
-        return Ok(true);
-    }
-    parse_chat_dry_penalty(parsed, arguments, index)
-}
-
-fn parse_chat_basic_penalty(
-    parsed: &mut ChatBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    if parse_chat_penalty_values(parsed, arguments, index)? {
-        return Ok(true);
-    }
-    parse_chat_penalty_window(parsed, arguments, index)
-}
-
-fn parse_chat_penalty_values(
-    parsed: &mut ChatBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    match arguments[*index].as_str() {
-        "--repeat-penalty" => {
-            parsed.penalties.repetition = parse_f64(arguments, index, "--repeat-penalty")?;
-        }
-        "--presence-penalty" => {
-            parsed.penalties.presence = parse_f64(arguments, index, "--presence-penalty")?;
-        }
-        "--frequency-penalty" => {
-            parsed.penalties.frequency = parse_f64(arguments, index, "--frequency-penalty")?;
-        }
-        _ => return Ok(false),
-    }
-    Ok(true)
-}
-
-fn parse_chat_penalty_window(
-    parsed: &mut ChatBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    if arguments[*index] != "--penalty-window" {
-        return Ok(false);
-    }
-    let value = flag_value(arguments, index)?;
-    let value = value
-        .parse()
-        .map_err(|_| invalid_data(format!("penalty window is invalid: {value}")))?;
-    parsed.penalties.window = PenaltyWindow::from_size(value);
-    Ok(true)
-}
-
-fn parse_chat_dry_penalty(
-    parsed: &mut ChatBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    if parse_chat_dry_floats(parsed, arguments, index)? {
-        return Ok(true);
-    }
-    parse_chat_dry_sizes(parsed, arguments, index)
-}
-
-fn parse_chat_dry_floats(
-    parsed: &mut ChatBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    match arguments[*index].as_str() {
-        "--dry-multiplier" => {
-            parsed.penalties.dry.multiplier = parse_f64(arguments, index, "--dry-multiplier")?;
-        }
-        "--dry-base" => {
-            parsed.penalties.dry.base = parse_f64(arguments, index, "--dry-base")?;
-        }
-        _ => return Ok(false),
-    }
-    Ok(true)
-}
-
-fn parse_chat_dry_sizes(
-    parsed: &mut ChatBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    match arguments[*index].as_str() {
-        "--dry-allowed-length" => {
-            let value = flag_value(arguments, index)?;
-            parsed.penalties.dry.allowed_length = value
-                .parse()
-                .map_err(|_| invalid_data(format!("DRY allowed length is invalid: {value}")))?;
-        }
-        "--dry-window" => {
-            let value = flag_value(arguments, index)?;
-            parsed.penalties.dry.window = value
-                .parse()
-                .map_err(|_| invalid_data(format!("DRY window is invalid: {value}")))?;
-        }
-        _ => return Ok(false),
-    }
-    Ok(true)
-}
-
-fn parse_chat_speculation(
-    parsed: &mut ChatBuilder,
-    arguments: &[String],
-    index: &mut usize,
-) -> Result<bool, io::Error> {
-    match arguments[*index].as_str() {
-        "--draft" => {
-            let value = flag_value(arguments, index)?;
-            parsed.draft = Some(
-                value
-                    .parse::<usize>()
-                    .ok()
-                    .and_then(NonZeroUsize::new)
-                    .ok_or_else(|| invalid_data(format!("draft length is invalid: {value}")))?,
-            );
-        }
-        "--no-draft" => parsed.adaptive_draft = false,
-        _ => return Ok(false),
-    }
-    Ok(true)
-}
-
-fn chat_speculation(
-    draft: Option<NonZeroUsize>,
-    adaptive_draft: bool,
+fn chat_speculation_for_architecture(
+    architecture: leone::ModelArchitecture,
+    requested: Speculation,
 ) -> Result<Speculation, io::Error> {
-    match draft {
-        None if adaptive_draft => Ok(Speculation::Adaptive(AdaptiveDrafter::new(
-            AdaptiveDrafterConfig::default(),
-        ))),
-        None => Ok(Speculation::Disabled),
-        Some(proposal) => SuffixDrafter::new(
-            NonZeroUsize::new(16).expect("sixteen is nonzero"),
-            NonZeroUsize::new(4).expect("four is nonzero"),
-            proposal,
-        )
-        .map(Speculation::Suffix)
-        .map_err(|error| invalid_data(error.to_string())),
+    if architecture != leone::ModelArchitecture::Qwen35 {
+        return Ok(requested);
     }
-}
-
-fn parse_f64(arguments: &[String], index: &mut usize, flag: &str) -> Result<f64, io::Error> {
-    let value = flag_value(arguments, index)?;
-    let parsed = value
-        .parse::<f64>()
-        .map_err(|_| invalid_data(format!("{flag} is invalid: {value}")))?;
-    if !parsed.is_finite() {
-        return Err(invalid_data(format!("{flag} must be finite: {value}")));
+    match requested {
+        Speculation::Disabled | Speculation::Adaptive(_) => Ok(Speculation::Disabled),
+        Speculation::Suffix(_) => Err(invalid_data(
+            "Qwen3.5 chat does not support --draft until hybrid verification is available",
+        )),
+        Speculation::Correctable(_) => Err(invalid_data(
+            "Qwen3.5 chat does not support correctable drafting",
+        )),
     }
-    Ok(parsed)
-}
-
-fn run_chat<B: Backend>(
-    backend: B,
-    arguments: ChatArgs,
-    interrupted: Arc<AtomicBool>,
-) -> Result<(), Box<dyn Error>> {
-    #[cfg(feature = "cuda")]
-    let backend_name = backend.name();
-    #[cfg(feature = "cuda")]
-    let execution_plan = crate::execution_plan::load_optional(
-        arguments.plan.as_deref(),
-        &arguments.model,
-        backend_name,
-    )?;
-    let mut runtime = Runtime::load(backend, &arguments.model)?;
-    let mut stdout = io::stdout().lock();
-    let architecture = runtime.model().config().architecture;
-    writeln!(
-        stdout,
-        "Leone {} chat. Use /clear to reset or /exit to quit.",
-        architecture.name()
-    )?;
-    run_chat_loop(
-        &mut runtime,
-        &arguments,
-        |_options| {
-            #[cfg(feature = "cuda")]
-            if let Some(plan) = execution_plan.as_ref() {
-                plan.apply(_options);
-            }
-        },
-        &interrupted,
-        architecture,
-        &mut stdout,
-    )
 }
 
 fn run_chat_loop<B: Backend, W: Write, F: Fn(&mut GenerateOptions)>(
@@ -704,10 +320,10 @@ fn run_chat_turn<B: Backend, W: Write, F: FnOnce(&mut GenerateOptions)>(
     turns.push(Turn {
         role: Role::User,
         content: message.to_owned(),
+        reasoning_content: None,
     });
     let capacity = runtime.model().config().context_length;
-    let Some(prompt_tokens) = prompt_for_turn(runtime, architecture, turns, capacity, stdout)?
-    else {
+    let Some(prompt_tokens) = prompt_for_turn(runtime, arguments, turns, capacity, stdout)? else {
         turns.pop();
         return Ok(());
     };
@@ -715,29 +331,52 @@ fn run_chat_turn<B: Backend, W: Write, F: FnOnce(&mut GenerateOptions)>(
         .checked_sub(prompt_tokens.len())
         .and_then(|positions| positions.checked_add(1))
         .ok_or_else(|| invalid_data("chat context length overflowed"))?;
-    let mut options = chat_options(runtime, arguments, remaining);
+    let mut options = chat_options(runtime, arguments, remaining)?;
     apply_plan(&mut options);
-    let result = generate_chat_response(runtime, &prompt_tokens, options, interrupted, stdout)?;
-    let response = runtime.model().tokenizer().decode(&result.tokens)?;
-    if result.stats.cancelled && response.is_empty() {
+    let (response, termination) =
+        generate_chat_response(runtime, &prompt_tokens, options, interrupted, stdout)?;
+    if termination == GenerationTermination::Cancelled && response.is_empty() {
         turns.pop();
         return Ok(());
     }
-    turns.push(Turn {
+    turns.push(assistant_turn(response, architecture, arguments.thinking));
+    Ok(())
+}
+
+fn assistant_turn(
+    response: String,
+    architecture: leone::ModelArchitecture,
+    thinking: bool,
+) -> Turn {
+    if architecture == leone::ModelArchitecture::Qwen35 && thinking {
+        if let Some((reasoning, content)) = response.split_once(THINK_END) {
+            return Turn {
+                role: Role::Assistant,
+                content: content.trim_start_matches('\n').to_owned(),
+                reasoning_content: Some(reasoning.trim().to_owned()),
+            };
+        }
+    }
+    Turn {
         role: Role::Assistant,
         content: response,
-    });
-    Ok(())
+        reasoning_content: None,
+    }
 }
 
 fn prompt_for_turn<B: Backend, W: Write>(
     runtime: &Runtime<B>,
-    architecture: leone::ModelArchitecture,
+    arguments: &ChatArgs,
     turns: &[Turn],
     capacity: usize,
     stdout: &mut W,
 ) -> Result<Option<Vec<u32>>, Box<dyn Error>> {
-    let prompt_tokens = chat_prompt_tokens(runtime.model().tokenizer(), architecture, turns)?;
+    let prompt_tokens = chat_prompt_tokens(
+        runtime.model().tokenizer(),
+        runtime.model().config(),
+        turns,
+        arguments,
+    )?;
     if prompt_tokens.len() > capacity {
         writeln!(
             stdout,
@@ -753,17 +392,20 @@ fn chat_options<B: Backend>(
     runtime: &Runtime<B>,
     arguments: &ChatArgs,
     remaining: usize,
-) -> GenerateOptions {
+) -> Result<GenerateOptions, io::Error> {
     let mut options = GenerateOptions::greedy(arguments.tokens.min(remaining));
     options.logit_capture = LogitCapture::Disabled;
     options.decode_profile = DecodeProfileMode::Disabled;
     options.decode_execution = crate::decode_execution_for_runtime(runtime, arguments.eager_decode);
-    options.kv_cache_dtype = arguments.kv_cache_dtype;
+    options.kv_cache_dtype = arguments.kv_cache_dtype.unwrap_or(KvCacheDtype::F16);
     options.sampler = arguments.sampler.clone();
     options.penalties = arguments.penalties.clone();
     options.seed = arguments.seed;
-    options.speculation = arguments.speculation;
-    options
+    options.speculation = chat_speculation_for_architecture(
+        runtime.model().config().architecture,
+        arguments.speculation,
+    )?;
+    Ok(options)
 }
 
 fn generate_chat_response<B: Backend, W: Write>(
@@ -772,32 +414,56 @@ fn generate_chat_response<B: Backend, W: Write>(
     options: GenerateOptions,
     interrupted: &Arc<AtomicBool>,
     stdout: &mut W,
-) -> Result<leone::GenerationResult, Box<dyn Error>> {
+) -> Result<(String, GenerationTermination), Box<dyn Error>> {
     interrupted.store(false, Ordering::Relaxed);
     write!(stdout, "Assistant: ")?;
     stdout.flush()?;
+    let mut stream = Utf8Stream::default();
+    let mut response = String::new();
     let result = runtime.generate_tokens(
         prompt_tokens,
         options,
         |token| {
-            stdout
-                .write_all(&token.bytes)
+            write_chat_text(stdout, &mut response, stream.push(&token.bytes))
                 .and_then(|()| stdout.flush())
                 .map_err(RuntimeError::token_callback)
         },
         || interrupted.load(Ordering::Relaxed),
     )?;
+    write_chat_text(stdout, &mut response, stream.finish())?;
     writeln!(stdout)?;
-    Ok(result)
+    stdout.flush()?;
+    Ok((response, result.termination))
+}
+
+fn write_chat_text(
+    stdout: &mut impl Write,
+    response: &mut String,
+    pieces: Vec<String>,
+) -> io::Result<()> {
+    let start = response.len();
+    response.extend(pieces);
+    stdout.write_all(&response.as_bytes()[start..])
 }
 
 fn chat_prompt_tokens(
     tokenizer: &Tokenizer,
-    architecture: leone::ModelArchitecture,
+    config: &leone::ModelConfig,
     turns: &[Turn],
+    arguments: &ChatArgs,
 ) -> Result<Vec<u32>, RuntimeError> {
-    let parts = match architecture {
+    let parts = match config.architecture {
         leone::ModelArchitecture::Qwen3 => qwen3_prompt_parts(turns),
+        leone::ModelArchitecture::Qwen35 => {
+            let profile =
+                Qwen35Profile::from_config(config).map_err(RuntimeError::token_callback)?;
+            qwen35_prompt_parts(
+                turns,
+                profile,
+                arguments.thinking,
+                arguments.reasoning_effort.unwrap_or(ReasoningEffort::XHigh),
+            )
+        }
         leone::ModelArchitecture::Llama => llama3_prompt_parts(turns),
     };
     prompt_tokens(tokenizer, parts)
@@ -851,13 +517,283 @@ fn qwen3_prompt_parts(turns: &[Turn]) -> Vec<PromptPart<'_>> {
     parts
 }
 
-fn invalid_data(message: impl Into<String>) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, message.into())
+fn qwen35_prompt_parts(
+    turns: &[Turn],
+    profile: Qwen35Profile,
+    thinking: bool,
+    effort: ReasoningEffort,
+) -> Vec<PromptPart<'_>> {
+    let mut parts = Vec::with_capacity(turns.len() * 12 + 12);
+    if thinking {
+        if let Some(instruction) = profile.reasoning_instruction(effort) {
+            parts.extend([
+                PromptPart::Special(IM_START),
+                PromptPart::Text("system\n"),
+                PromptPart::Text(instruction),
+                PromptPart::Special(IM_END),
+                PromptPart::Text("\n"),
+            ]);
+        }
+    }
+    for turn in turns {
+        parts.push(PromptPart::Special(IM_START));
+        parts.push(PromptPart::Text(turn.role.name()));
+        parts.push(PromptPart::Text("\n"));
+        if turn.role == Role::Assistant && profile.preserves_prior_reasoning() {
+            parts.push(PromptPart::Special(THINK_START));
+            parts.push(PromptPart::Text("\n"));
+            parts.push(PromptPart::Text(
+                turn.reasoning_content.as_deref().unwrap_or(""),
+            ));
+            parts.push(PromptPart::Text("\n"));
+            parts.push(PromptPart::Special(THINK_END));
+            parts.push(PromptPart::Text("\n\n"));
+        }
+        parts.push(PromptPart::Text(turn.content.trim()));
+        parts.push(PromptPart::Special(IM_END));
+        parts.push(PromptPart::Text("\n"));
+    }
+    parts.extend([
+        PromptPart::Special(IM_START),
+        PromptPart::Text("assistant\n"),
+        PromptPart::Special(THINK_START),
+    ]);
+    if thinking {
+        parts.push(PromptPart::Text("\n"));
+    } else {
+        parts.push(PromptPart::Text("\n\n"));
+        parts.push(PromptPart::Special(THINK_END));
+        parts.push(PromptPart::Text("\n\n"));
+    }
+    parts
 }
+
+#[cfg(test)]
+#[path = "chat/qwen35_tests.rs"]
+mod qwen35_tests;
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use leone::{AdaptiveDrafter, AdaptiveDrafterConfig};
+
+    fn split_byte_chat_runtime() -> Runtime<leone::CpuBackend> {
+        let mut tokens = vec!["z".to_owned(); 256];
+        for (token, piece) in tokens.iter_mut().zip([
+            "Ã", "Ċ", IM_START, IM_END, "ï", "¿", "½", "x", "u", "s", "e", "r", "a", "i", "t", "n",
+        ]) {
+            *token = piece.to_owned();
+        }
+        let mut model = tempfile::NamedTempFile::new().unwrap();
+        model
+            .write_all(&leone::test_support::cpu_fixture::bytes_with_tokens(
+                &tokens,
+            ))
+            .unwrap();
+        Runtime::load(leone::CpuBackend::new(), model.path()).unwrap()
+    }
+
+    #[test]
+    fn chat_flags_keep_explicit_draft_and_repeated_scalars() {
+        let args = crate::cli_args::test_flags(
+            "-m first --draft 2 --no-draft --no-thinking --model last --seed 4 --seed 9",
+        );
+        let parsed = parse(&args).unwrap();
+        assert_eq!(parsed.model, PathBuf::from("last"));
+        assert_eq!(parsed.seed, 9);
+        assert!(!parsed.thinking);
+        assert!(matches!(parsed.speculation, Speculation::Suffix(_)));
+    }
+
+    #[test]
+    fn chat_flags_reject_the_first_invalid_value() {
+        let error = parse(&["-n", "0", "--tokens", "1"].map(str::to_owned)).unwrap_err();
+        assert_eq!(error.to_string(), "chat token count must be nonzero");
+        let error = parse(&["--adaptive-draft".to_owned()]).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "chat argument is invalid: --adaptive-draft"
+        );
+    }
+
+    #[test]
+    fn chat_text_keeps_a_truncated_character_in_the_next_turn() {
+        let mut runtime = split_byte_chat_runtime();
+        let arguments =
+            parse(&["-m", "model.gguf", "-n", "1", "--no-draft"].map(str::to_owned)).unwrap();
+        let interrupted = Arc::new(AtomicBool::new(false));
+        let architecture = leone::ModelArchitecture::Qwen3;
+        let mut turns = Vec::new();
+        let mut stdout = Vec::new();
+
+        for _ in 0..2 {
+            run_chat_turn(
+                &mut runtime,
+                ChatTurnContext {
+                    arguments: &arguments,
+                    interrupted: &interrupted,
+                    architecture,
+                    turns: &mut turns,
+                    message: "x",
+                },
+                |_| {},
+                &mut stdout,
+            )
+            .unwrap();
+            assert_eq!(turns.last().unwrap().content, "\u{fffd}");
+        }
+        assert_eq!(turns.len(), 4);
+        assert_eq!(
+            stdout,
+            "Assistant: \u{fffd}\nAssistant: \u{fffd}\n".as_bytes()
+        );
+        let tokenizer = runtime.model().tokenizer();
+        assert_eq!(tokenizer.token_bytes(0).unwrap(), [0xc3]);
+        assert!(tokenizer.decode(&[0]).is_err());
+    }
+
+    #[test]
+    fn chat_text_matches_lossy_utf8_at_every_chunk_split() {
+        let samples = [
+            "é€🧪".as_bytes(),
+            "\u{fffd}é".as_bytes(),
+            b"\x80\xe2\x82(X\xf0\x9f\xa7",
+            b"X\xe0\x80\x80\xff\xc3",
+        ];
+        for sample in samples {
+            for end in 0..=sample.len() {
+                let bytes = &sample[..end];
+                let expected = String::from_utf8_lossy(bytes);
+                for cuts in 0..(1usize << end.saturating_sub(1)) {
+                    let mut stream = Utf8Stream::default();
+                    let mut response = String::new();
+                    let mut stdout = Vec::new();
+                    let mut start = 0;
+                    for cut in 1..end {
+                        if cuts & (1 << (cut - 1)) != 0 {
+                            write_chat_text(
+                                &mut stdout,
+                                &mut response,
+                                stream.push(&bytes[start..cut]),
+                            )
+                            .unwrap();
+                            write_chat_text(&mut stdout, &mut response, stream.push(&[])).unwrap();
+                            start = cut;
+                        }
+                    }
+                    write_chat_text(&mut stdout, &mut response, stream.push(&bytes[start..]))
+                        .unwrap();
+                    write_chat_text(&mut stdout, &mut response, stream.finish()).unwrap();
+                    assert!(stream.finish().is_empty());
+                    assert_eq!(response, expected, "{bytes:?} with cuts {cuts:b}");
+                    assert_eq!(stdout, expected.as_bytes(), "{bytes:?} with cuts {cuts:b}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn chat_text_writes_the_complete_prefix_immediately() {
+        let mut stream = Utf8Stream::default();
+        let mut response = String::new();
+        let mut stdout = Vec::new();
+        write_chat_text(&mut stdout, &mut response, stream.push(b"ready\xc3")).unwrap();
+        assert_eq!(stdout, b"ready");
+        write_chat_text(&mut stdout, &mut response, stream.push(b"\xa9")).unwrap();
+        assert_eq!(stdout, "readyé".as_bytes());
+        assert_eq!(response, "readyé");
+    }
+
+    #[test]
+    fn chat_text_propagates_a_failed_final_write() {
+        let mut runtime = split_byte_chat_runtime();
+        let prompt = runtime.model().tokenizer().encode_piece("x").unwrap();
+        let interrupted = Arc::new(AtomicBool::new(false));
+        let mut bytes = [0; b"Assistant: ".len()];
+        let mut stdout = io::Cursor::new(bytes.as_mut_slice());
+        let error = generate_chat_response(
+            &mut runtime,
+            &prompt,
+            GenerateOptions::greedy(1),
+            &interrupted,
+            &mut stdout,
+        )
+        .unwrap_err();
+        assert_eq!(
+            error.downcast_ref::<io::Error>().unwrap().kind(),
+            io::ErrorKind::WriteZero
+        );
+        assert_eq!(&bytes, b"Assistant: ");
+    }
+
+    #[test]
+    fn chat_text_commits_only_visible_cancelled_replies() {
+        struct InterruptOnFlush<'a> {
+            bytes: Vec<u8>,
+            interrupted: &'a AtomicBool,
+            remaining: usize,
+        }
+
+        impl Write for InterruptOnFlush<'_> {
+            fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+                self.bytes.write(buf)
+            }
+
+            fn flush(&mut self) -> io::Result<()> {
+                if self.remaining == 1 {
+                    self.interrupted.store(true, Ordering::Relaxed);
+                }
+                self.remaining = self.remaining.saturating_sub(1);
+                Ok(())
+            }
+        }
+
+        let mut runtime = split_byte_chat_runtime();
+        let arguments =
+            parse(&["-m", "model.gguf", "-n", "2", "--no-draft"].map(str::to_owned)).unwrap();
+        let interrupted = Arc::new(AtomicBool::new(false));
+        for (remaining, text, num_turns) in [(1, "", 0), (2, "\u{fffd}", 2)] {
+            let mut stdout = InterruptOnFlush {
+                bytes: Vec::new(),
+                interrupted: &interrupted,
+                remaining,
+            };
+            let mut turns = Vec::new();
+            run_chat_turn(
+                &mut runtime,
+                ChatTurnContext {
+                    arguments: &arguments,
+                    interrupted: &interrupted,
+                    architecture: leone::ModelArchitecture::Qwen3,
+                    turns: &mut turns,
+                    message: "x",
+                },
+                |_| {},
+                &mut stdout,
+            )
+            .unwrap();
+            assert_eq!(stdout.bytes, format!("Assistant: {text}\n").as_bytes());
+            assert_eq!(turns.len(), num_turns);
+            assert_eq!(
+                turns.last().map(|turn| turn.content.as_str()),
+                (!text.is_empty()).then_some(text)
+            );
+        }
+    }
+
+    #[test]
+    fn explicit_chat_draft_overrides_the_adaptive_default() {
+        let arguments = ["-m", "model.gguf", "--draft", "2"].map(str::to_owned);
+        assert!(matches!(
+            parse(&arguments).unwrap().speculation,
+            Speculation::Suffix(_)
+        ));
+        let arguments = ["-m", "model.gguf", "--no-draft"].map(str::to_owned);
+        assert_eq!(
+            parse(&arguments).unwrap().speculation,
+            Speculation::Disabled
+        );
+    }
 
     #[test]
     fn renders_the_qwen3_no_tools_template() {
@@ -865,14 +801,17 @@ mod tests {
             Turn {
                 role: Role::User,
                 content: "Hello".to_owned(),
+                reasoning_content: None,
             },
             Turn {
                 role: Role::Assistant,
                 content: "Hi".to_owned(),
+                reasoning_content: None,
             },
             Turn {
                 role: Role::User,
                 content: "Continue".to_owned(),
+                reasoning_content: None,
             },
         ];
         let rendered = qwen3_prompt_parts(&turns)
@@ -895,6 +834,7 @@ mod tests {
         let turns = [Turn {
             role: Role::User,
             content: "Hello".to_owned(),
+            reasoning_content: None,
         }];
         let rendered = llama3_prompt_parts(&turns)
             .into_iter()
@@ -915,7 +855,7 @@ mod tests {
         assert_eq!(parsed.model, PathBuf::from("model.gguf"));
         assert_eq!(parsed.tokens, DEFAULT_MAX_TOKENS);
         assert_eq!(parsed.backend, default_backend());
-        assert_eq!(parsed.kv_cache_dtype, KvCacheDtype::F16);
+        assert_eq!(parsed.kv_cache_dtype, None);
         assert_eq!(parsed.sampler, Sampler::greedy());
         assert_eq!(parsed.penalties, Penalties::none());
         assert_eq!(parsed.seed, 0);
@@ -924,6 +864,8 @@ mod tests {
             Speculation::Adaptive(AdaptiveDrafter::new(AdaptiveDrafterConfig::default()))
         );
         assert!(!parsed.eager_decode);
+        assert!(parsed.thinking);
+        assert_eq!(parsed.reasoning_effort, None);
     }
 
     #[test]
@@ -935,5 +877,14 @@ mod tests {
             "0".to_owned(),
         ])
         .is_err());
+    }
+
+    #[test]
+    fn chat_preserves_explicit_plan_flags() {
+        let parsed =
+            parse(&["-m", "model.gguf", "--kv", "f16", "--eager-decode"].map(str::to_owned))
+                .expect("chat arguments with plan flags");
+        assert_eq!(parsed.kv_cache_dtype, Some(KvCacheDtype::F16));
+        assert!(parsed.eager_decode);
     }
 }

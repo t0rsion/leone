@@ -1,0 +1,120 @@
+{
+  "schema_version": "leone.peer-build.v1",
+  "status": "complete",
+  "failure": null,
+  "source_before": {
+    "revision": "8d01581474760bd1fc7f4a547ff1d02f7dada437",
+    "source_files": {
+      "crates/legacy/cli/src/bench/mod.rs": {
+        "size_bytes": 3978,
+        "sha256": "47d78877e756229fad9302031130e0d05799ac3726e9f6b9e834fe87f1c0de50",
+        "verification": "full_file_local"
+      },
+      "crates/legacy/cli/src/bench/model.rs": {
+        "size_bytes": 3507,
+        "sha256": "7c9f9c767af321e86d9ad7c2d602110800d6e63e8ef44d28d5349d890151ec55",
+        "verification": "full_file_local"
+      },
+      "crates/legacy/cli/src/bench/runner.rs": {
+        "size_bytes": 7437,
+        "sha256": "138841ee433815fae182c7437748dd68f0338d55f8169b2c70617fc488ab2278",
+        "verification": "full_file_local"
+      },
+      "crates/uzu-engine/src/speculators/dflash_tfm.rs": {
+        "size_bytes": 15456,
+        "sha256": "be93c96f3cd0b21cfbd5f207b1951c820f0b375edc856ae7cd0c6d527fd57ddb",
+        "verification": "full_file_local"
+      },
+      "rust-toolchain.toml": {
+        "size_bytes": 405,
+        "sha256": "3824f61152b4deea1e76a8000709a94406a21b5d35542883c1ebaad67230e71d",
+        "verification": "full_file_local"
+      },
+      "crates/legacy/uzu/src/registry/local/mod.rs": {
+        "size_bytes": 4653,
+        "sha256": "f60d960630364c704a01c4d577248c7e1b2b3d1386e265b11cfc1b7af3cd3949",
+        "verification": "full_file_local"
+      },
+      "crates/legacy/hanashi/src/chat/hanashi/config/mod.rs": {
+        "size_bytes": 6647,
+        "sha256": "ada8b5a5cbf9907b796fb6d53434069d3e915bad0451c9df66460367020c91d9",
+        "verification": "full_file_local"
+      },
+      "crates/legacy/hanashi/tests/data/registry.json": {
+        "size_bytes": 3486,
+        "sha256": "008b6194ce5675e055cf210a241fd4b1bc12ca122e8da6a0bf26bb3af9ee7c1a",
+        "verification": "full_file_local"
+      }
+    },
+    "cargo_lock_sha256": "52bad8b11c1549784f62f8875a3c040907a4724d4946a53a09ccaaf5f99e0ae0"
+  },
+  "source_after": {
+    "revision": "8d01581474760bd1fc7f4a547ff1d02f7dada437",
+    "source_files": {
+      "crates/legacy/cli/src/bench/mod.rs": {
+        "size_bytes": 3978,
+        "sha256": "47d78877e756229fad9302031130e0d05799ac3726e9f6b9e834fe87f1c0de50",
+        "verification": "full_file_local"
+      },
+      "crates/legacy/cli/src/bench/model.rs": {
+        "size_bytes": 3507,
+        "sha256": "7c9f9c767af321e86d9ad7c2d602110800d6e63e8ef44d28d5349d890151ec55",
+        "verification": "full_file_local"
+      },
+      "crates/legacy/cli/src/bench/runner.rs": {
+        "size_bytes": 7437,
+        "sha256": "138841ee433815fae182c7437748dd68f0338d55f8169b2c70617fc488ab2278",
+        "verification": "full_file_local"
+      },
+      "crates/uzu-engine/src/speculators/dflash_tfm.rs": {
+        "size_bytes": 15456,
+        "sha256": "be93c96f3cd0b21cfbd5f207b1951c820f0b375edc856ae7cd0c6d527fd57ddb",
+        "verification": "full_file_local"
+      },
+      "rust-toolchain.toml": {
+        "size_bytes": 405,
+        "sha256": "3824f61152b4deea1e76a8000709a94406a21b5d35542883c1ebaad67230e71d",
+        "verification": "full_file_local"
+      },
+      "crates/legacy/uzu/src/registry/local/mod.rs": {
+        "size_bytes": 4653,
+        "sha256": "f60d960630364c704a01c4d577248c7e1b2b3d1386e265b11cfc1b7af3cd3949",
+        "verification": "full_file_local"
+      },
+      "crates/legacy/hanashi/src/chat/hanashi/config/mod.rs": {
+        "size_bytes": 6647,
+        "sha256": "ada8b5a5cbf9907b796fb6d53434069d3e915bad0451c9df66460367020c91d9",
+        "verification": "full_file_local"
+      },
+      "crates/legacy/hanashi/tests/data/registry.json": {
+        "size_bytes": 3486,
+        "sha256": "008b6194ce5675e055cf210a241fd4b1bc12ca122e8da6a0bf26bb3af9ee7c1a",
+        "verification": "full_file_local"
+      }
+    },
+    "cargo_lock_sha256": "52bad8b11c1549784f62f8875a3c040907a4724d4946a53a09ccaaf5f99e0ae0"
+  },
+  "source_identity_stable": true,
+  "plan_sha256": "55dad62992cd4b8b4427efde318bda5803516b19f2783f94a8757c8c54bb2651",
+  "runner_sha256": "ff6aad66176baaa86ab80959497239a03d2bff964ce32b1990ad2381ee67a493",
+  "peer_evidence_sha256": "a0f9f1ac14b0da29fcd2b141a057ef5e16e8a96d70145de48a116491ac5f3033",
+  "rustc": "rustc 1.101.0-nightly (ea137335b 2026-10-05)\nbinary: rustc\ncommit-hash: ea137335b78829b4514bf1b4c16302f74fab8581\ncommit-date: 2026-10-05\nhost: aarch64-apple-darwin\nrelease: 1.101.0-nightly\nLLVM version: 23.1.3",
+  "cargo": "cargo 1.101.0-nightly (f3865b2a4 2026-09-29)",
+  "cmake": "cmake version 3.31.10\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake).",
+  "xcodebuild": "Xcode 27.0\nBuild version 27A266a",
+  "command": "cargo build --release --locked -p cli --target-dir BUILD_DIR",
+  "environment_overrides": {
+    "CARGO_BUILD_JOBS": "4",
+    "CARGO_INCREMENTAL": "0",
+    "RUSTFLAGS": "removed",
+    "CARGO_ENCODED_RUSTFLAGS": "removed",
+    "RUSTC_WRAPPER": "removed",
+    "RUSTC_WORKSPACE_WRAPPER": "removed"
+  },
+  "exit_code": 0,
+  "elapsed_wall_seconds": 0.8983801249996759,
+  "executable_sha256": "21a92532be9fed0dc1391ed2669f0f0dcc2997625599ba4c0eae8c7fa3cbeb67",
+  "build_stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "build_stderr_sha256": "036be65c8285356d85c5688d34b8458cbdcfe827caf6f84237c734c5258d87a1",
+  "diagnostic_logs": "absolute local paths redacted"
+}

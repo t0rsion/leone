@@ -1,0 +1,8 @@
+{
+  "created_utc": "2026-10-11T01:11:16.907617+00:00",
+  "interference_class": "host_background_sync",
+  "process_command_sha256": "3eafc01d83856a8fd494ceb28c3937335e51203572b9413bf0700dc0f4fc33a2",
+  "reason": "Unrelated host synchronization process overlapped initial microbenchmark rounds; all observations in this directory are invalid for effect claims.",
+  "replacement_directory": "../warps-4-quiet",
+  "schema": "leone.measurement-invalidation.v1"
+}

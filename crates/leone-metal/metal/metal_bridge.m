@@ -14,13 +14,16 @@
 #define LEONE_METAL_TEXT_BYTES 128
 #define LEONE_METAL_HASH_BYTES 65
 #define LEONE_METAL_MAX_PENDING_DISPATCHES 64
+#define LEONE_METAL_OPERATION_COUNT 53
 
 typedef struct LeoneMetalContext {
     id<MTLDevice> device;
     id<MTLCommandQueue> queue;
-    id<MTLComputePipelineState> pipelines[28];
+    id<MTLComputePipelineState> pipelines[LEONE_METAL_OPERATION_COUNT + 1];
     id<MTLBuffer> dummy;
     id<MTLCommandBuffer> pending;
+    id<MTLComputeCommandEncoder> compute_encoder;
+    NSMutableArray<id<MTLCommandBuffer>> *in_flight;
     size_t pending_dispatches;
     uint64_t max_buffer_length;
     char shader_source_hash[LEONE_METAL_HASH_BYTES];
@@ -28,6 +31,8 @@ typedef struct LeoneMetalContext {
 
 typedef struct LeoneMetalBuffer {
     id<MTLBuffer> buffer;
+    id<MTLCommandBuffer> last_use;
+    BOOL tracks_use;
 } LeoneMetalBuffer;
 
 typedef struct LeoneMetalDeviceInfo {
@@ -45,6 +50,7 @@ typedef struct LeoneMetalHostMemoryInfo {
     uint64_t system_free_pages;
     uint64_t system_file_backed_pages;
     uint64_t system_speculative_pages;
+    uint64_t system_swapouts_pages;
     uint8_t available;
 } LeoneMetalHostMemoryInfo;
 
@@ -55,6 +61,7 @@ typedef struct LeoneMetalHostMemoryInfo {
 #define LEONE_METAL_HOST_SYSTEM_FREE_PAGES (1u << 4)
 #define LEONE_METAL_HOST_SYSTEM_FILE_BACKED_PAGES (1u << 5)
 #define LEONE_METAL_HOST_SYSTEM_SPECULATIVE_PAGES (1u << 6)
+#define LEONE_METAL_HOST_SYSTEM_SWAPOUTS_PAGES (1u << 7)
 
 typedef struct LeoneMetalDeviceMetadata {
     uint64_t registry_id;
@@ -67,7 +74,7 @@ typedef struct LeoneMetalDeviceMetadata {
 } LeoneMetalDeviceMetadata;
 
 static void clear_pipelines(LeoneMetalContext *context) {
-    for (uint32_t op = 1; op <= 27; ++op) {
+    for (uint32_t op = 1; op <= LEONE_METAL_OPERATION_COUNT; ++op) {
         context->pipelines[op] = nil;
     }
 }
@@ -98,7 +105,25 @@ typedef struct LeoneMetalDispatchArgs {
     uint32_t threadgroup_bytes;
     uint32_t prefill_tile_rows;
     uint32_t prefill_k_tile;
+    uint32_t hybrid_rotary_dim;
+    uint32_t hybrid_sections[3];
+    float hybrid_position[3];
+    uint32_t hybrid_device_position;
+    uint32_t draft_span_start[2];
+    uint32_t draft_span_rows[2];
+    uint32_t draft_span_offset[2];
+    uint32_t draft_window;
+    uint32_t draft_causal;
+    uint32_t residual;
+    uint32_t recurrent_first_row;
+    uint32_t recurrent_matrix_offset;
+    uint32_t recurrent_window_offset;
+    uint32_t recurrent_width;
+    uint32_t attention_span_count;
+    uint32_t attention_spans[12];
 } LeoneMetalDispatchArgs;
+
+_Static_assert(sizeof(LeoneMetalDispatchArgs) == 236, "Metal dispatch layout mismatch");
 
 typedef struct LeoneMetalCopyRegion {
     void *source;
@@ -152,7 +177,7 @@ static int dispatch_arguments_valid(
     if (context == NULL || args == NULL || opaque_buffers == NULL) {
         return 0;
     }
-    if (args->threads == 0 || args->op == 0 || args->op > 27) {
+    if (args->threads == 0 || args->op == 0 || args->op > LEONE_METAL_OPERATION_COUNT) {
         return 0;
     }
     return 1;
@@ -261,19 +286,37 @@ static int finish_command(id<MTLCommandBuffer> command, char *error, size_t erro
     return -1;
 }
 
+static void end_compute_encoding(LeoneMetalContext *context) {
+    [context->compute_encoder endEncoding];
+    context->compute_encoder = nil;
+}
+
+static void commit_pending(LeoneMetalContext *context) {
+    if (context->pending == nil) {
+        return;
+    }
+    end_compute_encoding(context);
+    id<MTLCommandBuffer> command = context->pending;
+    [command commit];
+    [context->in_flight addObject:command];
+    context->pending = nil;
+    context->pending_dispatches = 0;
+}
+
 static int flush_commands(LeoneMetalContext *context, char *error, size_t error_length) {
     if (context == NULL) {
         set_error(error, error_length, @"invalid Metal context");
         return -1;
     }
-    if (context->pending == nil) {
-        return 0;
+    commit_pending(context);
+    int result = 0;
+    for (id<MTLCommandBuffer> command in context->in_flight) {
+        int status = finish_command(command, result == 0 ? error : NULL, error_length);
+        if (status != 0 && result == 0) {
+            result = status;
+        }
     }
-    id<MTLCommandBuffer> command = context->pending;
-    [command commit];
-    int result = finish_command(command, error, error_length);
-    context->pending = nil;
-    context->pending_dispatches = 0;
+    [context->in_flight removeAllObjects];
     return result;
 }
 
@@ -283,9 +326,8 @@ static int reserve_dispatches(
     char *error,
     size_t error_length
 ) {
-    if (context->pending_dispatches > LEONE_METAL_MAX_PENDING_DISPATCHES - count
-        && flush_commands(context, error, error_length) != 0) {
-        return -1;
+    if (context->pending_dispatches > LEONE_METAL_MAX_PENDING_DISPATCHES - count) {
+        commit_pending(context);
     }
     if (context->pending == nil) {
         context->pending = [context->queue commandBuffer];
@@ -318,9 +360,23 @@ static id<MTLComputePipelineState> compile_pipeline(
     return pipeline;
 }
 
-static int fixed_dispatch_width_supported(LeoneMetalContext *context) {
-    for (uint32_t op = 1; op <= 27; ++op) {
-        if (context->pipelines[op].maxTotalThreadsPerThreadgroup < 256) {
+// Prefill matrix kernels use four SIMD groups. Recurrent scans use one.
+static NSUInteger dispatch_width(uint32_t op) {
+    switch (op) {
+    case 3:
+    case 45:
+        return 128;
+    case 49:
+    case 50:
+        return 32;
+    default:
+        return 256;
+    }
+}
+
+static int dispatch_widths_supported(LeoneMetalContext *context) {
+    for (uint32_t op = 1; op <= LEONE_METAL_OPERATION_COUNT; ++op) {
+        if (context->pipelines[op].maxTotalThreadsPerThreadgroup < dispatch_width(op)) {
             return 0;
         }
     }
@@ -328,10 +384,10 @@ static int fixed_dispatch_width_supported(LeoneMetalContext *context) {
 }
 
 static uint8_t simdgroup_matrix_supported(LeoneMetalContext *context) {
-    // Apple7 provides simdgroup matrices. The kernel requires eight 32-lane groups.
+    // Apple7 provides simdgroup matrices. Ops 3 and 45 map each 32-lane group to eight rows.
     return [context->device supportsFamily:MTLGPUFamilyApple7]
         && context->pipelines[3].threadExecutionWidth == 32
-        && context->pipelines[3].maxTotalThreadsPerThreadgroup >= 256;
+        && context->pipelines[45].threadExecutionWidth == 32;
 }
 
 static void bind_dispatch_buffers(
@@ -383,9 +439,9 @@ void *leone_metal_context_new(
         }
         const char *pipeline_names[] = {
             "",
-            "leone_gemv",
-            "leone_gemv_residual",
-            "leone_prefill_gemm",
+            "leone_gemv_q4_1",
+            "leone_gemv_q4_2",
+            "leone_prefill_gemm_t8",
             "leone_rms_norm",
             "leone_rms_norm_rope",
             "leone_rms_norm_residual",
@@ -410,13 +466,39 @@ void *leone_metal_context_new(
             "leone_attention_batch_shared",
             "leone_attention_batch_fixed_shared",
             "leone_prefill_rms_norm_rope",
+            "leone_split_query_gate",
+            "leone_sigmoid_gate",
+            "leone_head_norm_rope",
+            "leone_unpack_recurrent_qkv",
+            "leone_reorder_recurrent_values",
+            "leone_recurrent_gates",
+            "leone_gated_rms_norm",
+            "leone_gated_delta",
+            "leone_causal_conv",
+            "leone_draft_dense",
+            "leone_draft_rope",
+            "leone_draft_attention",
+            "leone_draft_copy_rows",
+            "leone_gemv_q6_1",
+            "leone_gemv_q6_2",
+            "leone_gemv_q8_1",
+            "leone_gemv_q8_2",
+            "leone_prefill_gemm_t32",
+            "leone_recurrent_gate_rows",
+            "leone_recurrent_conv_rows",
+            "leone_recurrent_norm_rows",
+            "leone_recurrent_scan_rows",
+            "leone_recurrent_scan_rows_registers",
+            "leone_attention_rows",
+            "leone_attention_rows_combine",
+            "leone_argmax_rows",
         };
         LeoneMetalContext *context = calloc(1, sizeof(*context));
         if (context == NULL) {
             set_error(error, error_length, @"Metal context allocation failed");
             return NULL;
         }
-        for (uint32_t op = 1; op <= 27; ++op) {
+        for (uint32_t op = 1; op <= LEONE_METAL_OPERATION_COUNT; ++op) {
             context->pipelines[op] = compile_pipeline(device, library, pipeline_names[op], error, error_length);
             if (context->pipelines[op] == nil) {
                 clear_pipelines(context);
@@ -424,10 +506,10 @@ void *leone_metal_context_new(
                 return NULL;
             }
         }
-        if (!fixed_dispatch_width_supported(context)) {
+        if (!dispatch_widths_supported(context)) {
             clear_pipelines(context);
             free(context);
-            set_error(error, error_length, @"Metal device cannot run 256 lane dispatches");
+            set_error(error, error_length, @"Metal device does not support the kernel dispatch widths");
             return NULL;
         }
         id<MTLBuffer> dummy = [device newBufferWithLength:4 options:MTLResourceStorageModeShared];
@@ -440,6 +522,7 @@ void *leone_metal_context_new(
         context->device = device;
         context->queue = queue;
         context->dummy = dummy;
+        context->in_flight = [NSMutableArray new];
         context->max_buffer_length = (uint64_t)device.maxBufferLength;
         LeoneMetalDeviceMetadata metadata;
         fill_device_metadata(device, shader_source, shader_length, &metadata);
@@ -462,6 +545,7 @@ void leone_metal_context_free(void *opaque_context) {
         if (context != NULL) {
             char error[1024];
             flush_commands(context, error, sizeof(error));
+            context->in_flight = nil;
             clear_pipelines(context);
             context->queue = nil;
             context->device = nil;
@@ -548,6 +632,7 @@ void leone_metal_buffer_free(void *opaque_buffer) {
     @autoreleasepool {
         LeoneMetalBuffer *buffer = opaque_buffer;
         if (buffer != NULL) {
+            buffer->last_use = nil;
             buffer->buffer = nil;
             free(buffer);
         }
@@ -572,8 +657,42 @@ int leone_metal_buffer_write(
     }
 }
 
-int leone_metal_buffer_read(
+// A tracked buffer can be overwritten only after its last consuming submission.
+// Later submissions remain queued; an uncommitted last use must be submitted first.
+int leone_metal_buffer_write_tracked(
+    void *opaque_context,
     void *opaque_buffer,
+    const void *source,
+    size_t bytes,
+    char *error,
+    size_t error_length
+) {
+    @autoreleasepool {
+        LeoneMetalContext *context = opaque_context;
+        LeoneMetalBuffer *buffer = opaque_buffer;
+        if (context == NULL || buffer == NULL || source == NULL || bytes > buffer->buffer.length) {
+            set_error(error, error_length, @"invalid Metal tracked buffer write");
+            return -1;
+        }
+        id<MTLCommandBuffer> last_use = buffer->last_use;
+        if (last_use != nil) {
+            if (last_use == context->pending) {
+                commit_pending(context);
+            }
+            if (finish_command(last_use, error, error_length) != 0) {
+                return -1;
+            }
+        }
+        memcpy(buffer->buffer.contents, source, bytes);
+        buffer->last_use = nil;
+        buffer->tracks_use = YES;
+        return 0;
+    }
+}
+
+int leone_metal_buffer_read_at(
+    void *opaque_buffer,
+    size_t offset,
     void *destination,
     size_t bytes,
     char *error,
@@ -581,52 +700,14 @@ int leone_metal_buffer_read(
 ) {
     @autoreleasepool {
         LeoneMetalBuffer *buffer = opaque_buffer;
-        if (buffer == NULL || destination == NULL || bytes > buffer->buffer.length) {
-            set_error(error, error_length, @"invalid Metal buffer read");
+        if (buffer == NULL || destination == NULL
+            || offset > buffer->buffer.length
+            || bytes > buffer->buffer.length - offset) {
+            set_error(error, error_length, @"invalid Metal buffer range read");
             return -1;
         }
-        memcpy(destination, buffer->buffer.contents, bytes);
+        memcpy(destination, (const uint8_t *)buffer->buffer.contents + offset, bytes);
         return 0;
-    }
-}
-
-int leone_metal_buffer_copy(
-    void *opaque_context,
-    void *opaque_source,
-    void *opaque_destination,
-    size_t bytes,
-    char *error,
-    size_t error_length
-) {
-    @autoreleasepool {
-        LeoneMetalContext *context = opaque_context;
-        LeoneMetalBuffer *source = opaque_source;
-        LeoneMetalBuffer *destination = opaque_destination;
-        if (context == NULL || source == NULL || destination == NULL
-            || bytes > source->buffer.length || bytes > destination->buffer.length) {
-            set_error(error, error_length, @"invalid Metal buffer copy");
-            return -1;
-        }
-        if (bytes % 4 != 0) {
-            // Backend allocations use shared storage, so host copying handles
-            // the 2-byte F16 sizes that Metal blit commands reject.
-            memcpy(destination->buffer.contents, source->buffer.contents, bytes);
-            return 0;
-        }
-        id<MTLCommandBuffer> command = [context->queue commandBuffer];
-        if (command == nil) {
-            set_error(error, error_length, @"Metal command buffer creation failed");
-            return -1;
-        }
-        id<MTLBlitCommandEncoder> encoder = [command blitCommandEncoder];
-        if (encoder == nil) {
-            set_error(error, error_length, @"Metal blit encoder creation failed");
-            return -1;
-        }
-        [encoder copyFromBuffer:source->buffer sourceOffset:0 toBuffer:destination->buffer destinationOffset:0 size:bytes];
-        [encoder endEncoding];
-        [command commit];
-        return finish_command(command, error, error_length);
     }
 }
 
@@ -647,6 +728,9 @@ int leone_metal_buffer_copy_regions(
             if (!copy_region_aligned4(&regions[index])) {
                 // Backend allocations use shared storage, so host copying handles
                 // unaligned F16 span offsets and sizes.
+                if (flush_commands(context, error, error_length) != 0) {
+                    return -1;
+                }
                 for (size_t fallback = 0; fallback < region_count; ++fallback) {
                     LeoneMetalCopyRegion region = regions[fallback];
                     LeoneMetalBuffer *source = region.source;
@@ -658,12 +742,11 @@ int leone_metal_buffer_copy_regions(
                 return 0;
             }
         }
-        id<MTLCommandBuffer> command = [context->queue commandBuffer];
-        if (command == nil) {
-            set_error(error, error_length, @"Metal command buffer creation failed");
+        if (reserve_dispatches(context, 0, error, error_length) != 0) {
             return -1;
         }
-        id<MTLBlitCommandEncoder> encoder = [command blitCommandEncoder];
+        end_compute_encoding(context);
+        id<MTLBlitCommandEncoder> encoder = [context->pending blitCommandEncoder];
         if (encoder == nil) {
             set_error(error, error_length, @"Metal blit encoder creation failed");
             return -1;
@@ -679,14 +762,25 @@ int leone_metal_buffer_copy_regions(
                                 size:region.bytes];
         }
         [encoder endEncoding];
-        [command commit];
-        return finish_command(command, error, error_length);
+        return 0;
+    }
+}
+
+static void track_dispatch_buffers(
+    LeoneMetalContext *context,
+    void *const *opaque_buffers,
+    size_t buffer_count
+) {
+    for (size_t index = 0; index < buffer_count; ++index) {
+        LeoneMetalBuffer *buffer = opaque_buffers[index];
+        if (buffer != NULL && buffer->tracks_use) {
+            buffer->last_use = context->pending;
+        }
     }
 }
 
 static int encode_dispatch(
     LeoneMetalContext *context,
-    id<MTLCommandBuffer> command,
     const LeoneMetalDispatchArgs *args,
     void *const *opaque_buffers,
     size_t buffer_count,
@@ -697,7 +791,12 @@ static int encode_dispatch(
         set_error(error, error_length, @"invalid Metal dispatch arguments");
         return -1;
     }
-    id<MTLComputeCommandEncoder> encoder = [command computeCommandEncoder];
+    if (context->compute_encoder == nil) {
+        // The default serial dispatch type orders dispatches and makes each
+        // dispatch's writes visible to the next dispatch.
+        context->compute_encoder = [context->pending computeCommandEncoder];
+    }
+    id<MTLComputeCommandEncoder> encoder = context->compute_encoder;
     if (encoder == nil) {
         set_error(error, error_length, @"Metal compute encoder creation failed");
         return -1;
@@ -707,14 +806,13 @@ static int encode_dispatch(
     bind_dispatch_buffers(encoder, context, opaque_buffers, buffer_count);
     NSUInteger args_index = args->op == 21 || args->op == 22 ? 13 : 12;
     [encoder setBytes:args length:sizeof(*args) atIndex:args_index];
-    if (args->threadgroup_bytes > 0) {
-        [encoder setThreadgroupMemoryLength:args->threadgroup_bytes atIndex:0];
-    }
-    NSUInteger width = MIN((NSUInteger)pipeline.maxTotalThreadsPerThreadgroup, 256U);
+    // Encoder state persists across pipelines, including unused threadgroup memory.
+    [encoder setThreadgroupMemoryLength:args->threadgroup_bytes atIndex:0];
+    NSUInteger width = dispatch_width(args->op);
     MTLSize grid = MTLSizeMake(args->threads, 1, 1);
     MTLSize group = MTLSizeMake(width, 1, 1);
     [encoder dispatchThreads:grid threadsPerThreadgroup:group];
-    [encoder endEncoding];
+    track_dispatch_buffers(context, opaque_buffers, buffer_count);
     return 0;
 }
 
@@ -741,7 +839,6 @@ int leone_metal_dispatch(
         }
         if (encode_dispatch(
                 context,
-                context->pending,
                 args,
                 opaque_buffers,
                 buffer_count,
@@ -796,7 +893,6 @@ int leone_metal_dispatch_sequence(
         for (size_t index = 0; index < command_count; ++index) {
             if (encode_dispatch(
                     context,
-                    context->pending,
                     &args[index],
                     opaque_buffers + index * buffer_count,
                     buffer_count,
@@ -856,7 +952,7 @@ static void leone_metal_fill_page_memory(
         info->available |= LEONE_METAL_HOST_SYSTEM_PAGE_SIZE;
     }
     vm_statistics64_data_t statistics = {0};
-    /* Rev1 includes external and speculative page counts without later fields. */
+    /* Rev1 includes swapout, external, and speculative page counts. */
     mach_msg_type_number_t statistics_count = HOST_VM_INFO64_REV1_COUNT;
     if (host_statistics64(
             host,
@@ -868,9 +964,11 @@ static void leone_metal_fill_page_memory(
         info->system_free_pages = (uint64_t)statistics.free_count;
         info->system_file_backed_pages = (uint64_t)statistics.external_page_count;
         info->system_speculative_pages = (uint64_t)statistics.speculative_count;
+        info->system_swapouts_pages = statistics.swapouts;
         info->available |= LEONE_METAL_HOST_SYSTEM_FREE_PAGES;
         info->available |= LEONE_METAL_HOST_SYSTEM_FILE_BACKED_PAGES;
         info->available |= LEONE_METAL_HOST_SYSTEM_SPECULATIVE_PAGES;
+        info->available |= LEONE_METAL_HOST_SYSTEM_SWAPOUTS_PAGES;
     }
 }
 

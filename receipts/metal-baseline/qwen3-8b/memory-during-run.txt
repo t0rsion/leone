@@ -1,0 +1,29 @@
+Sun Oct 11 00:19:20 UTC 2026
+  PID ELAPSED      TIME    RSS  %CPU STAT
+ 2515   00:35   0:05.47 713888   1.9 Ss  
+The system has 17179869184 (1048576 pages with a page size of 16384).
+System-wide memory free percentage: 50%
+Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                                     5662.
+Pages active:                                 254371.
+Pages inactive:                               251930.
+Pages speculative:                              1014.
+Pages throttled:                                   0.
+Pages wired down:                             235928.
+Pages purgeable:                                 142.
+"Translation faults":                     1476400161.
+Pages copy-on-write:                        25424248.
+Pages zero filled:                        1085543431.
+Pages reactivated:                          38168753.
+Pages purged:                                5452965.
+File-backed pages:                            195515.
+Anonymous pages:                              311800.
+Pages stored in compressor:                   506873.
+Pages occupied by compressor:                 266220.
+Decompressions:                             45904909.
+Compressions:                               61176077.
+Pageins:                                    80173994.
+Pageouts:                                     144008.
+Swapins:                                      720109.
+Swapouts:                                    1264312.
+vm.swapusage: total = 3072.00M  used = 2670.00M  free = 402.00M  (encrypted)

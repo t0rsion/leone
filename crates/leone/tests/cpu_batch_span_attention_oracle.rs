@@ -1,4 +1,5 @@
 use half::f16;
+use leone::test_support::upload_f32;
 use leone::{
     AttentionDecodeRow, AttentionShape, Backend, BufferLayout, BufferSnapshot, CpuBackend,
     CpuBuffer, KvReadSpan, KvReadView, Position,
@@ -16,16 +17,6 @@ struct Chunk {
     host_value: Vec<f16>,
     start: usize,
     capacity: usize,
-}
-
-fn upload_f32(backend: &mut CpuBackend, values: &[f32]) -> CpuBuffer {
-    let bytes: Vec<_> = values
-        .iter()
-        .flat_map(|value| value.to_le_bytes())
-        .collect();
-    backend
-        .upload(BufferLayout::f32(values.len()).unwrap(), &bytes)
-        .unwrap()
 }
 
 fn upload_f16(backend: &mut CpuBackend, values: &[f16]) -> CpuBuffer {

@@ -1,0 +1,154 @@
+{
+  "benchmark_task": {
+    "decode_token_limit": 32,
+    "greedy": true,
+    "path": "benchmarks/uzu-m4-stock-task.json",
+    "prompt_path": "benchmarks/metal-profile-prompt.txt",
+    "prompt_sha256": "57d8f0973e00e35cf4befbc5d618ad5d08fc92589ddb627d6e2c508bf7e4997f",
+    "repetitions": 3,
+    "sha256": "bed9b73b4486b93c8bab139ac0f516d19b726d6c046f0751876ebb1eb43276ae"
+  },
+  "comparison_limit": "Uzu weights use its own format. The selected Leone Q4_K_M GGUF is a different artifact until an independent quality oracle validates the comparison.",
+  "bench_result_limit": "The pinned Uzu bench runner hardcodes BenchResult.data_type to BF16. This field does not describe the mixed and quantized model.safetensors payload.",
+  "engine": {
+    "repository": "https://github.com/trymirai/uzu",
+    "revision": "8d01581474760bd1fc7f4a547ff1d02f7dada437",
+    "source_files": {
+      "crates/legacy/cli/src/bench/mod.rs": {
+        "sha256": "47d78877e756229fad9302031130e0d05799ac3726e9f6b9e834fe87f1c0de50",
+        "url": "https://raw.githubusercontent.com/trymirai/uzu/8d01581474760bd1fc7f4a547ff1d02f7dada437/crates/legacy/cli/src/bench/mod.rs"
+      },
+      "crates/legacy/cli/src/bench/model.rs": {
+        "sha256": "7c9f9c767af321e86d9ad7c2d602110800d6e63e8ef44d28d5349d890151ec55",
+        "url": "https://raw.githubusercontent.com/trymirai/uzu/8d01581474760bd1fc7f4a547ff1d02f7dada437/crates/legacy/cli/src/bench/model.rs"
+      },
+      "crates/legacy/cli/src/bench/runner.rs": {
+        "sha256": "138841ee433815fae182c7437748dd68f0338d55f8169b2c70617fc488ab2278",
+        "url": "https://raw.githubusercontent.com/trymirai/uzu/8d01581474760bd1fc7f4a547ff1d02f7dada437/crates/legacy/cli/src/bench/runner.rs"
+      },
+      "crates/uzu-engine/src/speculators/dflash_tfm.rs": {
+        "sha256": "be93c96f3cd0b21cfbd5f207b1951c820f0b375edc856ae7cd0c6d527fd57ddb",
+        "url": "https://raw.githubusercontent.com/trymirai/uzu/8d01581474760bd1fc7f4a547ff1d02f7dada437/crates/uzu-engine/src/speculators/dflash_tfm.rs"
+      },
+      "rust-toolchain.toml": {
+        "sha256": "3824f61152b4deea1e76a8000709a94406a21b5d35542883c1ebaad67230e71d",
+        "url": "https://raw.githubusercontent.com/trymirai/uzu/8d01581474760bd1fc7f4a547ff1d02f7dada437/rust-toolchain.toml"
+      },
+      "crates/legacy/uzu/src/registry/local/mod.rs": {
+        "sha256": "f60d960630364c704a01c4d577248c7e1b2b3d1386e265b11cfc1b7af3cd3949",
+        "url": "https://raw.githubusercontent.com/trymirai/uzu/8d01581474760bd1fc7f4a547ff1d02f7dada437/crates/legacy/uzu/src/registry/local/mod.rs"
+      },
+      "crates/legacy/hanashi/src/chat/hanashi/config/mod.rs": {
+        "sha256": "ada8b5a5cbf9907b796fb6d53434069d3e915bad0451c9df66460367020c91d9",
+        "url": "https://raw.githubusercontent.com/trymirai/uzu/8d01581474760bd1fc7f4a547ff1d02f7dada437/crates/legacy/hanashi/src/chat/hanashi/config/mod.rs"
+      },
+      "crates/legacy/hanashi/tests/data/registry.json": {
+        "sha256": "008b6194ce5675e055cf210a241fd4b1bc12ca122e8da6a0bf26bb3af9ee7c1a",
+        "url": "https://raw.githubusercontent.com/trymirai/uzu/8d01581474760bd1fc7f4a547ff1d02f7dada437/crates/legacy/hanashi/tests/data/registry.json"
+      }
+    },
+    "tag": "0.6.1"
+  },
+  "model": {
+    "api_response_sha256": "bd193b86040607a20be2dbeaa95136a4ce8d43b839f05d29e7bdae3a24641a02",
+    "api_url": "https://huggingface.co/api/models/trymirai/Qwen3.5-9B-M/revision/c7be6b81cf077f6b430b332bfad90adf35afa943?blobs=true",
+    "files": {
+      "config.json": {
+        "full_file_hash_status": "bounded_source_verified",
+        "hash_provenance": "bounded_source",
+        "sha256": "e1693f8baff5ae4b86b64cf8beaa3b8d01dcf92caf18eb4525ea6383b657e4d5",
+        "size_bytes": 74519,
+        "url": "https://huggingface.co/trymirai/Qwen3.5-9B-M/resolve/c7be6b81cf077f6b430b332bfad90adf35afa943/config.json"
+      },
+      "model.safetensors": {
+        "full_file_hash_status": "publisher_reported_not_locally_verified",
+        "hash_provenance": "publisher_lfs",
+        "sha256": "eb286a083fea0e01af939f618043f938cc4650ba9d77a44a462ed4d465e19985",
+        "size_bytes": 5189121136,
+        "url": "https://huggingface.co/trymirai/Qwen3.5-9B-M/resolve/c7be6b81cf077f6b430b332bfad90adf35afa943/model.safetensors"
+      },
+      "speculator/config.json": {
+        "full_file_hash_status": "bounded_source_verified",
+        "hash_provenance": "bounded_source",
+        "sha256": "366d09570f1905c02901435f525726c375a96f8edf61a2cf1dd533d2d53aa2ae",
+        "size_bytes": 16958,
+        "url": "https://huggingface.co/trymirai/Qwen3.5-9B-M/resolve/c7be6b81cf077f6b430b332bfad90adf35afa943/speculator/config.json"
+      },
+      "speculator/model.safetensors": {
+        "full_file_hash_status": "publisher_reported_not_locally_verified",
+        "hash_provenance": "publisher_lfs",
+        "sha256": "7bf2f687c01faa67fad46858102bce5a52fd10e88abc8e3a85741c64c4d9f454",
+        "size_bytes": 755228072,
+        "url": "https://huggingface.co/trymirai/Qwen3.5-9B-M/resolve/c7be6b81cf077f6b430b332bfad90adf35afa943/speculator/model.safetensors"
+      },
+      "speculator/shapes.json": {
+        "full_file_hash_status": "bounded_source_verified",
+        "hash_provenance": "bounded_source",
+        "sha256": "6797422a8ea193baae615bff23543133fe8e4d06c2a79e0ddc6b21e42ddb93fb",
+        "size_bytes": 959,
+        "url": "https://huggingface.co/trymirai/Qwen3.5-9B-M/resolve/c7be6b81cf077f6b430b332bfad90adf35afa943/speculator/shapes.json"
+      },
+      "tokenizer.json": {
+        "full_file_hash_status": "publisher_reported_not_locally_verified",
+        "hash_provenance": "publisher_lfs",
+        "sha256": "87a7830d63fcf43bf241c3c5242e96e62dd3fdc29224ca26fed8ea333db72de4",
+        "size_bytes": 19989343,
+        "url": "https://huggingface.co/trymirai/Qwen3.5-9B-M/resolve/c7be6b81cf077f6b430b332bfad90adf35afa943/tokenizer.json"
+      },
+      "encoding.json": {
+        "full_file_hash_status": "source_derived_local",
+        "hash_provenance": "pinned_stock_source",
+        "sha256": "07c2686c773551f5698dc52bf83f9f0a29642a5e89baa3d406d8d1b9a7fac4cd",
+        "size_bytes": 45,
+        "local_path": "research/comparisons/uzu-qwen35-9b-local-encoding.json"
+      }
+    },
+    "model_header": {
+      "bounded_header_sha256": "09059de56509d7c62c3703fd52bfd961b9d6b6a6b6aaa00fc90d1362bb734ca3",
+      "full_file_hash_status": "publisher_reported_not_locally_verified",
+      "quantized_spec": "IntSpec bits=4, group_size=32; other tensors use BF16 and F32",
+      "source": "HTTP 206 bytes 0-185455 of the pinned model.safetensors; __metadata__ and tensor dtypes"
+    },
+    "repository": "trymirai/Qwen3.5-9B-M",
+    "revision": "c7be6b81cf077f6b430b332bfad90adf35afa943",
+    "speculator_shapes": {
+      "device_keys": [
+        "Apple M6",
+        "Apple M5",
+        "Apple M5 Pro",
+        "Apple M5 Max"
+      ],
+      "local_path": "research/comparisons/uzu-qwen35-9b-shapes.json",
+      "sha256": "6797422a8ea193baae615bff23543133fe8e4d06c2a79e0ddc6b21e42ddb93fb",
+      "url": "https://huggingface.co/trymirai/Qwen3.5-9B-M/raw/c7be6b81cf077f6b430b332bfad90adf35afa943/speculator/shapes.json"
+    },
+    "local_registry_encoding": {
+      "publisher_file": false,
+      "reason": "The pinned publisher artifact omits encoding.json. The stock local registry requires it for chat sessions.",
+      "source_contract": "The pinned Uzu local registry loads encoding.json; its Qwen35 variant uses hanashi name qwen3.5.",
+      "sidecar_path": "research/comparisons/uzu-qwen35-9b-local-encoding.json",
+      "sidecar_sha256": "07c2686c773551f5698dc52bf83f9f0a29642a5e89baa3d406d8d1b9a7fac4cd"
+    }
+  },
+  "reproducer": {
+    "command": "cargo run --release -p cli -- bench MODEL_DIR TASK_JSON OUTPUT_JSON",
+    "model_dir": "The six publisher files plus the pinned source-derived encoding.json sidecar. All seven files must match this plan."
+  },
+  "schema": "leone.uzu-m4-stock-local-encoding-plan.v1",
+  "status": "planned_not_measured",
+  "stock_m4_speculation": {
+    "native_probe": {
+      "command": "LEONE_UZU_SPECULATOR_DIR=SPECULATOR_DIR cargo test -p uzu-engine --lib pinned_m4_shape_disables_stock_speculator -- --ignored --nocapture",
+      "expected_device_name": "Apple M4",
+      "expected_result": "DFlashTfmSpeculator::new returns None",
+      "patch_path": "research/comparisons/uzu-m4-speculator-probe.patch",
+      "patch_sha256": "e29f23d9334f0a2d5ed0cfafd3b874dec3e8431371899d5251fd52933cf37667",
+      "source_scope": "Adds one ignored test to the pinned Uzu test file; production code is unchanged.",
+      "status": "pending_native_run"
+    },
+    "runtime_confirmation": "pending_native_run",
+    "source_location": "crates/uzu-engine/src/speculators/dflash_tfm.rs:98",
+    "source_result": "disabled_by_missing_exact_device_and_default_shape"
+  },
+  "based_on_plan_sha256": "57144d4962dc26ef0cff806cf239f7fe0183b01a523eb97325a4234eab00dc04"
+}

@@ -50,32 +50,21 @@ if [ "$archive_target" != "$host_target" ]; then
     exit 1
 fi
 
-install -d "$prefix/bin"
+share="$prefix/share/leone"
+install -d "$prefix/bin" "$share/tools"
 install -m 0755 "$root/bin/leone" "$prefix/bin/leone"
-if [ -d "$root/plans" ]; then
-    install -d "$prefix/share/leone/plans"
-    for plan in "$root"/plans/*.json; do
-        [ -f "$plan" ] || continue
-        install -m 0644 "$plan" "$prefix/share/leone/plans/"
-    done
-fi
-if [ -d "$root/receipts" ]; then
-    install -d "$prefix/share/leone/receipts"
-    for receipt in "$root"/receipts/*.json; do
-        [ -f "$receipt" ] || continue
-        install -m 0644 "$receipt" "$prefix/share/leone/receipts/"
-    done
-fi
-if [ -f "$root/package-info.json" ] || [ -f "$root/environment.json" ]; then
-    install -d "$prefix/share/leone"
-    for metadata in package-info.json environment.json; do
-        if [ -f "$root/$metadata" ]; then
-            install -m 0644 "$root/$metadata" "$prefix/share/leone/$metadata"
-        fi
-    done
-fi
-if [ -f "$root/tools/checksum.sh" ]; then
-    install -d "$prefix/share/leone/tools"
-    install -m 0755 "$root/tools/checksum.sh" "$prefix/share/leone/tools/checksum.sh"
-fi
+for file in README.md compatibility.json package-info.json environment.json; do
+    [ -f "$root/$file" ] || continue
+    install -m 0644 "$root/$file" "$share/$file"
+done
+for tool in checksum.sh check-branches.py; do
+    [ -f "$root/tools/$tool" ] || continue
+    install -m 0755 "$root/tools/$tool" "$share/tools/$tool"
+done
+for file in "$root"/plans/*.json "$root"/docs/*.md; do
+    [ -f "$file" ] || continue
+    dir=${file%/*}
+    install -d "$share/${dir##*/}"
+    install -m 0644 "$file" "$share/${dir##*/}/"
+done
 printf 'installed %s\n' "$prefix/bin/leone"

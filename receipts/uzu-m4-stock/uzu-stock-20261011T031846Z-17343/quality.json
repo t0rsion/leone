@@ -1,0 +1,11 @@
+{
+  "schema_version": "leone.peer-quality.v1",
+  "receipt_id": "uzu-stock-20261011T031846Z-17343-quality",
+  "runtime_receipt_id": "uzu-stock-20261011T031846Z-17343",
+  "status": "unverified",
+  "oracle": null,
+  "model_sha256": "eb286a083fea0e01af939f618043f938cc4650ba9d77a44a462ed4d465e19985",
+  "speculator_model_sha256": "7bf2f687c01faa67fad46858102bce5a52fd10e88abc8e3a85741c64c4d9f454",
+  "task_sha256": "bed9b73b4486b93c8bab139ac0f516d19b726d6c046f0751876ebb1eb43276ae",
+  "reason": "No independent BF16 quality oracle was supplied for the pinned Uzu model."
+}

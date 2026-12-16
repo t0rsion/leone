@@ -1,0 +1,722 @@
+{
+  "schema": "leone.v0.5-experiment.v1",
+  "experiment": "E1",
+  "timestamp_utc": "2026-10-15T18:22:32.099925+00:00",
+  "commands": [
+    [
+      "git",
+      "rev-parse",
+      "HEAD"
+    ],
+    [
+      "git",
+      "status",
+      "--porcelain",
+      "--untracked-files=all"
+    ],
+    [
+      "nvcc",
+      "--version"
+    ],
+    [
+      "taskset",
+      "-c",
+      "16-31",
+      "nvcc",
+      "-arch=sm_89",
+      "-O3",
+      "--std=c++17",
+      "-Xcompiler=-fPIC",
+      "-Xptxas",
+      "-v",
+      "experiments/e1-gdn-scan/e1_harness.cu",
+      "-o",
+      "../../../../../../../tmp/leone-e1-7_aeeom1/e1_harness"
+    ],
+    [
+      "cu++filt",
+      "_ZN14leone_gdn_scan23gated_delta_scan_kernelILj64ELj128EEEvNS_19RecurrentRowsLaunchE"
+    ],
+    [
+      "cu++filt",
+      "_ZN14leone_gdn_scan23gated_delta_scan_kernelILj128ELj128EEEvNS_19RecurrentRowsLaunchE"
+    ],
+    [
+      "cu++filt",
+      "_ZN14leone_gdn_scan29recurrent_gate_prepass_kernelILj128EEEvNS_19RecurrentRowsLaunchE"
+    ],
+    [
+      "cu++filt",
+      "_ZN14leone_gdn_scan23causal_conv_rows_kernelENS_19RecurrentRowsLaunchE"
+    ],
+    [
+      "taskset",
+      "-c",
+      "16-31",
+      "flock",
+      "/tmp/leone-gpu.lock",
+      "../../../../../../../tmp/leone-e1-7_aeeom1/e1_harness",
+      "check"
+    ],
+    [
+      "nvidia-smi",
+      "--query-compute-apps=pid,process_name",
+      "--format=csv,noheader"
+    ],
+    [
+      "nvidia-smi",
+      "--query-gpu=name,driver_version,pstate,clocks.sm,clocks.mem,clocks.max.sm,power.draw,temperature.gpu,utilization.gpu",
+      "--format=csv,noheader,nounits"
+    ],
+    [
+      "taskset",
+      "-c",
+      "0-3,12-15",
+      "../../../../../../../tmp/leone-e1-7_aeeom1/e1_harness",
+      "time",
+      "128"
+    ],
+    [
+      "nvidia-smi",
+      "--query-gpu=name,driver_version,pstate,clocks.sm,clocks.mem,clocks.max.sm,power.draw,temperature.gpu,utilization.gpu",
+      "--format=csv,noheader,nounits"
+    ],
+    [
+      "nvidia-smi",
+      "--query-compute-apps=pid,process_name",
+      "--format=csv,noheader"
+    ],
+    [
+      "nvidia-smi",
+      "--query-gpu=name,driver_version,pstate,clocks.sm,clocks.mem,clocks.max.sm,power.draw,temperature.gpu,utilization.gpu",
+      "--format=csv,noheader,nounits"
+    ],
+    [
+      "taskset",
+      "-c",
+      "0-3,12-15",
+      "../../../../../../../tmp/leone-e1-7_aeeom1/e1_harness",
+      "time",
+      "64"
+    ],
+    [
+      "nvidia-smi",
+      "--query-gpu=name,driver_version,pstate,clocks.sm,clocks.mem,clocks.max.sm,power.draw,temperature.gpu,utilization.gpu",
+      "--format=csv,noheader,nounits"
+    ]
+  ],
+  "sha256": {
+    "crates/leone-cuda/cuda/gdn_scan.cuh": "4fc58dae48fe4c18e5a65dcaec23a94198374bdd8ddfc656122fa80309eec189",
+    "crates/leone-cuda/cuda/hybrid.cuh": "321975e55d28a1f241bce01378f19557d2e07f0e011f401a3f457c446830ca8f",
+    "experiments/e1-gdn-scan/e1_harness.cu": "cfe1cb5623c2329e23ebb743f82e46e956d08017c3c0560a08384c43c4c674c3",
+    "experiments/e1-gdn-scan/run_e1.py": "6470641147abd7bccdabb7f4366bfe81adc3de0f8edc98277efaadddcceedc05"
+  },
+  "git": {
+    "head": "42d9808972d90ce5c00fc0c50872f2a257c44de4",
+    "dirty": false
+  },
+  "nvcc_version": "Cuda compilation tools, release 13.4, V13.4.92",
+  "gpu": [
+    {
+      "name": "NVIDIA GeForce RTX 4090",
+      "driver": "615.78.08"
+    }
+  ],
+  "design_columns": 128,
+  "resource_report": [
+    {
+      "mangled_name": "_ZN14leone_gdn_scan23gated_delta_scan_kernelILj64ELj128EEEvNS_19RecurrentRowsLaunchE",
+      "stack_frame_bytes": 0,
+      "spill_stores_bytes": 0,
+      "spill_loads_bytes": 0,
+      "registers": 128,
+      "static_shared_memory_bytes": 16,
+      "demangled_name": "void leone_gdn_scan::gated_delta_scan_kernel<(unsigned int)64, (unsigned int)128>(leone_gdn_scan::RecurrentRowsLaunch)"
+    },
+    {
+      "mangled_name": "_ZN14leone_gdn_scan23gated_delta_scan_kernelILj128ELj128EEEvNS_19RecurrentRowsLaunchE",
+      "stack_frame_bytes": 0,
+      "spill_stores_bytes": 0,
+      "spill_loads_bytes": 0,
+      "registers": 128,
+      "static_shared_memory_bytes": 16,
+      "demangled_name": "void leone_gdn_scan::gated_delta_scan_kernel<(unsigned int)128, (unsigned int)128>(leone_gdn_scan::RecurrentRowsLaunch)"
+    },
+    {
+      "mangled_name": "_ZN14leone_gdn_scan29recurrent_gate_prepass_kernelILj128EEEvNS_19RecurrentRowsLaunchE",
+      "stack_frame_bytes": 0,
+      "spill_stores_bytes": 0,
+      "spill_loads_bytes": 0,
+      "registers": 26,
+      "static_shared_memory_bytes": 1024,
+      "demangled_name": "void leone_gdn_scan::recurrent_gate_prepass_kernel<(unsigned int)128>(leone_gdn_scan::RecurrentRowsLaunch)"
+    },
+    {
+      "mangled_name": "_ZN14leone_gdn_scan23causal_conv_rows_kernelENS_19RecurrentRowsLaunchE",
+      "stack_frame_bytes": 0,
+      "spill_stores_bytes": 0,
+      "spill_loads_bytes": 0,
+      "registers": 35,
+      "static_shared_memory_bytes": 0,
+      "demangled_name": "leone_gdn_scan::causal_conv_rows_kernel(leone_gdn_scan::RecurrentRowsLaunch)"
+    }
+  ],
+  "check": {
+    "exit_code": 0,
+    "cases": [
+      {
+        "case": "one-row-tiled",
+        "columns": 128,
+        "rows": 1,
+        "sequences": 1,
+        "bitwise": true
+      },
+      {
+        "case": "seven-rows-tiled",
+        "columns": 128,
+        "rows": 7,
+        "sequences": 1,
+        "bitwise": true
+      },
+      {
+        "case": "64-rows-tiled",
+        "columns": 128,
+        "rows": 64,
+        "sequences": 1,
+        "bitwise": true
+      },
+      {
+        "case": "4096-rows-split-1537-tiled",
+        "columns": 128,
+        "rows": 4096,
+        "sequences": 1,
+        "bitwise": true
+      },
+      {
+        "case": "4096-rows-tiled",
+        "columns": 128,
+        "rows": 4096,
+        "sequences": 1,
+        "bitwise": true
+      },
+      {
+        "case": "five-sequences-tiled",
+        "columns": 128,
+        "rows": 5,
+        "sequences": 5,
+        "bitwise": true
+      },
+      {
+        "case": "unequal-ranges-tiled",
+        "columns": 128,
+        "rows": 11,
+        "sequences": 3,
+        "bitwise": true
+      },
+      {
+        "case": "one-row-untiled",
+        "columns": 128,
+        "rows": 1,
+        "sequences": 1,
+        "bitwise": true
+      },
+      {
+        "case": "seven-rows-untiled",
+        "columns": 128,
+        "rows": 7,
+        "sequences": 1,
+        "bitwise": true
+      },
+      {
+        "case": "64-rows-untiled",
+        "columns": 128,
+        "rows": 64,
+        "sequences": 1,
+        "bitwise": true
+      },
+      {
+        "case": "4096-rows-split-1537-untiled",
+        "columns": 128,
+        "rows": 4096,
+        "sequences": 1,
+        "bitwise": true
+      },
+      {
+        "case": "4096-rows-untiled",
+        "columns": 128,
+        "rows": 4096,
+        "sequences": 1,
+        "bitwise": true
+      },
+      {
+        "case": "five-sequences-untiled",
+        "columns": 128,
+        "rows": 5,
+        "sequences": 5,
+        "bitwise": true
+      },
+      {
+        "case": "unequal-ranges-untiled",
+        "columns": 128,
+        "rows": 11,
+        "sequences": 3,
+        "bitwise": true
+      },
+      {
+        "case": "one-row-tiled",
+        "columns": 64,
+        "rows": 1,
+        "sequences": 1,
+        "bitwise": true
+      },
+      {
+        "case": "seven-rows-tiled",
+        "columns": 64,
+        "rows": 7,
+        "sequences": 1,
+        "bitwise": true
+      },
+      {
+        "case": "64-rows-tiled",
+        "columns": 64,
+        "rows": 64,
+        "sequences": 1,
+        "bitwise": true
+      },
+      {
+        "case": "4096-rows-split-1537-tiled",
+        "columns": 64,
+        "rows": 4096,
+        "sequences": 1,
+        "bitwise": true
+      },
+      {
+        "case": "4096-rows-tiled",
+        "columns": 64,
+        "rows": 4096,
+        "sequences": 1,
+        "bitwise": true
+      },
+      {
+        "case": "five-sequences-tiled",
+        "columns": 64,
+        "rows": 5,
+        "sequences": 5,
+        "bitwise": true
+      },
+      {
+        "case": "unequal-ranges-tiled",
+        "columns": 64,
+        "rows": 11,
+        "sequences": 3,
+        "bitwise": true
+      },
+      {
+        "case": "one-row-untiled",
+        "columns": 64,
+        "rows": 1,
+        "sequences": 1,
+        "bitwise": true
+      },
+      {
+        "case": "seven-rows-untiled",
+        "columns": 64,
+        "rows": 7,
+        "sequences": 1,
+        "bitwise": true
+      },
+      {
+        "case": "64-rows-untiled",
+        "columns": 64,
+        "rows": 64,
+        "sequences": 1,
+        "bitwise": true
+      },
+      {
+        "case": "4096-rows-split-1537-untiled",
+        "columns": 64,
+        "rows": 4096,
+        "sequences": 1,
+        "bitwise": true
+      },
+      {
+        "case": "4096-rows-untiled",
+        "columns": 64,
+        "rows": 4096,
+        "sequences": 1,
+        "bitwise": true
+      },
+      {
+        "case": "five-sequences-untiled",
+        "columns": 64,
+        "rows": 5,
+        "sequences": 5,
+        "bitwise": true
+      },
+      {
+        "case": "unequal-ranges-untiled",
+        "columns": 64,
+        "rows": 11,
+        "sequences": 3,
+        "bitwise": true
+      }
+    ],
+    "stderr": ""
+  },
+  "timings": {
+    "128": {
+      "compute_apps_before": [],
+      "before": [
+        {
+          "name": "NVIDIA GeForce RTX 4090",
+          "driver_version": "615.78.08",
+          "pstate": "P2",
+          "clocks.sm": "2700",
+          "clocks.mem": "10251",
+          "clocks.max.sm": "3150",
+          "power.draw": "83.47",
+          "temperature.gpu": "50",
+          "utilization.gpu": "98"
+        }
+      ],
+      "after": [
+        {
+          "name": "NVIDIA GeForce RTX 4090",
+          "driver_version": "615.78.08",
+          "pstate": "P2",
+          "clocks.sm": "2700",
+          "clocks.mem": "10251",
+          "clocks.max.sm": "3150",
+          "power.draw": "82.29",
+          "temperature.gpu": "51",
+          "utilization.gpu": "67"
+        }
+      ],
+      "measurements": {
+        "a": {
+          "row": "a",
+          "columns": 128,
+          "sequences": 1,
+          "rows_per_sequence": 4096,
+          "layers_per_slab": 1,
+          "state_bytes": 2228224,
+          "eviction_bytes": 0,
+          "warmup_calls": 2,
+          "status": 0,
+          "samples_us": {
+            "scan_total": [
+              6927.360057830811,
+              6929.408073425293,
+              6926.33581161499,
+              6924.287796020508,
+              6923.264026641846
+            ],
+            "complete_total": [
+              8390.656471252441,
+              8391.29638671875,
+              8386.560440063477,
+              8386.560440063477,
+              8384.480476379395
+            ],
+            "scan_per_row": [
+              1.6912500141188502,
+              1.691750017926097,
+              1.690999954007566,
+              1.6904999502003193,
+              1.6902500065043569
+            ],
+            "complete_per_row": [
+              2.0485001150518656,
+              2.0486563444137573,
+              2.047500107437372,
+              2.047500107437372,
+              2.046992303803563
+            ]
+          },
+          "statistics_us": {
+            "scan_total": {
+              "median": 6926.33581161499,
+              "minimum": 6923.264026641846,
+              "maximum": 6929.408073425293
+            },
+            "complete_total": {
+              "median": 8386.560440063477,
+              "minimum": 8384.480476379395,
+              "maximum": 8391.29638671875
+            },
+            "scan_per_row": {
+              "median": 1.690999954007566,
+              "minimum": 1.6902500065043569,
+              "maximum": 1.691750017926097
+            },
+            "complete_per_row": {
+              "median": 2.047500107437372,
+              "minimum": 2.046992303803563,
+              "maximum": 2.0486563444137573
+            }
+          }
+        },
+        "b": {
+          "row": "b",
+          "columns": 128,
+          "sequences": 5,
+          "rows_per_sequence": 1,
+          "layers_per_slab": 24,
+          "state_bytes": 267386880,
+          "eviction_bytes": 268435456,
+          "warmup_calls": 2,
+          "status": 0,
+          "samples_us": {
+            "scan_total": [
+              30.719999223947525,
+              31.74399957060814,
+              31.74399957060814,
+              31.74399957060814,
+              32.6399989426136
+            ],
+            "complete_total": [
+              39.93599861860275,
+              39.93599861860275,
+              40.95999896526337,
+              39.93599861860275,
+              40.95999896526337
+            ]
+          },
+          "statistics_us": {
+            "scan_total": {
+              "median": 31.74399957060814,
+              "minimum": 30.719999223947525,
+              "maximum": 32.6399989426136
+            },
+            "complete_total": {
+              "median": 39.93599861860275,
+              "minimum": 39.93599861860275,
+              "maximum": 40.95999896526337
+            }
+          }
+        }
+      }
+    },
+    "64": {
+      "compute_apps_before": [],
+      "before": [
+        {
+          "name": "NVIDIA GeForce RTX 4090",
+          "driver_version": "615.78.08",
+          "pstate": "P2",
+          "clocks.sm": "2700",
+          "clocks.mem": "10251",
+          "clocks.max.sm": "3150",
+          "power.draw": "82.29",
+          "temperature.gpu": "51",
+          "utilization.gpu": "67"
+        }
+      ],
+      "after": [
+        {
+          "name": "NVIDIA GeForce RTX 4090",
+          "driver_version": "615.78.08",
+          "pstate": "P2",
+          "clocks.sm": "2700",
+          "clocks.mem": "10251",
+          "clocks.max.sm": "3150",
+          "power.draw": "84.12",
+          "temperature.gpu": "52",
+          "utilization.gpu": "58"
+        }
+      ],
+      "measurements": {
+        "a": {
+          "row": "a",
+          "columns": 64,
+          "sequences": 1,
+          "rows_per_sequence": 4096,
+          "layers_per_slab": 1,
+          "state_bytes": 2228224,
+          "eviction_bytes": 0,
+          "warmup_calls": 2,
+          "status": 0,
+          "samples_us": {
+            "scan_total": [
+              4970.49617767334,
+              4969.215869903564,
+              4966.015815734863,
+              4966.207981109619,
+              4967.423915863037
+            ],
+            "complete_total": [
+              6435.743808746338,
+              6431.77604675293,
+              6427.39200592041,
+              6429.696083068848,
+              6428.671836853027
+            ],
+            "scan_per_row": [
+              1.2135000433772802,
+              1.213187468238175,
+              1.2124062050133944,
+              1.2124531203880906,
+              1.2127499794587493
+            ],
+            "complete_per_row": [
+              1.5712265158072114,
+              1.5702578239142895,
+              1.5691875014454126,
+              1.5697500202804804,
+              1.5694999601691961
+            ]
+          },
+          "statistics_us": {
+            "scan_total": {
+              "median": 4967.423915863037,
+              "minimum": 4966.015815734863,
+              "maximum": 4970.49617767334
+            },
+            "complete_total": {
+              "median": 6429.696083068848,
+              "minimum": 6427.39200592041,
+              "maximum": 6435.743808746338
+            },
+            "scan_per_row": {
+              "median": 1.2127499794587493,
+              "minimum": 1.2124062050133944,
+              "maximum": 1.2135000433772802
+            },
+            "complete_per_row": {
+              "median": 1.5697500202804804,
+              "minimum": 1.5691875014454126,
+              "maximum": 1.5712265158072114
+            }
+          }
+        },
+        "b": {
+          "row": "b",
+          "columns": 64,
+          "sequences": 5,
+          "rows_per_sequence": 1,
+          "layers_per_slab": 24,
+          "state_bytes": 267386880,
+          "eviction_bytes": 268435456,
+          "warmup_calls": 2,
+          "status": 0,
+          "samples_us": {
+            "scan_total": [
+              30.047999694943428,
+              29.440000653266907,
+              29.69600073993206,
+              30.7839997112751,
+              30.400000512599945
+            ],
+            "complete_total": [
+              40.16000032424927,
+              37.91999816894531,
+              38.91199827194214,
+              39.583999663591385,
+              39.93599861860275
+            ]
+          },
+          "statistics_us": {
+            "scan_total": {
+              "median": 30.047999694943428,
+              "minimum": 29.440000653266907,
+              "maximum": 30.7839997112751
+            },
+            "complete_total": {
+              "median": 39.583999663591385,
+              "minimum": 37.91999816894531,
+              "maximum": 40.16000032424927
+            }
+          }
+        }
+      }
+    }
+  },
+  "timing_lock": {
+    "method": "fcntl.flock LOCK_EX",
+    "path": "/tmp/leone-gpu.lock",
+    "scope": "compute apps, GPU before, time, GPU after"
+  },
+  "rows": {
+    "a": {
+      "128": {
+        "statistic": {
+          "metric": "scan_per_row",
+          "median_us": 1.690999954007566
+        },
+        "threshold": {
+          "maximum_us": 1.5
+        },
+        "pass": false
+      },
+      "64": {
+        "statistic": {
+          "metric": "scan_per_row",
+          "median_us": 1.2127499794587493
+        },
+        "threshold": {
+          "maximum_us": 1.5
+        },
+        "pass": true
+      }
+    },
+    "b": {
+      "128": {
+        "statistic": {
+          "metric": "complete_total",
+          "median_us": 39.93599861860275
+        },
+        "threshold": {
+          "maximum_us": 40.0
+        },
+        "pass": true
+      },
+      "64": {
+        "statistic": {
+          "metric": "complete_total",
+          "median_us": 39.583999663591385
+        },
+        "threshold": {
+          "maximum_us": 40.0
+        },
+        "pass": true
+      }
+    },
+    "c": {
+      "statistic": {
+        "exit_code": 0,
+        "all_cases_bitwise": true
+      },
+      "threshold": "exit 0 and every case bitwise",
+      "pass": true
+    },
+    "d": {
+      "statistic": [
+        {
+          "mangled_name": "_ZN14leone_gdn_scan23gated_delta_scan_kernelILj64ELj128EEEvNS_19RecurrentRowsLaunchE",
+          "spill_stores_bytes": 0,
+          "spill_loads_bytes": 0
+        },
+        {
+          "mangled_name": "_ZN14leone_gdn_scan23gated_delta_scan_kernelILj128ELj128EEEvNS_19RecurrentRowsLaunchE",
+          "spill_stores_bytes": 0,
+          "spill_loads_bytes": 0
+        },
+        {
+          "mangled_name": "_ZN14leone_gdn_scan29recurrent_gate_prepass_kernelILj128EEEvNS_19RecurrentRowsLaunchE",
+          "spill_stores_bytes": 0,
+          "spill_loads_bytes": 0
+        },
+        {
+          "mangled_name": "_ZN14leone_gdn_scan23causal_conv_rows_kernelENS_19RecurrentRowsLaunchE",
+          "spill_stores_bytes": 0,
+          "spill_loads_bytes": 0
+        }
+      ],
+      "threshold": {
+        "spill_stores_bytes": 0,
+        "spill_loads_bytes": 0
+      },
+      "pass": true
+    }
+  }
+}

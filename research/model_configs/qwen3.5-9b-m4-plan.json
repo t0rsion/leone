@@ -1,0 +1,37 @@
+{
+  "schema_version": "leone.hybrid-memory-plan.v1",
+  "models": {
+    "target": {
+      "repo": "Qwen/Qwen3.5-9B",
+      "revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+      "config_path": "research/model_configs/qwen3.5-9b-config.json",
+      "config_sha256": "d0883072e01861ed0b2d47be3c16c36a8e81c224c7ffaa310c6558fb3f932b05"
+    },
+    "drafter": {
+      "repo": "z-lab/Qwen3.5-9B-DFlash",
+      "revision": "5fc3b3d474760f18c516db87d84c37edbfd3ede6",
+      "config_path": "research/model_configs/qwen3.5-9b-dflash-config.json",
+      "config_sha256": "e68516cac920c0482d26858f21021a1ddd111069a685aa5aaa60ca2c41101bce"
+    }
+  },
+  "nominal_device_budget_bytes": 12713115648,
+  "nominal_device_budget_source": {
+    "receipt_path": "receipts/metal-baseline/qwen3-8b/metal-profile-20261011T001845Z-2515-runtime.json",
+    "receipt_sha256": "6b9a2be952d13aee5e1d2d51e5c51b7a28ae7a1bbe188fa63988ef001a7e3227",
+    "device_name": "Apple M4"
+  },
+  "layout": {
+    "target_kv_element_bytes": 2,
+    "target_conv_element_bytes": 4,
+    "target_recurrent_element_bytes": 4,
+    "drafter_kv_element_bytes": 2
+  },
+  "sessions": [
+    {
+      "context_tokens": 8192,
+      "verification_tokens": 16,
+      "recurrent_checkpoint_copies": 16
+    }
+  ],
+  "shared_prefix_tokens": 0
+}

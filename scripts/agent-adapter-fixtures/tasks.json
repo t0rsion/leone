@@ -1,0 +1,7 @@
+[
+  {"name": "add-positive", "message": "Fix add in calculator.py so add(2, 3) returns 5. Keep the tests unchanged.", "test": "python3 -m unittest test_calculator.CalculatorTests.test_add_positive"},
+  {"name": "multiply-positive", "message": "Fix multiply in calculator.py so multiply(3, 4) returns 12. Keep the tests unchanged.", "test": "python3 -m unittest test_calculator.CalculatorTests.test_multiply_positive"},
+  {"name": "add-negative", "message": "Fix add in calculator.py so add(-2, -3) returns -5. Keep the tests unchanged.", "test": "python3 -m unittest test_calculator.CalculatorTests.test_add_negative"},
+  {"name": "add-zero", "message": "Fix add in calculator.py so add(0, 7) returns 7. Keep the tests unchanged.", "test": "python3 -m unittest test_calculator.CalculatorTests.test_add_zero"},
+  {"name": "multiply-zero", "message": "Fix multiply in calculator.py so multiply(9, 0) returns 0. Keep the tests unchanged.", "test": "python3 -m unittest test_calculator.CalculatorTests.test_multiply_zero"}
+]

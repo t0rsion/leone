@@ -1,32 +1,30 @@
 #![cfg(target_os = "macos")]
 
+mod oracle_support;
+
 use leone::backend::{MemoryAccounting, MemoryClass};
 use leone::{
     Backend, DecodeExecution, GenerateOptions, GenerationResult, GenerationSession, LogitCapture,
     PendingPrefill, PrefillProgress, ReadyPrefill, Runtime, SessionReuseClass,
 };
 use leone_metal::MetalBackend;
-use serde::Deserialize;
-use sha2::{Digest, Sha256};
+use oracle_support::{assert_scaled_logit_close, file_sha256, pinned_model_sha256};
 use std::cell::Cell;
 use std::error::Error;
-use std::fs::File;
-use std::io::{self, Read};
+use std::io;
 use std::num::NonZeroUsize;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 type TestResult<T = ()> = Result<T, Box<dyn Error>>;
 
 const QWEN_MODEL: &str = "Qwen3-8B-Q4_K_M.gguf";
 const LLAMA_MODEL: &str = "Llama-3.2-1B-Instruct-Q4_K_M.gguf";
-const COMPATIBILITY_JSON: &str = include_str!("../../../packaging/compatibility.json");
 const FIXED_PROMPT_TOKENS: usize = 32;
 const FIXED_CONTEXT_TOKENS: usize = 64;
 const PREFILL_CHUNK_TOKENS: usize = 5;
 const PREFIX_OUTPUT_TOKENS: usize = 2;
 const CONTINUATION_OUTPUT_TOKENS: usize = 3;
 const BRANCH_OUTPUT_TOKENS: usize = 3;
-const LOGIT_TOLERANCE: f32 = 5e-3;
 
 #[test]
 #[ignore = "requires LEONE_METAL_MODEL=Qwen3-8B-Q4_K_M.gguf and an Apple GPU"]
@@ -42,11 +40,11 @@ fn llama_metal_session_lifecycle() -> TestResult {
 
 fn run_lifecycle(expected_model: &str) -> TestResult {
     let model = model_path(expected_model)?;
-    let model_digest = model_sha256(&model)?;
-    let expected_digest = gated_model_sha256(expected_architecture(expected_model))?;
+    let model_digest = file_sha256(&model)?;
     assert_eq!(
-        model_digest, expected_digest,
-        "model SHA does not match packaging gate"
+        Some(model_digest.as_str()),
+        pinned_model_sha256(expected_architecture(expected_model)),
+        "model SHA-256 does not match the pinned model"
     );
     let mut runtime = Runtime::load(MetalBackend::new()?, &model)?;
     println!(
@@ -80,33 +78,6 @@ fn run_lifecycle_checks(runtime: &mut Runtime<MetalBackend>, prompt: &[u32]) -> 
     fork_branches(runtime, prompt)?;
     hibernate_wake(runtime, prompt)?;
     Ok(())
-}
-
-#[derive(Deserialize)]
-struct CompatibilityManifest {
-    quality_gated_models: Vec<QualityGatedModel>,
-}
-
-#[derive(Deserialize)]
-struct QualityGatedModel {
-    architecture: String,
-    model_sha256: String,
-}
-
-fn gated_model_sha256(architecture: &str) -> TestResult<String> {
-    let manifest: CompatibilityManifest = serde_json::from_str(COMPATIBILITY_JSON)?;
-    manifest
-        .quality_gated_models
-        .into_iter()
-        .find(|model| model.architecture == architecture)
-        .map(|model| model.model_sha256)
-        .ok_or_else(|| {
-            io::Error::new(
-                io::ErrorKind::NotFound,
-                format!("compatibility manifest has no gated {architecture} model"),
-            )
-            .into()
-        })
 }
 
 fn model_path(expected_model: &str) -> TestResult<PathBuf> {
@@ -149,20 +120,6 @@ fn options(vocab_size: usize, max_tokens: usize) -> GenerateOptions {
     options.logit_capture =
         LogitCapture::Top(NonZeroUsize::new(vocab_size).expect("nonzero vocabulary"));
     options
-}
-
-fn model_sha256(path: &Path) -> TestResult<String> {
-    let mut file = File::open(path)?;
-    let mut digest = Sha256::new();
-    let mut buffer = [0_u8; 1024 * 1024];
-    loop {
-        let read = file.read(&mut buffer)?;
-        if read == 0 {
-            break;
-        }
-        digest.update(&buffer[..read]);
-    }
-    Ok(format!("{:x}", digest.finalize()))
 }
 
 fn config_identity(runtime: &Runtime<MetalBackend>) -> String {
@@ -221,6 +178,13 @@ fn resumable_prefill(runtime: &mut Runtime<MetalBackend>, prompt: &[u32]) -> Tes
     );
     let reference = one_chunk_reference(runtime, prompt)?;
     assert_results_close(&resumed, &reference, "different prefill chunks");
+    // The prefill product order depends on the device, never on the chunk length.
+    assert_results_bitwise(
+        &resumed,
+        &reference,
+        runtime.vocab_size(),
+        "different prefill chunks",
+    );
     assert_clean(runtime, &baseline, "one chunk cleanup");
     Ok(())
 }
@@ -357,7 +321,7 @@ where
             assert_eq!(record.processed_tokens(), expected_tokens)
         }
         PrefillProgress::Pending(_) | PrefillProgress::Ready(_) => {
-            return Err(io::Error::other(error_message).into())
+            return Err(io::Error::other(error_message).into());
         }
     }
     Ok(())
@@ -987,11 +951,10 @@ fn assert_results_close(actual: &GenerationResult, expected: &GenerationResult, 
         assert_eq!(left.len(), right.len(), "{label} top count {index}");
         for (rank, (left, right)) in left.iter().zip(&right).enumerate() {
             assert_eq!(left.token, right.token, "{label} token {index}:{rank}");
-            let scale = left.value.abs().max(right.value.abs()).max(1.0);
-            let difference = (left.value - right.value).abs();
-            assert!(
-                difference <= LOGIT_TOLERANCE * scale,
-                "{label} value {index}:{rank} differs by {difference}"
+            assert_scaled_logit_close(
+                left.value,
+                right.value,
+                &format!("{label} value {index}:{rank}"),
             );
         }
     }

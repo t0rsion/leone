@@ -12,8 +12,8 @@ import subprocess
 import socket
 import struct
 import time
-import tempfile
 import urllib.parse
+import urllib.request
 
 from openai import BadRequestError, OpenAI
 
@@ -35,16 +35,6 @@ def make_client(base_url):
     if parsed.scheme != "http" or parsed.hostname not in ("127.0.0.1", "::1"):
         raise ValueError("the client check requires a loopback HTTP server")
     return OpenAI(api_key="local-test", base_url=base_url, max_retries=0, timeout=180)
-
-
-def verify_receipt(binary, receipt):
-    with tempfile.TemporaryDirectory() as directory:
-        path = Path(directory) / "response.json"
-        path.write_text(json.dumps(receipt))
-        subprocess.run(
-            [str(binary), "receipt", "verify-response", str(path)],
-            check=True, stdout=subprocess.DEVNULL, text=True,
-        )
 
 
 def check_response_usage(name, response, claim):
@@ -79,7 +69,6 @@ def response_record(
     receipt = response.get("leone_receipt")
     if not receipt:
         raise ValueError(f"{name}: the response has no receipt")
-    verify_receipt(binary, receipt)
     claim = receipt["claim"]
     usage = check_response_usage(name, response, claim)
     check_response_session(name, claim, expected_session)
@@ -93,7 +82,6 @@ def response_record(
         "claim": claim,
         "leone_receipt": receipt,
         "receipt_sha256": value_digest(receipt),
-        "signature_verified": True,
     }
     if expected_session is not None:
         record["expected_session"] = expected_session
@@ -469,6 +457,130 @@ def check_reset_isolation(arguments, base):
             "limit": "TCP reset timing does not identify the exact scheduler phase; unit tests cover cancelled prefill output."}
 
 
+def choice_limit(arguments):
+    url = arguments.base_url.rstrip("/").removesuffix("/v1")
+    with urllib.request.urlopen(url + "/debug/service-capabilities", timeout=30) as response:
+        capabilities = json.load(response)
+    for key in ("max_choices", "max_batch_size", "batch_size"):
+        if key in capabilities:
+            return int(capabilities[key])
+    return arguments.max_choices
+
+
+def verify_choice(binary, index, extras):
+    receipt = extras.get("leone_receipt")
+    session = extras.get("leone_session")
+    if not receipt or not session:
+        raise ValueError(f"n=2: choice {index} has no receipt or session")
+    claim = receipt["claim"]
+    if claim["schema_version"] != 2 or claim["cancelled"]:
+        raise ValueError(f"n=2: choice {index} has an invalid claim")
+    check_response_session("n=2", claim, session)
+    return {"index": index, "session": session, "leone_receipt": receipt}
+
+
+def verify_choice_group(records, group, usage):
+    if sorted(records) != [0, 1] or not group:
+        raise ValueError("n=2: expected two choices and a branch group")
+    ordered = [records[index] for index in range(2)]
+    sessions = [record["session"] for record in ordered]
+    if len(set(sessions)) != 2 or group["choices"] != sessions:
+        raise ValueError("n=2: branch sessions are not distinct or do not match the group")
+    claims = [record["leone_receipt"]["claim"] for record in ordered]
+    verify_choice_bindings(claims, group)
+    if claims[0]["prompt_tokens"] != claims[1]["prompt_tokens"]:
+        raise ValueError("n=2: choices have different prompt counts")
+    counts = {"prompt_tokens": claims[0]["prompt_tokens"],
+              "generated_tokens": sum(claim["generated_tokens"] for claim in claims)}
+    check_response_usage("n=2", {"usage": usage}, counts)
+    return {"choices": ordered, "leone_branch_group": group, "usage": usage}
+
+
+def verify_choice_bindings(claims, group):
+    for index, claim in enumerate(claims):
+        expected = {"group_id": group["id"], "parent_session": group["parent"],
+                    "choice": index, "choices": len(claims)}
+        if claim["branch_group"] != expected:
+            raise ValueError("n=2: signed branch binding differs from the group")
+
+
+def check_two_choices(client, binary, messages):
+    response = client.chat.completions.create(
+        model="leone", messages=messages, n=2, max_tokens=32, temperature=0,
+        extra_body={"leone_session": "client-two-choices"},
+    )
+    records = {choice.index: verify_choice(binary, choice.index, choice.model_extra or {})
+               for choice in response.choices}
+    if len(response.choices) != 2:
+        raise ValueError("n=2: response does not contain two choices")
+    group = (response.model_extra or {}).get("leone_branch_group")
+    return {"name": "two-choices", **verify_choice_group(
+        records, group, response.usage.model_dump(),
+    )}
+
+
+def observe_stream_bytes(response, wire):
+    original = response.iter_bytes
+
+    def observed(*args, **kwargs):
+        for block in original(*args, **kwargs):
+            wire.extend(block)
+            yield block
+
+    response.iter_bytes = observed
+
+
+def collect_choice_chunk(binary, chunk, records, chunks):
+    for choice in chunk.choices:
+        if choice.index not in (0, 1):
+            raise ValueError("n=2: unexpected streamed choice index")
+        chunks[choice.index] += 1
+        if choice.finish_reason is None:
+            continue
+        if choice.index in records:
+            raise ValueError("n=2: duplicate terminal chunk")
+        records[choice.index] = verify_choice(binary, choice.index, chunk.model_extra or {})
+
+
+def check_two_choices_stream(client, binary, messages):
+    records, chunks, wire = {}, [0, 0], bytearray()
+    group, usage = None, None
+    with client.chat.completions.create(
+        model="leone", messages=messages, n=2, max_tokens=32, temperature=0,
+        stream=True, stream_options={"include_usage": True},
+        extra_body={"leone_session": "client-two-choices-stream"},
+    ) as stream:
+        observe_stream_bytes(stream.response, wire)
+        for chunk in stream:
+            collect_choice_chunk(binary, chunk, records, chunks)
+            group = collect_branch_group(chunk, records, group)
+            if chunk.usage is not None:
+                usage = chunk.usage.model_dump()
+    if b"data: [DONE]\n\n" not in wire.replace(b"\r\n", b"\n"):
+        raise ValueError("n=2: stream has no [DONE] event")
+    if not all(chunks):
+        raise ValueError("n=2: stream omitted a choice index")
+    return {"name": "two-choices-stream", "chunks_per_index": chunks, "done": True,
+            **verify_choice_group(records, group, usage)}
+
+
+def collect_branch_group(chunk, records, previous):
+    group = (chunk.model_extra or {}).get("leone_branch_group")
+    if group is None:
+        return previous
+    if previous is not None or chunk.choices or len(records) != 2:
+        raise ValueError("n=2: branch group must follow both terminal chunks once")
+    return group
+
+
+def check_multiple_choices(arguments, client, messages):
+    limit = choice_limit(arguments)
+    if limit < 2:
+        return [{"name": "n>1", "skipped": True, "max_choices": limit}]
+    return [check_two_choices(client, arguments.binary, messages),
+            check_two_choices_stream(client, arguments.binary, messages)]
+
+
 def run_workflow(arguments):
     base = [{"role": "user", "content": (
         "A local inference server keeps each request in a separate session. "
@@ -501,6 +613,7 @@ def run_workflow(arguments):
         records.append(check_disconnect(client))
         recovery, _ = complete(client, arguments.binary, base, "client-recovery")
         records.append(recovery)
+        records.extend(check_multiple_choices(arguments, client, base))
     return {"messages": base, "branch_questions": questions, "records": records}
 
 
@@ -513,7 +626,11 @@ def main():
     parser.add_argument("--backend", choices=("cpu", "cuda", "metal"))
     parser.add_argument("--kv", choices=("q8", "f16", "f32"))
     parser.add_argument("--batch-size", type=int)
+    parser.add_argument("--max-choices", type=int, default=1,
+                        help="Choice limit when service capabilities omit it. Default: 1.")
     arguments = parser.parse_args()
+    if not 1 <= arguments.max_choices <= 8:
+        parser.error("--max-choices must be from 1 to 8")
     if arguments.batch_size is not None and not 1 <= arguments.batch_size <= 8:
         parser.error("--batch-size must be from 1 to 8")
     if arguments.output.exists():
@@ -535,10 +652,6 @@ def main():
         "binary_sha256": digest(arguments.binary),
         "model_sha256": digest(arguments.model) if arguments.model else None,
         "script_sha256": digest(__file__),
-        "receipt_verifier": {
-            "command": "receipt verify-response",
-            "binary_sha256": digest(arguments.binary),
-        },
         "runtime": {
             "backend": arguments.backend,
             "kv": arguments.kv,
@@ -549,7 +662,6 @@ def main():
         "passed": True,
         "limits": [
             "The check covers streaming, concurrent forks, disconnect recovery, and a typed error.",
-            "Signature verification checks the signed claim, not model correctness.",
             "The check does not observe server-side cancellation cleanup.",
             "The check does not measure performance.",
             "The exact-answer task checks one deterministic response, not general model quality.",

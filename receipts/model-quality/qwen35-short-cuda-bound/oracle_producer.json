@@ -1,0 +1,118 @@
+{
+  "adapter": {
+    "artifact": {
+      "bytes": 20321,
+      "path": "llama_logits.cpp",
+      "sha256": "e63e0e5270b6f8128899739ef262b40ebf599729e3b06fd9a30af55c7dce0721"
+    },
+    "path": "research/oracle/llama_logits.cpp",
+    "sha256": "e63e0e5270b6f8128899739ef262b40ebf599729e3b06fd9a30af55c7dce0721"
+  },
+  "corpus": {
+    "name": "quality-v03.txt",
+    "sha256": "5ffe6a5add1432254f5a2a4da6596941177af7a94fa8c8b432b4a48ac2fcdad3"
+  },
+  "created_utc": "2026-10-11T01:49:23Z",
+  "engine": {
+    "git_commit": "d7fa69b7de2186b16c1024572273130d631038d7",
+    "name": "llama.cpp"
+  },
+  "executable": {
+    "linked_libraries": [
+      {
+        "name": "ld-linux-x86-64.so.2",
+        "sha256": "f5e11cc62f8f2c24dff532982559f4303dba3b17e7450551372a88c8e7ea8757"
+      },
+      {
+        "name": "libc.so.6",
+        "sha256": "02c8c3d06180beee9c7d0392aa85736c7d19f274a81e7f8f0b3d9e28e0641524"
+      },
+      {
+        "name": "libgcc_s.so.1",
+        "sha256": "e618cb9c90c2eb3a1dad1cfea5b6c1eebcf2e799ad805976f4ae47bdd61c716a"
+      },
+      {
+        "name": "libggml-base.so.0",
+        "sha256": "25757a3ee7b2d30a6407c2c338ceb88fa7da768bf8d9f5d390880629fb3cb9bc"
+      },
+      {
+        "name": "libggml-cpu.so.0",
+        "sha256": "7d2a1866dc7aa6e8d62c88e2df813105ba38b2a4ad4fbe380291b14c7954d9ec"
+      },
+      {
+        "name": "libggml.so.0",
+        "sha256": "d99e692a036ce0dc43ac86385e9532269dcc47a3821c64dd9c23d59f0516ab67"
+      },
+      {
+        "name": "libgomp.so.1",
+        "sha256": "d6c6309ee83dbe9b50bf38342489799a4822ee22451677730ff5542aa74bdefc"
+      },
+      {
+        "name": "libllama.so.0",
+        "sha256": "ff53547ef97a7124bd50d452a528ed27c6c36136240219e3f2d83f4b76c12d09"
+      },
+      {
+        "name": "libm.so.6",
+        "sha256": "965106704753eefe8c31ae7da6daba3ead3d18c52b19b5fcc41178bcc4aa999d"
+      },
+      {
+        "name": "libstdc++.so.6",
+        "sha256": "f5fc7380f2ae46fa4053a64be04e7b98109f1066a4bbfff3c37042488aa0be0e"
+      }
+    ],
+    "path": "llama-logits-oracle-cpu",
+    "sha256": "dc0968eecb676cfd5a504b73926e5070e68e58b9c924d54f7d0905bd73d894ac"
+  },
+  "execution": {
+    "arithmetic_dtype": "implementation-selected",
+    "backend_registry": "CPU",
+    "context_capacity": 512,
+    "device": "cpu",
+    "device_description": "13th Gen Intel(R) Core(TM) i9-13900KS",
+    "device_id": null,
+    "device_name": "CPU",
+    "device_type": "cpu",
+    "effective_n_batch": 512,
+    "effective_n_ubatch": 512,
+    "flash_attention": "disabled",
+    "flash_attention_effective": "implementation-selected",
+    "logits_dtype": "f32",
+    "n_batch": 512,
+    "n_ubatch": 512,
+    "offload_kqv": false,
+    "op_offload": false,
+    "threads": 16
+  },
+  "input": {
+    "rows": 2399,
+    "stride_tokens": 511,
+    "tokens": {
+      "bytes": 9600,
+      "count": 2400,
+      "encoding": "u32le",
+      "path": "tokens.u32le",
+      "sha256": "cc4229c8fc8b8dbb8e2196203775c2bd5367f412774a3c9dacb1e8f02e5c789c"
+    },
+    "vocab_size": 248320,
+    "window_tokens": 512
+  },
+  "logits": {
+    "bytes": 2382878720,
+    "encoding": "row-major-f32-le",
+    "path": "oracle.f32",
+    "sha256": "3b52fe3d5c972be3f8152d26d0cbaa6ff2a7807bc396975003f6f66bb0e231c8"
+  },
+  "model": {
+    "architecture": "qwen35",
+    "context_tokens": 262144,
+    "path": "Qwen3.5-9B-official-c2022362-BF16.gguf",
+    "sha256": "ced2454ea7b9caa94921cf95baa5ef0a61b4e2c1f0017bf393d1e81b68d0a7ec",
+    "size_bytes": 17909729280,
+    "storage_type": "BF16",
+    "storage_type_id": 32,
+    "tokenizer": "gpt2",
+    "vocab_size": 248320
+  },
+  "schema_version": "leone.llama-oracle.v2",
+  "source_commit": "966f70f664363deaffbcc50bc44f202393fc79ba"
+}

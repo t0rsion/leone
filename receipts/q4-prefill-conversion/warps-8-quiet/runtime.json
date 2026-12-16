@@ -1,0 +1,260 @@
+{
+  "builds": {
+    "baseline": {
+      "build_info": {
+        "build_config_sha256": "7fc28150b6914a2600ae546675aa441d59077b738addb40631a76b172a3142e3",
+        "build_flags": "",
+        "build_flags_raw_sha256": "777f81de2c1eca7c44701e667dc911d16a68ccc2bdbd5f0aa379c6c42979cb17",
+        "build_flags_redacted": false,
+        "build_flags_redaction_count": 0,
+        "build_flags_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "features": "cuda,default",
+        "host": "x86_64-unknown-linux-gnu",
+        "linker_inputs": "AR,ARFLAGS,CC,CFLAGS,CPPFLAGS,CXX,CXXFLAGS,DYLD_LIBRARY_PATH,LD,LDFLAGS,LD_LIBRARY_PATH,LIBRARY_PATH,OBJCFLAGS,RANLIB,RUSTC_LINKER,SDKROOT",
+        "linker_inputs_sha256": "500676e348f6e031c6c9befd2a50bff87a9d8b03fa05cd1d8f57b6a7fd807fbf",
+        "native_provenance": "complete",
+        "native_tool_versions": "nvcc=nvcc: NVIDIA (R) Cuda compiler driver Copyright (c) 2005-2026 NVIDIA Corporation Built on Tue_Sep_01_08:45:21_PDT_2026 Cuda compilation tools, release 13.4, V13.4.92 Build <redacted>",
+        "native_tools_sha256": "5fa8f927d5cf22613d085aa94fae474c6f52511e5a8130a59d359906075a48e4",
+        "profile": "release",
+        "profile_inputs": "none",
+        "profile_inputs_sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+        "provenance_unknown": false,
+        "rustc": "rustc 1.92.0 (ded5c06cf 2025-12-08) binary: rustc commit-hash: ded5c06cf21d2b93bffd5d884aa6e96934ee4234 commit-date: 2025-12-08 host: x86_64-unknown-linux-gnu release: 1.92.0 LLVM version: 21.1.3",
+        "rustc_sha256": "028fd60b0e0add5505c661cd3ccde91393d615c8729bd95d94ab1e91409b36a1",
+        "schema_version": "leone.build-info.v1",
+        "source_commit": "cb87e44986477ef16f6345a42812c4a2b0f95354",
+        "source_paths": [
+          "Cargo.toml",
+          "Cargo.lock",
+          "crates",
+          "fixtures",
+          ".cargo",
+          "rust-toolchain",
+          "rust-toolchain.toml",
+          "build-support"
+        ],
+        "source_tree_dirty": false,
+        "source_tree_sha256": "cf2c6f3b7826a98bb2a53e4f18a4f36a8b1264fe564e69b617dbfcffa15bb45b",
+        "target": "x86_64-unknown-linux-gnu",
+        "tool_versions": "rustc=rustc 1.92.0 (ded5c06cf 2025-12-08) binary: rustc commit-hash: ded5c06cf21d2b93bffd5d884aa6e96934ee4234 commit-date: 2025-12-08 host: x86_64-unknown-linux-gnu release: 1.92.0 LLVM version: 21.1.3;rustc-wrapper=not-selected;rustc-workspace-wrapper=not-selected;linker=not-selected",
+        "toolchain_sha256": "976232d94e6038572fc7b493f8cef3c4fb15ff564a4600cb98ea871891b3146f",
+        "version": "0.4.0"
+      },
+      "cli_binary_sha256": "272c24621c14a2e812fd09bceca91a8e303e3f8974d7c4bc7b25b112722449ae",
+      "commands": [
+        [
+          "taskset",
+          "-c",
+          "16-31",
+          "cargo",
+          "+1.92",
+          "build",
+          "--release",
+          "--target-dir",
+          "target",
+          "-p",
+          "leone-cuda",
+          "--example",
+          "q4_prefill_conversion"
+        ],
+        [
+          "taskset",
+          "-c",
+          "16-31",
+          "cargo",
+          "+1.92",
+          "build",
+          "--release",
+          "--target-dir",
+          "target",
+          "-p",
+          "leone-cli",
+          "--features",
+          "cuda"
+        ]
+      ],
+      "kernel_sha256": "8a094b3bdf170fa9295ab22734793048759e1dbefa86c0b9e172fee82c6abefb",
+      "probe_binary_sha256": "ac9058dcb441e2fec21b4d99d5053f13e19997e9ec1906ab23447eda80c846b5",
+      "probe_sha256": "d73e37cb1aa23eaf386a473767f4193de68f48f961d36df3821fc9f68c320f36",
+      "schema": "leone.q4-prefill-conversion-build.v1",
+      "warps_per_cta": null
+    },
+    "candidate": {
+      "build_info": {
+        "build_config_sha256": "1d51c0d2ae976624805014ddb4f146146b2424c3336375616ac9a88698a5efc1",
+        "build_flags": "",
+        "build_flags_raw_sha256": "777f81de2c1eca7c44701e667dc911d16a68ccc2bdbd5f0aa379c6c42979cb17",
+        "build_flags_redacted": false,
+        "build_flags_redaction_count": 0,
+        "build_flags_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "features": "cuda,default",
+        "host": "x86_64-unknown-linux-gnu",
+        "linker_inputs": "AR,ARFLAGS,CC,CFLAGS,CPPFLAGS,CXX,CXXFLAGS,DYLD_LIBRARY_PATH,LD,LDFLAGS,LD_LIBRARY_PATH,LIBRARY_PATH,OBJCFLAGS,RANLIB,RUSTC_LINKER,SDKROOT",
+        "linker_inputs_sha256": "ea4b69a25c154eb56549a5f8a266252bc188492ca099a96de0aa7408a09c61e3",
+        "native_provenance": "complete",
+        "native_tool_versions": "nvcc=nvcc: NVIDIA (R) Cuda compiler driver Copyright (c) 2005-2026 NVIDIA Corporation Built on Tue_Sep_01_08:45:21_PDT_2026 Cuda compilation tools, release 13.4, V13.4.92 Build <redacted>",
+        "native_tools_sha256": "5fa8f927d5cf22613d085aa94fae474c6f52511e5a8130a59d359906075a48e4",
+        "profile": "release",
+        "profile_inputs": "none",
+        "profile_inputs_sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+        "provenance_unknown": false,
+        "rustc": "rustc 1.92.0 (ded5c06cf 2025-12-08) binary: rustc commit-hash: ded5c06cf21d2b93bffd5d884aa6e96934ee4234 commit-date: 2025-12-08 host: x86_64-unknown-linux-gnu release: 1.92.0 LLVM version: 21.1.3",
+        "rustc_sha256": "028fd60b0e0add5505c661cd3ccde91393d615c8729bd95d94ab1e91409b36a1",
+        "schema_version": "leone.build-info.v1",
+        "source_commit": "768e87757d93cf607288334fbed838186ddb451b",
+        "source_paths": [
+          "Cargo.toml",
+          "Cargo.lock",
+          "crates",
+          "fixtures",
+          ".cargo",
+          "rust-toolchain",
+          "rust-toolchain.toml",
+          "build-support"
+        ],
+        "source_tree_dirty": false,
+        "source_tree_sha256": "7ecf63cd94277ce674e603ddbe3d22ae5fdd70a9bf228661ebdf36d4422da96e",
+        "target": "x86_64-unknown-linux-gnu",
+        "tool_versions": "rustc=rustc 1.92.0 (ded5c06cf 2025-12-08) binary: rustc commit-hash: ded5c06cf21d2b93bffd5d884aa6e96934ee4234 commit-date: 2025-12-08 host: x86_64-unknown-linux-gnu release: 1.92.0 LLVM version: 21.1.3;rustc-wrapper=not-selected;rustc-workspace-wrapper=not-selected;linker=not-selected",
+        "toolchain_sha256": "976232d94e6038572fc7b493f8cef3c4fb15ff564a4600cb98ea871891b3146f",
+        "version": "0.4.0"
+      },
+      "cli_binary_sha256": "017bc40edbf9faf0ce36c2465ea5d664dc76f984298a542eb28227418f3512ed",
+      "commands": [
+        [
+          "taskset",
+          "-c",
+          "16-31",
+          "cargo",
+          "+1.92",
+          "build",
+          "--release",
+          "--target-dir",
+          "target",
+          "-p",
+          "leone-cuda",
+          "--example",
+          "q4_prefill_conversion"
+        ],
+        [
+          "taskset",
+          "-c",
+          "16-31",
+          "cargo",
+          "+1.92",
+          "build",
+          "--release",
+          "--target-dir",
+          "target",
+          "-p",
+          "leone-cli",
+          "--features",
+          "cuda"
+        ]
+      ],
+      "kernel_sha256": "bd497ccb0da71fcbeca7e07c9545e0abe54e88a822fc7a6468257dea612e7499",
+      "probe_binary_sha256": "c41ad59433420df15f91049c840bbde2b27199d94fdb22b2bb8428b732b22dc9",
+      "probe_sha256": "d73e37cb1aa23eaf386a473767f4193de68f48f961d36df3821fc9f68c320f36",
+      "schema": "leone.q4-prefill-conversion-build.v1",
+      "warps_per_cta": 8
+    }
+  },
+  "candidate_warps_per_cta": 8,
+  "config_sha256": "9918fdcd1bbe9fb5fe55594443175a9cd82a0d54e207e92ce8c7132393ae12d0",
+  "created_utc": "2026-10-11T02:18:17.386053+00:00",
+  "effect_gates_passed": false,
+  "failure": null,
+  "gates": [
+    {
+      "median_speedup": 2.6573225917967425,
+      "metric": "samples_us",
+      "minimum_speedup": 0.9803921568627451,
+      "paired_speedup_ratios": [
+        2.7253625049448966,
+        2.6615714946313442,
+        2.665605801334801,
+        2.644093604563468,
+        2.646057358094492,
+        2.649530004399608,
+        2.6573225917967425
+      ],
+      "passed": true,
+      "workload": "1024x4096"
+    },
+    {
+      "median_speedup": 3.2677751130996397,
+      "metric": "samples_us",
+      "minimum_speedup": 0.9803921568627451,
+      "paired_speedup_ratios": [
+        3.2736573561105815,
+        3.262812033413825,
+        3.267456482531377,
+        3.2677751130996397,
+        3.2667127862141516,
+        3.273224867419311,
+        3.269511242442769
+      ],
+      "passed": true,
+      "workload": "4096x4096"
+    },
+    {
+      "median_speedup": 1.3108673114310525,
+      "metric": "samples_us",
+      "minimum_speedup": 1.5,
+      "paired_speedup_ratios": [
+        1.310506258553329,
+        1.3107960906082408,
+        1.3117420973098879,
+        1.3108673114310525,
+        1.3123212946407259,
+        1.31068367395309,
+        1.312217433877281
+      ],
+      "passed": false,
+      "workload": "12288x4096"
+    },
+    {
+      "median_speedup": 1.311368544876397,
+      "metric": "samples_us",
+      "minimum_speedup": 1.5,
+      "paired_speedup_ratios": [
+        1.3110387831107562,
+        1.311270321899358,
+        1.3120005133799653,
+        1.311368544876397,
+        1.310825703558718,
+        1.3117292310572497,
+        1.3114071188167375
+      ],
+      "passed": false,
+      "workload": "4096x12288"
+    }
+  ],
+  "id": "dbf7e382-7d6d-4a83-9ece-f5785685edab",
+  "machine": {
+    "clocks.mem": "405",
+    "clocks.sm": "210",
+    "compute_cap": "8.9",
+    "driver_version": "615.78.08",
+    "l2_cache_bytes": 75497472,
+    "memory.total": "24564",
+    "name": "NVIDIA GeForce RTX 4090",
+    "power.draw": "13.57",
+    "power.limit": "500.00",
+    "temperature.gpu": "45",
+    "uuid": "GPU-553e444b-c01e-b887-d639-401498d697e9"
+  },
+  "model_sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
+  "model_stage_ran": false,
+  "observations_sha256": "806ed6c1f28c52208497e73bb6196de9297be3da82ea929fbd77d34cbe39ba41",
+  "quality_id": "b7ffc2ec-4006-497c-8555-787873e4e299",
+  "quality_sha256": "9f2860618db647a50cc2b351e79a69af396942e376d417d4108f85b37d773abc",
+  "runner_sha256": "7858acd5df011f7be1832d600eb2083a7ed1400c5ed1db0d9afc74d59261cc80",
+  "schema": "leone.q4-prefill-conversion-runtime.v1",
+  "source_delta": {
+    "patch_sha256": "6f363692708155317f6d3d15dabf97a9e2a4664981f0c8a4d29694400e8c01df",
+    "paths": [
+      "crates/leone-cuda/cuda/ie_cuda.cu"
+    ]
+  }
+}

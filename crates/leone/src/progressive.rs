@@ -97,32 +97,6 @@ impl ProgressiveCodes {
             .collect())
     }
 
-    /// Returns the two-bit base codes used by an approximate view.
-    pub fn decode_base(&self) -> Result<Vec<u8>, ProgressiveError> {
-        self.validate_plane_sizes()?;
-        Ok(unpack(&self.base, BASE_BITS, self.codes))
-    }
-
-    pub const fn width(&self) -> ProgressiveWidth {
-        self.width
-    }
-
-    pub const fn len(&self) -> usize {
-        self.codes
-    }
-
-    pub const fn is_empty(&self) -> bool {
-        self.codes == 0
-    }
-
-    pub fn base_bytes(&self) -> &[u8] {
-        &self.base
-    }
-
-    pub fn refinement_bytes(&self) -> &[u8] {
-        &self.refinement
-    }
-
     /// Returns stored bytes, including terminal-byte padding in both planes.
     pub fn stored_bytes(&self) -> usize {
         self.base.len() + self.refinement.len()

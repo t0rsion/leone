@@ -1,0 +1,158 @@
+{
+  "schema_version": "leone.llama-oracle.v2",
+  "created_utc": "2026-10-11T04:09:23Z",
+  "source_commit": "2b4ebe902a98625eb23598a2adc83406c65f6b0f",
+  "engine": {
+    "name": "llama.cpp",
+    "git_commit": "d7fa69b7de2186b16c1024572273130d631038d7"
+  },
+  "adapter": {
+    "path": "research/oracle/llama_logits.cpp",
+    "sha256": "e63e0e5270b6f8128899739ef262b40ebf599729e3b06fd9a30af55c7dce0721",
+    "artifact": {
+      "path": "llama_logits.cpp",
+      "sha256": "e63e0e5270b6f8128899739ef262b40ebf599729e3b06fd9a30af55c7dce0721",
+      "bytes": 20321
+    }
+  },
+  "executable": {
+    "path": "target/llama-logits-oracle-cuda",
+    "sha256": "b934f9653dfb43bd1b328c9f0def2c585bdef011ea0727baddc131f709f87390",
+    "linked_libraries": [
+      {
+        "name": "ld-linux-x86-64.so.2",
+        "sha256": "f5e11cc62f8f2c24dff532982559f4303dba3b17e7450551372a88c8e7ea8757"
+      },
+      {
+        "name": "libc.so.6",
+        "sha256": "02c8c3d06180beee9c7d0392aa85736c7d19f274a81e7f8f0b3d9e28e0641524"
+      },
+      {
+        "name": "libcublas.so.13",
+        "sha256": "c0c5a5f16b29c42f1b55b4d081f2ae685e602e3fcf37b7407049d7247036d023"
+      },
+      {
+        "name": "libcublasLt.so.13",
+        "sha256": "d3b51f2253ba58f0a7f299b883bc6b4f3a27f81701c9ab15accb3bd770a91669"
+      },
+      {
+        "name": "libcuda.so.1",
+        "sha256": "f73320931be3c4eabc120a1a7fea25f34f324c0f93e35891f98e81a722b5dfc3"
+      },
+      {
+        "name": "libcudart.so.13",
+        "sha256": "7fb00519a24512bf677b59e87921e5c05aac8246ceb6a57435c0d9dfeef364f6"
+      },
+      {
+        "name": "libdl.so.2",
+        "sha256": "9b3812e7f6b766e2d0a1d9eeca1a58c1272392859e8b04f708b2f86b2256d03c"
+      },
+      {
+        "name": "libgcc_s.so.1",
+        "sha256": "e618cb9c90c2eb3a1dad1cfea5b6c1eebcf2e799ad805976f4ae47bdd61c716a"
+      },
+      {
+        "name": "libggml-base.so.0",
+        "sha256": "25757a3ee7b2d30a6407c2c338ceb88fa7da768bf8d9f5d390880629fb3cb9bc"
+      },
+      {
+        "name": "libggml-cpu.so.0",
+        "sha256": "f7c29cfe347778248d9ec20295ffd50ba0b241e6580c06b4621fa0e1700c0890"
+      },
+      {
+        "name": "libggml-cuda.so",
+        "sha256": "35d8eafffc55b90566cb7d6716606e7fc537424d427669d89cff604c106edf38"
+      },
+      {
+        "name": "libggml-cuda.so.0",
+        "sha256": "35d8eafffc55b90566cb7d6716606e7fc537424d427669d89cff604c106edf38"
+      },
+      {
+        "name": "libggml-cuda.so.0.21.0",
+        "sha256": "35d8eafffc55b90566cb7d6716606e7fc537424d427669d89cff604c106edf38"
+      },
+      {
+        "name": "libggml.so.0",
+        "sha256": "8f1a0a82f3946365cb3354fe8d5c8a0162832f5ab483d64d2e3beab91e22739b"
+      },
+      {
+        "name": "libgomp.so.1",
+        "sha256": "d6c6309ee83dbe9b50bf38342489799a4822ee22451677730ff5542aa74bdefc"
+      },
+      {
+        "name": "libllama.so.0",
+        "sha256": "07fa60c6b0f75c06387219fcaa2b69cc921a1036d0e81a9bd741e34156f9c164"
+      },
+      {
+        "name": "libm.so.6",
+        "sha256": "965106704753eefe8c31ae7da6daba3ead3d18c52b19b5fcc41178bcc4aa999d"
+      },
+      {
+        "name": "libnccl.so.2",
+        "sha256": "1573c76455f1b1b99ba402635c3c920a71be9f8249d7d9fa54cba4b8d2cf22b7"
+      },
+      {
+        "name": "libpthread.so.0",
+        "sha256": "839b91403f89fa4c6888d50deb2b59cd0612f8cfe3d57dd9d6314832b4cb31ab"
+      },
+      {
+        "name": "librt.so.1",
+        "sha256": "e06e12b8a78494908d08376838c380fb3817bfd7d54f6a86ef050016f7ade5f8"
+      },
+      {
+        "name": "libstdc++.so.6",
+        "sha256": "f5fc7380f2ae46fa4053a64be04e7b98109f1066a4bbfff3c37042488aa0be0e"
+      }
+    ]
+  },
+  "model": {
+    "path": "models/Qwen3.5-9B-official-c2022362-Q4_K_M.gguf",
+    "sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+    "storage_type": "Q4_K - Medium",
+    "storage_type_id": 15,
+    "size_bytes": 5618141184,
+    "context_tokens": 262144,
+    "vocab_size": 248320,
+    "architecture": "qwen35",
+    "tokenizer": "gpt2"
+  },
+  "input": {
+    "tokens": {
+      "path": "target/model-quality/qwen35-short/tokens.u32le",
+      "sha256": "cc4229c8fc8b8dbb8e2196203775c2bd5367f412774a3c9dacb1e8f02e5c789c",
+      "bytes": 9600,
+      "count": 2400,
+      "encoding": "u32le"
+    },
+    "window_tokens": 512,
+    "stride_tokens": 511,
+    "rows": 2399,
+    "vocab_size": 248320
+  },
+  "execution": {
+    "device": "cuda",
+    "backend_registry": "CUDA",
+    "device_type": "gpu",
+    "device_name": "CUDA0",
+    "device_description": "NVIDIA GeForce RTX 4090",
+    "device_id": "0000:01:00.0",
+    "threads": 16,
+    "n_batch": 512,
+    "n_ubatch": 512,
+    "context_capacity": 512,
+    "effective_n_batch": 512,
+    "effective_n_ubatch": 512,
+    "flash_attention": "disabled",
+    "flash_attention_effective": "implementation-selected",
+    "offload_kqv": true,
+    "op_offload": true,
+    "arithmetic_dtype": "implementation-selected",
+    "logits_dtype": "f32"
+  },
+  "logits": {
+    "path": "target/model-quality/qwen35-short/llama-q4-cuda-full.f32",
+    "sha256": "e78f0d4eb6a32225261d1511e01b8dbe7039212921607a2b4175e2349023b2f1",
+    "bytes": 2382878720,
+    "encoding": "row-major-f32-le"
+  }
+}

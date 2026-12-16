@@ -1,0 +1,17 @@
+{
+  "schema": "leone.dflash.target-registry.v1",
+  "target_repository": "Qwen/Qwen3.5-9B",
+  "target_revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+  "artifact_sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+  "tokenizer_sha256": "acccebd1c376cc6c262cc6cb2bebecf89cec4cc7fa4fa566d3dc8d9598c0be05",
+  "tokenizer_keys": [
+    "tokenizer.ggml.eos_token_id",
+    "tokenizer.ggml.merges",
+    "tokenizer.ggml.model",
+    "tokenizer.ggml.pre",
+    "tokenizer.ggml.token_type",
+    "tokenizer.ggml.tokens"
+  ],
+  "conversion_manifest_sha256": "cc9f0edfce143c7518e96d02359ce656c1a2cc1b1281db652e715c8379bfcc83",
+  "generator_sha256": "71b51e5a5bd0e9a194eb980c6d78ea40ed75133e8979cd5c7824eb76453dc67f"
+}

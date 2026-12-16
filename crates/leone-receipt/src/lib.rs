@@ -2,47 +2,77 @@
 
 //! Receipt schemas, validation, and storage.
 
+mod audit_transcript;
 mod error;
+mod execution;
 mod response;
 mod schema;
 mod storage;
+mod timestamp;
 mod validate;
 
+pub use audit_transcript::{token_stream_sha256, AuditTranscript};
 pub use error::{Error, Result};
-pub use response::{ResponseClaim, ResponseReceipt, SessionReplayRecord};
-pub use schema::HOSTNAME_REDACTED;
-pub use schema::{
-    ActiveCompute, ArtifactRef, BandwidthProvenance, BandwidthReceipt, BatchInvarianceMetric,
-    BudgetOverride, Corpus, DeterminismClaim, DurationSummary, Engine, EngineRef, GpuClocksMhz,
-    KldMetric, Machine, MemoryTelemetry, MetalMachineMetadata, Metrics, ModelArtifact, Oracle,
-    OwnedMemoryBudget, OwnedMemoryClass, OwnedMemoryTelemetry, PrefillMethod,
-    ProcessMemorySnapshot, QualityExecution, QualityReceipt, QualitySummary, RateSummary,
-    ReductionOrder, Roofline, RuntimeReceipt, RuntimeResults, SamplerRecord, SpeculationRecord,
-    Subject, SystemMemorySnapshot, Telemetry, TensorClass, UsableBar, Workload,
+pub use execution::{
+    ControllerState, DecodeRun, DrySettings, ExecutionRecord, MirostatSettings, PenaltySettings,
+    PenaltyWindowSettings, PrefillRecord, SamplerSettings, SpanRecord, TruncationStage,
+    EXECUTION_RECORD_VERSION,
 };
-pub use storage::{write_quality_receipt, write_response_receipt, write_runtime_receipt};
-pub use validate::{summarize_duration_samples_ms, summarize_samples, validate, ValidateReceipt};
+pub use response::{
+    response_schema_version, AuditBinding, BranchGroupBinding, ResponseClaim,
+    ResponsePrefillRecord, ResponseReceipt, SessionReplayRecord, LOGIT_DIGEST_DEFINITION,
+    RESPONSE_SCHEMA_V1, RESPONSE_SCHEMA_V2,
+};
+pub use schema::{
+    ArtifactRef, AuditBranch, AuditKind, AuditOutcome, AuditRecord, AuditReference, AuditScope,
+    AuditThreshold, BatchInvarianceMetric, BranchEquivalenceMetric, BranchRow, Corpus,
+    DigestComparison, EngineRef, KldMetric, Metrics, Oracle, QualityExecution, QualityPurpose,
+    QualityReceipt, QualityRowSelection, SamplingCheck, Subject, Telemetry,
+};
+pub use storage::{
+    read_audit_transcript, write_audit_transcript, write_quality_receipt, write_response_receipt,
+};
+pub use validate::{validate, validate_quality_gate_eligibility, ValidateReceipt};
 
 use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::{BufReader, Read};
 use std::path::Path;
 
-/// The current runtime receipt schema version.
-pub const RUNTIME_SCHEMA_VERSION: u32 = 10;
-
 /// The current quality receipt schema version.
-pub const QUALITY_SCHEMA_VERSION: u32 = 4;
+pub const QUALITY_SCHEMA_VERSION: u32 = 6;
 
-/// The current signed response receipt schema version.
-pub const RESPONSE_SCHEMA_VERSION: u32 = 1;
+/// The quality schema version that `leone quality` KLD receipts use.
+pub const QUALITY_KLD_SCHEMA_VERSION: u32 = 3;
+/// The quality schema version that `leone verify` receipts use.
+pub const QUALITY_VERIFY_SCHEMA_VERSION: u32 = 4;
+
+/// The quality schema version that audit receipts use.
+pub const QUALITY_AUDIT_SCHEMA_VERSION: u32 = 6;
+
+/// The sampler whose bits depend only on logits, seed, and settings.
+///
+/// Uses correctly rounded `exp` and exact sums.
+pub const SAMPLER_DEFINITION: &str = "leone-sampler-2";
+
+pub(crate) fn validate_sampler_definition(definition: &str) -> Result<()> {
+    if definition != SAMPLER_DEFINITION {
+        return Err(Error::validation(
+            "sampler definition differs from leone-sampler-2",
+        ));
+    }
+    Ok(())
+}
 
 /// The required KLD definition for quality receipts.
 pub const KLD_DEFINITION: &str =
     "mean over scored positions of KL(P_oracle || P_subject) in nats, full softmax over full vocab";
 
-/// The byte accounting used as the eta denominator in runtime schema v3.
-pub const ROOFLINE_DENOMINATOR_DEFINITION: &str = "Quantized matrix bytes and non-quantized weight bytes read once per decode evaluation, KV cache bytes at the average live depth and declared dtype, and one embedding row; excludes re-reads, metadata, and storage padding.";
+/// The required definition for N-branch equivalence receipts.
+pub const BRANCH_EQUIVALENCE_DEFINITION: &str = "N-branch decode from one shared prefix against each branch decoded alone through the same engine: per-row sha256-tree-4k-1 equality and sampled-token equality";
+
+/// The prediction row indexed by a quality row selection.
+pub const QUALITY_ROW_MEANING: &str = "row i predicts target token i+1";
 
 /// Returns the lowercase SHA-256 digest of a byte slice.
 pub fn sha256_bytes(bytes: &[u8]) -> String {

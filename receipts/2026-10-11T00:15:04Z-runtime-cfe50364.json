@@ -1,0 +1,239 @@
+{
+  "schema_version": 10,
+  "receipt_id": "cfe50364-1d24-424c-a6f0-4972938265f0",
+  "created_utc": "2026-10-11T00:15:04.577385495Z",
+  "machine": {
+    "hostname": "redacted",
+    "gpu_name": "NVIDIA GeForce RTX 4090",
+    "gpu_vram_mib": 24141,
+    "compute_cap": "8.9",
+    "driver": "13.4",
+    "cuda": "13.4",
+    "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900KS",
+    "ram_gib": 188,
+    "active_compute": {
+      "backend": "cuda",
+      "device": "NVIDIA GeForce RTX 4090",
+      "vram_mib": {
+        "status": "measured",
+        "value": 24141
+      },
+      "compute_cap": "8.9",
+      "driver": "13.4",
+      "cuda": "13.4",
+      "clocks_mhz": {
+        "status": "unavailable",
+        "reason": "CUDA runtime metadata does not expose current clocks"
+      },
+      "power_limit_w": {
+        "status": "unavailable",
+        "reason": "CUDA runtime metadata does not expose the power limit"
+      }
+    }
+  },
+  "workload": {
+    "engine": {
+      "name": "leone",
+      "git_commit": "f34928f52654e9ee19a06a50003ec335499356bf",
+      "build_flags": [
+        "backend=cuda",
+        "batch=1",
+        "decode=cuda-graph",
+        "kv=f16",
+        "prefill=tiled-cublaslt-fp16",
+        "prefill_chunk=4096",
+        "sampler=greedy",
+        "target=x86_64-unknown-linux-gnu",
+        "profile=release",
+        "source_tree_dirty=false"
+      ]
+    },
+    "model_artifact": {
+      "path": "models/Qwen3-8B-Q4_K_M.gguf",
+      "sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
+      "file_bytes": 5027783488,
+      "format": "GGUF Q4_K_M"
+    },
+    "context_tokens": 512,
+    "generated_tokens": 128,
+    "batch": 1,
+    "reps": 5
+  },
+  "results": {
+    "decode_tok_s": {
+      "median": 148.3424699160312,
+      "p10": 148.30413321436455,
+      "p90": 148.46637834974285,
+      "reps": [
+        148.2941332524948,
+        148.44732379883698,
+        148.3191331571692,
+        148.47908138368012,
+        148.3424699160312
+      ]
+    },
+    "prefill_tok_s": {
+      "median": 5328.600259658944,
+      "p10": 5325.530340512546,
+      "p90": 5330.964233523675,
+      "reps": [
+        5331.419853426564,
+        5324.329171701079,
+        5328.600259658944,
+        5327.332093729747,
+        5330.2808036693405
+      ]
+    },
+    "ttft_ms": {
+      "median": 96.108777,
+      "p10": 96.0630362,
+      "p90": 96.1717156,
+      "reps": [
+        96.054537,
+        96.194848,
+        96.108777,
+        96.137017,
+        96.075785
+      ]
+    },
+    "ttft_context_tokens": 512,
+    "prefill_method": "tiled-cublaslt-fp16",
+    "tokens_emitted": 640,
+    "bytes_per_token_by_class": {
+      "attn": 869437440,
+      "ffn": 3291807744,
+      "embed": 2304,
+      "head": 510504960,
+      "kv": 85008384,
+      "other": 16384
+    },
+    "bytes_per_token_total": 4756777216,
+    "weights_resident_bytes_by_class": {
+      "attn": 869437440,
+      "ffn": 3291807744,
+      "embed": 350060544,
+      "head": 510504960,
+      "kv": 0,
+      "other": 16384
+    },
+    "model_bytes_total": 5021827072,
+    "roofline": {
+      "bandwidth_gbs_assumed": 1008.0,
+      "ceiling_tok_s": 211.9081794727466,
+      "eta": 0.7000318264501416,
+      "denominator_definition": "Quantized matrix bytes and non-quantized weight bytes read once per decode evaluation, KV cache bytes at the average live depth and declared dtype, and one embedding row; excludes re-reads, metadata, and storage padding."
+    },
+    "bandwidth": {
+      "status": "specification",
+      "device": "NVIDIA GeForce RTX 4090",
+      "bandwidth_gbs": 1008.0,
+      "source": "RTX 4090 specification"
+    },
+    "memory": {
+      "process": {
+        "resident_bytes": {
+          "status": "unavailable",
+          "reason": "bench does not sample process and system memory"
+        },
+        "virtual_bytes": {
+          "status": "unavailable",
+          "reason": "bench does not sample process and system memory"
+        }
+      },
+      "system": {
+        "used_bytes": {
+          "status": "unavailable",
+          "reason": "bench does not sample process and system memory"
+        },
+        "available_bytes": {
+          "status": "unavailable",
+          "reason": "bench does not sample process and system memory"
+        }
+      },
+      "backend_owned": {
+        "live_bytes": {
+          "status": "measured",
+          "value": 5329015340
+        },
+        "peak_live_bytes": {
+          "status": "measured",
+          "value": 5542222712
+        },
+        "reserved_bytes": {
+          "status": "measured",
+          "value": 0
+        },
+        "bytes_by_class": {
+          "status": "measured",
+          "value": {
+            "activation": {
+              "live_bytes": 865796,
+              "peak_live_bytes": 1731592
+            },
+            "backend_scratch": {
+              "live_bytes": 128196,
+              "peak_live_bytes": 128196
+            },
+            "contract_buffer": {
+              "live_bytes": 0,
+              "peak_live_bytes": 0
+            },
+            "graph_buffer": {
+              "live_bytes": 10080,
+              "peak_live_bytes": 17280
+            },
+            "kv_cache": {
+              "live_bytes": 94371844,
+              "peak_live_bytes": 174587916
+            },
+            "model_weight": {
+              "live_bytes": 1316847616,
+              "peak_live_bytes": 1316847616
+            },
+            "prefill_scratch": {
+              "live_bytes": 211812352,
+              "peak_live_bytes": 343934976
+            },
+            "repacked_weight": {
+              "live_bytes": 3704979456,
+              "peak_live_bytes": 3704979456
+            }
+          }
+        },
+        "budget": {
+          "status": "unlimited"
+        },
+        "peak_owned_and_reserved_bytes": {
+          "status": "measured",
+          "value": 5542222712
+        }
+      }
+    }
+  },
+  "quality_ref": null,
+  "determinism": {
+    "status": "reproduced",
+    "order": "fixed-order",
+    "sampler": {
+      "kind": "greedy"
+    },
+    "prompt_sha256": "6323b30c3d5f9b893f1133983aa3761cef653959de5a6e4f8e798c358bd226e1",
+    "transcript_sha256": "9f406fca57a923cab1698219df9b29dc819208994ac8d0d99c337119f58cc465",
+    "identical_reps": 5
+  },
+  "notes": [
+    "The spec roofline uses 1008 GB/s for the active CUDA device.",
+    "Achievable eta is unverified without a matching device bandwidth receipt.",
+    "The roofline denominator counts weights read, depth-dependent KV reads, and one embedding row per decode evaluation.",
+    "Prompt context repeats token ID 1 for the manifest token count.",
+    "One full benchmark repetition runs before the five timed repetitions.",
+    "Decode timing includes token D2H, stream synchronization, and allocation-free detokenization.",
+    "Prefill uses tiled-cublaslt-fp16 with 4096-token position blocks.",
+    "Prefill GEMMs use FP16 inputs and weights, CUBLAS_COMPUTE_32F accumulation, and FP32 outputs.",
+    "Prefill workspace: 343934976 bytes total, 100663296 dequantized weights, 12582912 converted activations, 65011712 attention, 33554432 cuBLASLt, and 132122624 batch activations.",
+    "The eval logits path keeps sequential decode prefill and is not the measured prefill subject.",
+    "The pp512 comparator comes from receipts/raw/2026-08-21T18:33:43Z-llama-bench.json.",
+    "CUDA quantized GEMV uses 32-value q8_1 activation blocks with f16 scales. Logit KLD near 1e-3 against the scalar f32 activation path is expected.",
+    "Lossless Q4_K repack: 691.921 ms once at load for 3704979456 source bytes."
+  ]
+}

@@ -1,0 +1,9 @@
+ours
+group              n  prompt   out    tok/s tok/step
+mt_bench          80      81   217    298.6     5.22
+translation       80      47    25    277.8     4.97
+summarization     80     739   207    264.9     4.69
+qa                80      23   207    238.0     4.18
+math_reasoning    80      71   236    513.7     8.92
+rag               80     730   145    341.1     5.96
+overall          480     282   173    309.4     5.43

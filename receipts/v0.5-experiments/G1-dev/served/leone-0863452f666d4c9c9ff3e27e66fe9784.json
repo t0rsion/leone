@@ -1,0 +1,296 @@
+{
+  "schema": "leone.bench-branches-serve.v2",
+  "engine": "leone",
+  "engine_revision": {
+    "build_info": {
+      "returncode": 0,
+      "stdout": "{\"build_config_sha256\":\"ef090bda1cd3fd99029199d553345630161c51a1503ed869013343478a126d60\",\"build_flags\":\"\",\"build_flags_raw_sha256\":\"777f81de2c1eca7c44701e667dc911d16a68ccc2bdbd5f0aa379c6c42979cb17\",\"build_flags_redacted\":false,\"build_flags_redaction_count\":0,\"build_flags_sha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"features\":\"cuda,default\",\"host\":\"x86_64-unknown-linux-gnu\",\"linker_inputs\":\"AR,ARFLAGS,CC,CFLAGS,CPPFLAGS,CXX,CXXFLAGS,DYLD_LIBRARY_PATH,LD,LDFLAGS,LD_LIBRARY_PATH,LIBRARY_PATH,OBJCFLAGS,RANLIB,RUSTC_LINKER,SDKROOT\",\"linker_inputs_sha256\":\"e29eb75b8bf494dbe3cd251adedd440dcee5bc0e7abe9f1dde1fe3b29ebea6e1\",\"native_provenance\":\"complete\",\"native_tool_versions\":\"nvcc=nvcc: NVIDIA (R) Cuda compiler driver Copyright (c) 2005-2026 NVIDIA Corporation Built on Tue_Sep_01_08:45:21_PDT_2026 Cuda compilation tools, release 13.4, V13.4.92 Build <redacted>\",\"native_tools_sha256\":\"5fa8f927d5cf22613d085aa94fae474c6f52511e5a8130a59d359906075a48e4\",\"profile\":\"release\",\"profile_inputs\":\"none\",\"profile_inputs_sha256\":\"af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc\",\"provenance_unknown\":false,\"rustc\":\"rustc 1.92.0 (ded5c06cf 2025-12-08) binary: rustc commit-hash: ded5c06cf21d2b93bffd5d884aa6e96934ee4234 commit-date: 2025-12-08 host: x86_64-unknown-linux-gnu release: 1.92.0 LLVM version: 21.1.3\",\"rustc_sha256\":\"028fd60b0e0add5505c661cd3ccde91393d615c8729bd95d94ab1e91409b36a1\",\"schema_version\":\"leone.build-info.v1\",\"source_commit\":\"4377379fbb47693733526256b3f9b1068e485e20\",\"source_paths\":[\"Cargo.toml\",\"Cargo.lock\",\"crates\",\"fixtures\",\".cargo\",\"rust-toolchain\",\"rust-toolchain.toml\",\"build-support\"],\"source_tree_dirty\":false,\"source_tree_sha256\":\"00dc0ab6345603707d9e77f5e1807ab5ccd9c9c892e9eba0d5bd749dbcf7a022\",\"target\":\"x86_64-unknown-linux-gnu\",\"tool_versions\":\"rustc=rustc 1.92.0 (ded5c06cf 2025-12-08) binary: rustc commit-hash: ded5c06cf21d2b93bffd5d884aa6e96934ee4234 commit-date: 2025-12-08 host: x86_64-unknown-linux-gnu release: 1.92.0 LLVM version: 21.1.3;rustc-wrapper=not-selected;rustc-workspace-wrapper=not-selected;linker=not-selected\",\"toolchain_sha256\":\"976232d94e6038572fc7b493f8cef3c4fb15ff564a4600cb98ea871891b3146f\",\"version\":\"0.4.0\"}",
+      "stderr": ""
+    },
+    "binary_sha256": "f3cac6ec343c929d77d85ccf8c9ccdb7146a191e80ca7ac307005bde50deb165"
+  },
+  "precision": "Q4_K_M",
+  "model_file": "Qwen3.5-9B-official-c2022362-Q4_K_M.gguf",
+  "model_sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+  "workload": "benchmark",
+  "workload_constants": {
+    "temperature": 0.8,
+    "top_p": 0.95,
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "max_tokens": 1024,
+    "ignore_eos": true,
+    "enable_thinking": false,
+    "continuations": 5,
+    "stream": true,
+    "prompt_token_tolerance": 8,
+    "tolerance_reason": "BPE cut boundaries and fresh nonce token counts",
+    "corpus_sha256": "a4f81b97182b0fb2f48c1e58c14e9ffee8f8e4472aa2742ecf39dd84ac8d95b8",
+    "suffix_sha256": "a99f2d8348df9d5ba61929a4358ef4824297ba22b4f91f1e69d290f17d96982f",
+    "suffix": "\n\nWrite a detailed technical review of the document above. Cover its design, implementation, and verification. Continue until the output budget is exhausted."
+  },
+  "group": "n",
+  "choice_seed_rule": "request seed 0; choice i uses seed i, for i=0..4",
+  "aggregation": "per mode: median over valid repetitions; range is maximum minus minimum; compare selects the warm median",
+  "quality": {
+    "status": "unverified",
+    "reason": "no served-output audit integration was supplied"
+  },
+  "command": {
+    "server": [
+      "target/release/leone",
+      "serve",
+      "-m",
+      "models/Qwen3.5-9B-official-c2022362-Q4_K_M.gguf",
+      "--bind",
+      "127.0.0.1:18182",
+      "--sessions",
+      "5",
+      "--max-connections-per-client",
+      "8",
+      "--context-limit",
+      "33800",
+      "--request-timeout-ms",
+      "7200000",
+      "--max-output-bytes",
+      "16777216",
+      "--receipt-dir",
+      "receipts/v0.5-experiments/G1-dev/served/leone-0863452f666d4c9c9ff3e27e66fe9784-receipts",
+      "--memory-budget-bytes",
+      "20000000000"
+    ],
+    "client": [
+      "python3",
+      "scripts/bench-branches.py",
+      "run",
+      "--engine",
+      "leone",
+      "--model",
+      "models/Qwen3.5-9B-official-c2022362-Q4_K_M.gguf",
+      "--leone-bin",
+      "target/release/leone",
+      "--ctx",
+      "32768",
+      "--reps",
+      "3",
+      "--out",
+      "receipts/v0.5-experiments/G1-dev/served",
+      "--port",
+      "18182",
+      "--server-arg=--memory-budget-bytes",
+      "--server-arg=20000000000"
+    ]
+  },
+  "settings": {
+    "contexts": [
+      32768
+    ],
+    "reps": 3
+  },
+  "gpu_before": {
+    "returncode": 0,
+    "stdout": "name, driver_version, clocks.current.sm [MHz], clocks.current.memory [MHz], clocks.max.sm [MHz], power.limit [W], memory.total [MiB], persistence_mode\nNVIDIA GeForce RTX 4090, 615.78.08, 210 MHz, 405 MHz, 3150 MHz, 500.00 W, 24564 MiB, Disabled",
+    "stderr": ""
+  },
+  "gpu_after": {
+    "returncode": 0,
+    "stdout": "name, driver_version, clocks.current.sm [MHz], clocks.current.memory [MHz], clocks.max.sm [MHz], power.limit [W], memory.total [MiB], persistence_mode\nNVIDIA GeForce RTX 4090, 615.78.08, 2685 MHz, 10251 MHz, 3150 MHz, 500.00 W, 24564 MiB, Disabled",
+    "stderr": ""
+  },
+  "started_utc": "2026-10-17T14:52:34.010547Z",
+  "finished_utc": "2026-10-17T14:52:44.777585Z",
+  "error": "one or more contexts contain invalid measurements",
+  "contexts": [
+    {
+      "target_prompt_tokens": 32768,
+      "calibration": {
+        "nonce": "Document nonce b310949844e04d3f90f5f2440d7119fa\n",
+        "requests": [
+          {
+            "sent_utc": "2026-10-17T14:52:42.959681Z",
+            "sent_monotonic": 165452.300576647,
+            "first_token_monotonic": 165452.422304482,
+            "status": 200,
+            "done": true,
+            "error": null,
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "85935345e00c71333397a9305a8176256b1e65f54313382e761f28e098338afa",
+            "usage": {
+              "completion_tokens": 1,
+              "prompt_tokens": 73,
+              "total_tokens": 74
+            },
+            "end_monotonic": 165452.423565437,
+            "finished_utc": "2026-10-17T14:52:43.082682Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": 1,
+                "finish_reason": "length",
+                "logprob_tokens": 0,
+                "server_telemetry": {
+                  "decode_quanta": 1,
+                  "phase_trace": [
+                    "prefill",
+                    "decode"
+                  ],
+                  "prefill_chunks": 1,
+                  "prefill_tokens": 73
+                },
+                "text_sha256": "b344d80e24a3679999fa964450b34bc24d1578a35509f934c1418b0a20d21a67",
+                "receipt_file": "leone-0863452f666d4c9c9ff3e27e66fe9784-receipts/calibration-9e7d78b33ce244ef9f4ab698c7aff3bd-choice-0.json",
+                "receipt_claim": {
+                  "cancelled": false,
+                  "created_utc": "2026-10-17T14:52:43.082466370Z",
+                  "engine_version": "0.4.0",
+                  "finish_reason": "length",
+                  "generated_tokens": 1,
+                  "model_sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+                  "prompt_tokens": 73,
+                  "prompt_tokens_sha256": "52963d8263c9c2bc2af3708b15a3732700a052ce01f14950ee984f909e418ef6",
+                  "receipt_id": "df8701bd-7799-40c2-b2b8-eb5906f8cc08",
+                  "request_sha256": "2e081823038e710b2e011618507623915dc0e9c521f8e8d27de7d9adba92b9cc",
+                  "response_tokens_sha256": "e5bcde96cf2cce2eb93b9605fdb4fc36009909a539c662b054633672d66b13ca",
+                  "schema_version": 1,
+                  "seed": 0,
+                  "session": {
+                    "cached_tokens": 0,
+                    "computed_tokens": 73,
+                    "replayed_tokens": 0,
+                    "reuse_class": "cold",
+                    "reused_tokens": 0,
+                    "session_id": "ddfc7f33-e394-4561-969a-033137c5deb2"
+                  },
+                  "transcript_sha256": "47e45b05253e14d8af292aecca6ac1dfe23623745af4e56c78e9989fe2da1efb"
+                },
+                "receipt_verification": {
+                  "returncode": 0,
+                  "stdout": "response receipt df8701bd-7799-40c2-b2b8-eb5906f8cc08 claim and signature agree\nembedded signer: 5fe8ae99b38fe08976e49b8fb15d352f587f0951b4ee5a70a5e88ae0642bd53c\nmodel: 0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9\ntranscript: 47e45b05253e14d8af292aecca6ac1dfe23623745af4e56c78e9989fe2da1efb",
+                  "stderr": ""
+                }
+              }
+            ],
+            "prompt_tokens": 73,
+            "wall_s": 0.12298879001173191,
+            "ttft_s": 0.1217278350086417
+          },
+          {
+            "sent_utc": "2026-10-17T14:52:43.112074Z",
+            "sent_monotonic": 165452.452972311,
+            "first_token_monotonic": 165453.811886289,
+            "status": 200,
+            "done": true,
+            "error": null,
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "68cb6f9227b2844129879277fc4105a3b76d27b97a621320cd430edb1f3b39b9",
+            "usage": {
+              "completion_tokens": 1,
+              "prompt_tokens": 7540,
+              "total_tokens": 7541
+            },
+            "end_monotonic": 165453.813638886,
+            "finished_utc": "2026-10-17T14:52:44.472755Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": 1,
+                "finish_reason": "length",
+                "logprob_tokens": 0,
+                "server_telemetry": {
+                  "decode_quanta": 1,
+                  "phase_trace": [
+                    "prefill",
+                    "prefill",
+                    "decode"
+                  ],
+                  "prefill_chunks": 2,
+                  "prefill_tokens": 7540
+                },
+                "text_sha256": "334359b90efed75da5f0ada1d5e6b256f4a6bd0aee7eb39c0f90182a021ffc8b",
+                "receipt_file": "leone-0863452f666d4c9c9ff3e27e66fe9784-receipts/calibration-7ecd242c194e4f6a8a5265c1ba92fdf0-choice-0.json",
+                "receipt_claim": {
+                  "cancelled": false,
+                  "created_utc": "2026-10-17T14:52:44.472485989Z",
+                  "engine_version": "0.4.0",
+                  "finish_reason": "length",
+                  "generated_tokens": 1,
+                  "model_sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+                  "prompt_tokens": 7540,
+                  "prompt_tokens_sha256": "e02fd2a8ff7b73cfae1a58bc13efd94403e4e3fafcf63ca5dbb16e52b0ac02ee",
+                  "receipt_id": "3e21704d-ccac-44c5-81df-08da2deb9315",
+                  "request_sha256": "19ef043bc1b559c12a38d07c2bcf4ad233a2b68f91317470bfcd8f29b2d4e2ad",
+                  "response_tokens_sha256": "26b25d457597a7b0463f9620f666dd10aa2c4373a505967c7c8d70922a2d6ece",
+                  "schema_version": 1,
+                  "seed": 0,
+                  "session": {
+                    "cached_tokens": 0,
+                    "computed_tokens": 7540,
+                    "replayed_tokens": 0,
+                    "reuse_class": "cold",
+                    "reused_tokens": 0,
+                    "session_id": "1a3e7a50-acc0-4611-a297-62e2c738d54d"
+                  },
+                  "transcript_sha256": "e7fff63d033afe1279c55459ecb6e27cd22d303c1445bb1b56f0fcad80d5f0be"
+                },
+                "receipt_verification": {
+                  "returncode": 0,
+                  "stdout": "response receipt 3e21704d-ccac-44c5-81df-08da2deb9315 claim and signature agree\nembedded signer: 5fe8ae99b38fe08976e49b8fb15d352f587f0951b4ee5a70a5e88ae0642bd53c\nmodel: 0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9\ntranscript: e7fff63d033afe1279c55459ecb6e27cd22d303c1445bb1b56f0fcad80d5f0be",
+                  "stderr": ""
+                }
+              }
+            ],
+            "prompt_tokens": 7540,
+            "wall_s": 1.3606665749975946,
+            "ttft_s": 1.3589139780087862
+          },
+          {
+            "sent_utc": "2026-10-17T14:52:44.502646Z",
+            "sent_monotonic": 165453.843543766,
+            "first_token_monotonic": null,
+            "status": 200,
+            "done": true,
+            "error": "{\"message\": \"session failure effect is unchanged: memory allocation of 491683840 bytes exceeds budget 5805178900; 5537839468 bytes are owned and 0 bytes are reserved\", \"type\": \"server_error\"}",
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "ba165e5688e2242539146bc5185a4de497f79dc7e31ecbe6871f747be93d0c65",
+            "end_monotonic": 165453.971284282,
+            "finished_utc": "2026-10-17T14:52:44.630400Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": null,
+                "finish_reason": null,
+                "logprob_tokens": 0,
+                "server_telemetry": null,
+                "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "receipt_verification": {
+                  "returncode": null,
+                  "error": "missing leone_receipt"
+                }
+              }
+            ],
+            "prompt_tokens": null,
+            "wall_s": 0.12774051597807556,
+            "ttft_s": null
+          }
+        ],
+        "empty_prompt_tokens": 73
+      },
+      "rows": [],
+      "valid": false,
+      "error": "calibration failed: {\"message\": \"session failure effect is unchanged: memory allocation of 491683840 bytes exceeds budget 5805178900; 5537839468 bytes are owned and 0 bytes are reserved\", \"type\": \"server_error\"}"
+    }
+  ],
+  "gpu_idle_wait_s": 0.013454086001729593,
+  "server_log_tail": "Leone serves http:127.0.0.1:18182\nOpenAI base URL: http:127.0.0.1:18182/v1\nexecution: scheduled\n"
+}

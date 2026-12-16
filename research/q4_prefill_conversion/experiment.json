@@ -1,0 +1,92 @@
+{
+  "schema": "leone.q4-prefill-conversion-experiment.v1",
+  "name": "q4-prefill-conversion-sm89",
+  "hypothesis": "One warp decodes each Q4_K block with eight outputs per lane and reuses scale products, reducing FP16 weight conversion time.",
+  "scope": "Q4_K conversion to FP16 at the standalone and cuBLAS prefill launch sites",
+  "reference": {
+    "engine": "llama.cpp",
+    "source_revision": "d7fa69b7de2186b16c1024572273130d631038d7",
+    "source_file": "ggml/src/ggml-cuda/dequantize.cuh",
+    "function": "dequantize_q4_K"
+  },
+  "hardware": {
+    "gpu_name": "NVIDIA GeForce RTX 4090",
+    "compute_capability": "8.9",
+    "device_index": 0,
+    "cpu_mask": "0-3,12-15",
+    "build_cpu_mask": "16-31",
+    "gpu_idle_before_each_process": true,
+    "clocks": "Unmodified application clocks; record SM and memory clocks before and after each process.",
+    "power": "Record power draw and power limit before and after each process. Do not infer mean power."
+  },
+  "microbenchmark": {
+    "format": "Q4_K",
+    "weight_ring_target_bytes": 201326592,
+    "minimum_weight_ring_l2_ratio": 2,
+    "warmup_ring_cycles": 4,
+    "timed_ring_cycles": 16,
+    "event_repetitions": 5,
+    "input_seed": 81752743498077,
+    "input_generator": "smallrng-cargo-lock-random-bytes-fixed-finite-global-scales-v1",
+    "shapes": [
+      {"rows": 1024, "columns": 4096, "role": "attention_kv", "minimum_speedup": 0.9803921568627451},
+      {"rows": 4096, "columns": 4096, "role": "attention_projection", "minimum_speedup": 0.9803921568627451},
+      {"rows": 12288, "columns": 4096, "role": "ffn_gate_up", "minimum_speedup": 1.5},
+      {"rows": 4096, "columns": 12288, "role": "ffn_down", "minimum_speedup": 1.5}
+    ],
+    "timing": "CUDA events surround complete ring cycles. Allocation, upload, oracle evaluation, and result reads occur outside the interval.",
+    "oracle": "Bitwise FP16 equality against the original GGUF scalar decoder before and after timing."
+  },
+  "model": {
+    "filename": "Qwen3-8B-Q4_K_M.gguf",
+    "sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
+    "prompt_token_id": 1,
+    "prompt_tokens": [32, 512, 4096],
+    "decode_evaluations": 64,
+    "prefill_chunk_tokens": 512,
+    "kv_cache_dtype": "f16",
+    "decode_execution": "cuda_graph",
+    "warmup_repetitions": 1,
+    "measured_repetitions": 3,
+    "minimum_512_prefill_speedup": 1.0526315789473684,
+    "maximum_latency_regression_fraction": 0.02,
+    "same_transcript_required": true,
+    "quality": "unverified until a matching BF16 model-quality receipt exists"
+  },
+  "comparison": {
+    "allowed_source_delta": ["crates/leone-cuda/cuda/ie_cuda.cu"],
+    "equal_build_fields": [
+      "target", "profile", "rustc_sha256", "toolchain_sha256", "features",
+      "build_flags_sha256", "build_flags_raw_sha256", "profile_inputs_sha256",
+      "native_provenance", "native_tools_sha256"
+    ],
+    "build_timeout_seconds": 1800,
+    "micro_probe_timeout_seconds": 120,
+    "model_probe_timeout_seconds": 300,
+    "paired_rounds": 7,
+    "order": "AB on even rounds, BA on odd rounds, baseline is A",
+    "statistic": "Median of paired baseline/candidate latency ratios; each process contributes the median of its raw repetitions.",
+    "microbenchmark_before_model": true,
+    "skip_model_when_microbenchmark_fails": true,
+    "preserve_raw_samples": true,
+    "receipts": "Write separate linked runtime and quality records, including input, source, binary, and script hashes."
+  },
+  "correctness": {
+    "fp16_bitwise_equality": true,
+    "quant_codes": "All 16 nibble codes crossed with all 64 scale and minimum values at every group and stripe position.",
+    "global_scale_edges": "Positive and negative zero, smallest subnormal, largest subnormal, smallest normal, unit values, and largest finite FP16 values.",
+    "cta_tail_block_counts": [1, 2, 3, 4, 5, 7, 8, 9],
+    "integration_tests": [
+      "prefill_dequant_matches_scalar_block_decoders",
+      "prefill_gemm_matches_fp16_input_and_weight_oracle",
+      "chunked_prefill_characterizes_kv_and_greedy_tokens"
+    ]
+  },
+  "stop": {
+    "maximum_candidate_geometries": 2,
+    "warps_per_cta_in_order": [4, 8],
+    "on_oracle_mismatch": "Stop. Fix correctness before any performance evaluation.",
+    "on_failed_effect_gates": "Try at most the next declared geometry, then retain the baseline if either effect gate fails.",
+    "on_noise_or_interference": "Invalidate the affected paired round and repeat it with the same order. Preserve the invalid record and reason."
+  }
+}

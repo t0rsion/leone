@@ -3,20 +3,24 @@ use std::env;
 use std::fs;
 use std::path::Path;
 
-#[path = "../../build-support/provenance.rs"]
-mod provenance;
-
 fn main() {
-    let manifest = env::var("CARGO_MANIFEST_DIR").expect("Cargo sets CARGO_MANIFEST_DIR");
-    let root = Path::new(&manifest)
-        .parent()
-        .and_then(Path::parent)
-        .expect("the Metal crate is under crates");
-    provenance::emit(root);
+    println!("cargo:rerun-if-env-changed=LEONE_BUILD_CHECKOUT_ROOT");
     println!("cargo:rerun-if-changed=metal/leone.metal");
+    println!("cargo:rerun-if-changed=metal/hybrid.metal");
+    println!("cargo:rerun-if-changed=metal/draft.metal");
+    println!("cargo:rerun-if-changed=metal/rows.metal");
     println!("cargo:rerun-if-changed=metal/metal_bridge.m");
     println!("cargo:rerun-if-changed=metal/metal_bridge_stub.c");
-    let shader = fs::read("metal/leone.metal").expect("read Metal shader");
+    let mut shader = fs::read("metal/leone.metal").expect("read Metal shader");
+    shader.extend_from_slice(b"\n#line 1 \"hybrid.metal\"\n");
+    shader.extend(fs::read("metal/hybrid.metal").expect("read hybrid Metal shader"));
+    shader.extend_from_slice(b"\n#line 1 \"draft.metal\"\n");
+    shader.extend(fs::read("metal/draft.metal").expect("read draft Metal shader"));
+    shader.extend_from_slice(b"\n#line 1 \"rows.metal\"\n");
+    shader.extend(fs::read("metal/rows.metal").expect("read row Metal shader"));
+    let output = env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR");
+    fs::write(Path::new(&output).join("leone.metal"), &shader)
+        .expect("write combined Metal shader");
     println!(
         "cargo:rustc-env=LEONE_METAL_SHADER_SHA256={:x}",
         Sha256::digest(&shader)

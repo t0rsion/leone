@@ -27,8 +27,11 @@ full categorical row and applies truncation in the documented order. Greedy
 sampling chooses the lowest token identifier on a finite tie. A row without a
 finite logit fails.
 
-The full gate compares ten million seeded cases. For target distribution `p`
-and draft distribution `q`, speculative verification checks that
+The CPU test
+`correction_residual_reconstructs_the_target_over_ten_million_random_cases`
+in `crates/leone/tests/correctable_oracle.rs` checks ten million random cases.
+For target distribution `p` and draft distribution `q`, speculative
+verification checks that
 
 ```text
 min(p, q) + (1 - sum(min(p, q))) * normalize(max(p - q, 0)) = p.
@@ -36,14 +39,15 @@ min(p, q) + (1 - sum(min(p, q))) * normalize(max(p - q, 0)) = p.
 
 ## Sessions and scheduling
 
-A session gate compares uninterrupted generation with live replay and restored
-replay at randomized cut points. Fork and hibernation gates compare each child
-with an independently evaluated continuation. Cancellation must release the
-child state.
+The ignored CUDA tests in `crates/leone-cuda/tests/model_exactness.rs` run on
+Qwen3 8B and Qwen3.5 9B. The session tests compare uninterrupted generation
+with live and restored sessions at randomized cut points. The fork and
+hibernation tests compare each child with an independently evaluated
+continuation. Cancellation must release the child state.
 
-The scheduler gate compares each interleaved transcript with isolated execution.
-Admission, KV reservation, cancellation overshoot, and quantum size are explicit
-bounds.
+The ignored test `cuda_qwen35_9b_scheduler_transcripts_match_isolated`
+compares each interleaved transcript with isolated execution. Admission, KV
+reservation, cancellation overshoot, and quantum size are explicit bounds.
 
 ## Quality
 
@@ -54,181 +58,101 @@ A quality receipt binds four values:
 - KLD definition,
 - sample count.
 
-The batched-service study records the quality receipt identifier and digest.
-The study fails if the quality model digest differs from the served model.
+## Quantized quality against a BF16 oracle
 
-## Comparative quantized quality
+`leone quality` compares Leone logits with logits from the pinned llama.cpp
+BF16 or F16 oracle on one token stream. It prints the sample count, the KLD
+mean, p50, p99, and maximum in nats, and the top-1 agreement.
 
-`scripts/quality-concurrent-service.sh` binds one token stream to three runs:
-the pinned llama.cpp BF16 or F16 oracle, pinned llama.cpp Q4 execution, and
-Leone Q4 evaluation. The script records the model, token file, window,
-executable, device, and executable build info in a comparison manifest.
+To locate a change in decode, compare two captures of the same model
+with the same token history. The first logit difference gives the
+zero-based row, token ID, and both FP32 bit patterns. The first top-1
+difference gives each winning token ID and its logit margin over the
+runner-up. A change in bits can leave the winner unchanged. Both row
+numbers refer to the full input, even with `--score-row-first` and
+`--score-row-last`.
 
-The corpus is `corpus/quality-v03.txt`. Tokenization uses the Q4 subject model,
-then reuses the resulting little-endian u32 file for every run. A 2,400-token
-run with a 512-token window scores 2,399 rows across overlapping windows. Each
-window starts with an empty context, matching the Leone eval contract. Leone
-uses chunked prefill with 128-token chunks. Set
-`LEONE_QUALITY_PREFILL_CHUNK` to compare another chunk size.
-
-Run the Qwen comparison with:
-
-```text
-LEONE_QUALITY_WRITE_RECEIPTS=1 scripts/quality-concurrent-service.sh \
-  models/Qwen3-8B-Q4_K_M.gguf \
-  models/Qwen3-8B-BF16.gguf \
-  corpus/quality-v03.txt 2400 512 quality/qwen3-v03.json cuda
-```
-
-The default oracle runs on the CPU. The Q4 llama.cpp and Leone runs use CUDA.
-The comparison covers direct eval logits. It does not certify concurrent
-server numerics. A server study must retain its own runtime receipt and use
-the same model and token manifest. Run the Llama comparison by substituting
-`models/Llama-3.2-1B-Instruct-Q4_K_M.gguf` and
-`models/Llama-3.2-1B-Instruct-f16.gguf` for the two model paths.
-
-## Staged Metal quality
-
-The staged Metal quality path does not load the BF16 oracle. Export the CPU
-oracle and the shared token stream on a host with enough memory:
+Tokenize with the Q4 subject model, then reuse the little-endian u32 token
+file for every run. Each 512-token window starts with an empty context, so a
+2,400-token stream scores 2,399 rows across overlapping windows:
 
 ```text
-scripts/export-quality-oracle.sh \
-  models/Qwen3-8B-BF16.gguf \
-  models/Qwen3-8B-Q4_K_M.gguf \
-  "Q4_K - Medium" \
-  corpus/quality-v03.txt target/quality-tokens.bin 512 target/qwen3-oracle
+scripts/fetch-llama-cpp.sh
+scripts/build-llama-oracle.sh
+mkdir -p target/quality
+leone eval -m models/Qwen3-8B-Q4_K_M.gguf --corpus corpus/quality-v03.txt \
+  --token-limit 2400 --tokens-out target/quality/tokens.bin
+scripts/run-llama-oracle.sh models/Qwen3-8B-BF16.gguf target/quality/tokens.bin \
+  target/quality/oracle.f32 target/quality/oracle.json 512
+leone eval -m models/Qwen3-8B-Q4_K_M.gguf --tokens target/quality/tokens.bin \
+  --window 512 --logits target/quality/subject.f32
+leone quality --oracle target/quality/oracle.f32 --subject target/quality/subject.f32 \
+  --tokens target/quality/tokens.bin --oracle-model models/Qwen3-8B-BF16.gguf \
+  --subject-model models/Qwen3-8B-Q4_K_M.gguf
 ```
 
-Existing CPU logits and their run manifest can be appended after the output
-directory when the staged adapter artifact is present.
+Add `--temperature 0.8 --top-p 0.95` to the quality command to compare
+sampling at each scored row. The two models must list the same token strings
+in the same order. Apply `--top-k`, `--top-p`, and `--min-p` in command-line
+order. These flags leave the raw KLD and top-1 comparison unchanged.
 
-Copy the export directory to the Mac. Set `LLAMA_CPP_DIR` to a clean checkout
-at the commit recorded in `external/PINNED`. Set `LEONE_BINARY` to a clean
-release build that reports its Metal shader identity in `--build-info`.
-Set `LEONE_METAL_SHADER_PATH` to that build's `crates/leone-metal/metal/leone.metal`
-source file, then import both Metal subjects:
+Total variation measures the probability mass that moves between tokens.
+Same-seed token disagreement is the fraction of seeds for which Leone's
+sampler picks different tokens at the same position.
 
-```text
-LLAMA_CPP_DIR=/path/to/pinned/llama.cpp \
-LEONE_BINARY=/path/to/release/leone \
-LEONE_METAL_SHADER_PATH=/path/to/source/crates/leone-metal/metal/leone.metal \
-LEONE_EXPECTED_SOURCE_COMMIT=<Leone commit> \
-scripts/import-metal-quality.sh \
-  target/qwen3-oracle models/Qwen3-8B-Q4_K_M.gguf target/qwen3-metal
+Support is the set of tokens with positive probability after sampling
+filters. Subject mass outside oracle support sums the subject probabilities
+for tokens the oracle assigns zero. The reverse comparison counts mass the
+subject excludes. Both use the filtered probabilities before draw rounding.
+For example, top-p can drop a token that has positive probability under the
+full softmax. The command reports both means and the maximum in each
+direction with its zero-based row.
+
+Both rows must follow the same token history. The command checks file
+sizes and vocabulary order. It cannot check how the rows were produced.
+
+The sampler scans in token ID order. At each token it compares one draw with
+the rounded cumulative probability. There are 2^53 equally likely draws for
+a uniform 64-bit seed. The comparison counts the draws where the intervals
+for the same token overlap. The last eligible token receives any rounding
+remainder. The result covers one fixed position. It does not predict the
+probability of matching a whole response.
+
+The oracle runs on the CPU by default. `scripts/run-llama-oracle.sh` writes a
+manifest with the model, token, window, executable, and device identities. Pass
+`--backend metal` to `leone eval` on Apple silicon to measure the Metal path
+against the same oracle files. The comparison covers direct eval logits. It
+does not certify concurrent server numerics. `leone generate` and `leone bench`
+have no oracle and print `quality: unverified`.
+
+### Check the CPU attention reference
+
+The pinned llama.cpp CPU flash attention kernel can accumulate F16 values
+in F16 on short query batches. This can change decode and the last
+microbatch of a window. [Upstream fixed the reduction](https://github.com/ggml-org/llama.cpp/pull/29810)
+after the pinned revision.
+
+The standalone oracle defaults to flash attention off on CPU and auto on
+CUDA and Metal. Set `LLAMA_ORACLE_FLASH_ATTN=on`, `auto`, or `off` to
+override it. The final script argument takes precedence. Check
+`execution.flash_attention` in the manifest before reusing CPU results.
+If the request was auto, enabled, or unknown, regenerate with flash attention
+off. The manifest records the request. It cannot identify the kernel that ran.
+
+To check the pinned library without a model, run this probe against its
+shared CPU libraries. The probe uses one thread, a zero query, zero keys,
+and unit values. The normalized weighted sum must be one in every lane.
+The probe exits 1 on a mismatch and 2 on a setup or execution error.
+
+```sh
+src=external/llama.cpp
+lib=${LLAMA_CPP_LIBRARY_DIR:-"$src/build/bin"}
+mkdir -p target
+c++ -std=c++17 -O2 -I"$src/ggml/include" research/oracle/constant_attention.cpp \
+  -L"$lib" -Wl,-rpath,"$lib" -lggml-cpu -lggml-base -o target/check-cpu-attention
+target/check-cpu-attention
 ```
 
-The import runs `leone doctor --backend metal` and `leone eval --backend metal`
-with the shared token stream and window. It also runs the pinned llama.cpp
-Metal comparator. The stage records the model, token, window, executable,
-source commit, device record, and output hash for each subject. The native
-Leone record carries the clean release build metadata, F16 KV cache setting,
-prefill path and chunk, and the source shader hash. Set
-`LEONE_METAL_PREFILL_CHUNK` to record chunked prefill. The default records
-sequential prefill for bring-up checks. Release comparisons use a declared
-chunked prefill setting, such as `LEONE_METAL_PREFILL_CHUNK=128`, after the
-native candidate covers that path. Doctor and eval text keep their final
-newline in the recorded hash.
-Oracle, comparator, native, and statistics source identities are recorded
-separately. A matching export can be reused when its model, token, window,
-corpus, and adapter hashes remain unchanged.
-
-Copy the Metal stage back to the comparison host. The comparison command
-checks model, corpus, token, adapter, and pinned llama.cpp hashes before it
-writes two full precision linked quality receipts. Create each exact-answer
-task from prompt bytes, needle bytes, and an independent token artifact from
-the pinned `llama-tokenize` binary. Create the task before importing Metal.
-The answer row must lie at the declared context depth. The helper rejects
-windows below 4,096 tokens.
-
-```text
-scripts/write-quality-task.py \
-  target/qwen3-oracle Qwen3-8B 4095 \
-  target/qwen3-long-context-task.json \
-  --prompt-file target/qwen3-prompt.txt \
-  --needle-file target/qwen3-needle.txt \
-  --tokenizer-executable /path/to/pinned/llama-tokenize \
-  --tokenizer-model models/Qwen3-8B-BF16.gguf
-```
-
-The prompt and needle bytes must reconstruct the staged corpus. Run the same
-task for the Llama stage with its own model and tokenizer identities. The checker compares
-the answer against the pinned CPU oracle, the pinned llama.cpp Metal
-comparator, and native Leone Metal logits.
-
-The helper runs the supplied tokenizer and records its executable hash. The
-llama.cpp checkout and commit are operator-attested provenance; the hash does
-not prove the checkout source. The import producer needs only the expected native
-source commit. The comparison producer below requires every trusted assignment
-and exits with status 2 when one is missing. The native source commit and the
-pinned llama.cpp oracle commit remain separate identities.
-
-```text
-LEONE_BINARY=/path/to/release/leone \
-LEONE_RECEIPT_VERIFIER=/path/to/release/leone-receipt-verify \
-LEONE_EXPECTED_SOURCE_COMMIT=<Leone commit> \
-LEONE_EXPECTED_PLATFORM=darwin-arm64 \
-LEONE_EXPECTED_TARGET=aarch64-apple-darwin \
-LEONE_EXPECTED_STATISTICS_TARGET=x86_64-unknown-linux-gnu \
-LEONE_EXPECTED_BACKEND=metal \
-LEONE_EXPECTED_ADAPTER_SHA256=<adapter SHA-256> \
-LEONE_EXPECTED_MODEL_FAMILY=Qwen3-8B \
-LEONE_EXPECTED_MODEL_SHA256=<subject model SHA-256> \
-LEONE_EXPECTED_ORACLE_MODEL_SHA256=<full-precision model SHA-256> \
-LEONE_EXPECTED_CORPUS_SHA256=<corpus SHA-256> \
-LEONE_QUALITY_GENERATION_RECORD=target/qwen3-metal-generation.json \
-LEONE_EXPECTED_SAMPLE_CONTRACT=linspace-inclusive-v1:128+task-rows \
-LEONE_EXPECTED_METRIC_FAMILY=kld \
-scripts/compare-metal-quality.sh \
-  target/qwen3-oracle target/qwen3-metal \
-  models/Qwen3-8B-BF16.gguf models/Qwen3-8B-Q4_K_M.gguf \
-  corpus/quality-v03.txt target/qwen3-long-context-task.json \
-  target/qwen3-metal-quality.json
-```
-
-The command stores the task manifest and result beside the comparison. The
-expected source commit binds the native Leone candidate. The native target is
-Darwin ARM64, while the statistics target names the Linux host that runs the
-comparison binary. The pinned llama.cpp commit remains the independent oracle
-and comparator identity recorded in the stages. The generation record is
-written after sample extraction and stays outside the comparison. Offline
-validation rechecks every sampled task logit row and the exact answer token
-from the packaged token stream.
-
-The stage records use stable artifact names and SHA-256 values. They record the
-selected backend and device identity. The comparison copies stage manifests,
-token inputs, adapter source, and native build records beside the manifest. It
-stores deterministic sampled logit rows with source row hashes. Full logits stay
-generation-only artifacts. KLD compares the sampled rows for `llama.cpp-metal`
-and `leone-metal` separately. Sampling uses 128 inclusive linear rows, plus
-every exact-answer row. Each sample stores row-major little-endian `f32` bytes,
-the source row index, and a SHA-256 row hash. The llama.cpp result is
-comparator evidence. It does not certify the native Leone backend. The result
-makes no cross-device bitwise claim and does not certify concurrent service
-numerics.
-
-Use `python3 scripts/validate-quality-stage.py comparison PATH VERIFIER` with the
-trusted source, platform, target, backend, adapter, model, and metric options as
-the offline validator. `VERIFIER` is `leone-receipt-verify`. The command dispatches
-receipt parsing to `VERIFIER quality RECEIPT`, then checks source identities,
-packaged stage files, sample row hashes, task rows, receipt bounds, and recomputed
-KLD statistics.
-
-```text
-python3 scripts/validate-quality-stage.py comparison PATH VERIFIER \
-  --source-commit <Leone commit> --platform darwin-arm64 \
-  --target aarch64-apple-darwin \
-  --statistics-target x86_64-unknown-linux-gnu --backend metal \
-  --adapter-path research/oracle/llama_logits.cpp \
-  --adapter-sha256 <adapter SHA-256> --model-family Qwen3-8B \
-  --model-sha256 <subject model SHA-256> \
-  --oracle-model-sha256 <full-precision model SHA-256> \
-  --corpus-sha256 <corpus SHA-256> \
-  --sample-manifest-sha256 <sample manifest SHA-256> \
-  --sample-contract linspace-inclusive-v1:128+task-rows --metric-family kld
-```
-
-Read the sample hash from the caller-owned generation record after the
-comparison producer completes. Keep that record with the release evidence.
-The offline command rejects a package whose sample manifest differs from this
-hash. Full logits remain generation-only artifacts.
+Leone runs the same constant-value check in
+`long_uniform_attention_preserves_constant_values` on CPU, CUDA, and Metal.
+The FP64 tests with varying values also check the attention weights.

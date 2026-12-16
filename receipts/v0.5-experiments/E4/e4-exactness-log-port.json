@@ -1,0 +1,384 @@
+{
+  "clocks": {
+    "after": {
+      "18": {
+        "scaling_cur_freq": 4289179,
+        "scaling_governor": "powersave"
+      },
+      "19": {
+        "scaling_cur_freq": 800000,
+        "scaling_governor": "powersave"
+      },
+      "20": {
+        "scaling_cur_freq": 4296651,
+        "scaling_governor": "powersave"
+      },
+      "21": {
+        "scaling_cur_freq": 4300073,
+        "scaling_governor": "powersave"
+      },
+      "22": {
+        "scaling_cur_freq": 4299893,
+        "scaling_governor": "powersave"
+      },
+      "23": {
+        "scaling_cur_freq": 800000,
+        "scaling_governor": "powersave"
+      },
+      "24": {
+        "scaling_cur_freq": 4299923,
+        "scaling_governor": "powersave"
+      },
+      "25": {
+        "scaling_cur_freq": 800000,
+        "scaling_governor": "powersave"
+      },
+      "26": {
+        "scaling_cur_freq": 4300088,
+        "scaling_governor": "powersave"
+      },
+      "27": {
+        "scaling_cur_freq": 800000,
+        "scaling_governor": "powersave"
+      },
+      "28": {
+        "scaling_cur_freq": 4299958,
+        "scaling_governor": "powersave"
+      },
+      "29": {
+        "scaling_cur_freq": 4299381,
+        "scaling_governor": "powersave"
+      },
+      "30": {
+        "scaling_cur_freq": 4300383,
+        "scaling_governor": "powersave"
+      },
+      "31": {
+        "scaling_cur_freq": 4299990,
+        "scaling_governor": "powersave"
+      }
+    },
+    "before": {
+      "18": {
+        "scaling_cur_freq": 4289179,
+        "scaling_governor": "powersave"
+      },
+      "19": {
+        "scaling_cur_freq": 800000,
+        "scaling_governor": "powersave"
+      },
+      "20": {
+        "scaling_cur_freq": 4260135,
+        "scaling_governor": "powersave"
+      },
+      "21": {
+        "scaling_cur_freq": 4300073,
+        "scaling_governor": "powersave"
+      },
+      "22": {
+        "scaling_cur_freq": 4299893,
+        "scaling_governor": "powersave"
+      },
+      "23": {
+        "scaling_cur_freq": 800000,
+        "scaling_governor": "powersave"
+      },
+      "24": {
+        "scaling_cur_freq": 4299923,
+        "scaling_governor": "powersave"
+      },
+      "25": {
+        "scaling_cur_freq": 800000,
+        "scaling_governor": "powersave"
+      },
+      "26": {
+        "scaling_cur_freq": 4300088,
+        "scaling_governor": "powersave"
+      },
+      "27": {
+        "scaling_cur_freq": 800000,
+        "scaling_governor": "powersave"
+      },
+      "28": {
+        "scaling_cur_freq": 4299958,
+        "scaling_governor": "powersave"
+      },
+      "29": {
+        "scaling_cur_freq": 4299381,
+        "scaling_governor": "powersave"
+      },
+      "30": {
+        "scaling_cur_freq": 4300383,
+        "scaling_governor": "powersave"
+      },
+      "31": {
+        "scaling_cur_freq": 4299990,
+        "scaling_governor": "powersave"
+      }
+    }
+  },
+  "command": [
+    "experiments/e4-sampler/target/release/e4-sampler",
+    "--logits",
+    "logits-qwen35-q4km-8192.f32",
+    "--capture-metadata",
+    "logits-qwen35-q4km-8192.json",
+    "--vocab",
+    "248320",
+    "--cross-stride",
+    "1",
+    "--threads",
+    "5",
+    "--skip-timing",
+    "--out",
+    "receipts/v0.5-experiments/E4/e4-exactness-log-port.json"
+  ],
+  "exactness": {
+    "cross": {
+      "cases_compared": 1990413,
+      "err_pairs": 180202,
+      "family_counts": {},
+      "feature_counts": {},
+      "first_mismatches": [],
+      "mismatches": 0,
+      "ok_pairs": 1810211
+    },
+    "cross_stride": 1,
+    "fuzz": {
+      "cases_compared": 1000000,
+      "err_pairs": 122065,
+      "family_counts": {
+        "all_non_finite": 76839,
+        "f32_extremes": 77113,
+        "flat": 77049,
+        "model_like": 76992,
+        "nan_mixed": 76696,
+        "near_flat_dense": 76842,
+        "negative_infinity_mixed": 77146,
+        "peaked": 77050,
+        "positive_infinity_mixed": 76811,
+        "signed_zeros": 76850,
+        "single_finite": 76858,
+        "ties": 77176,
+        "uniform": 76578
+      },
+      "feature_counts": {
+        "invalid:eta": 3324,
+        "invalid:min_p": 3379,
+        "invalid:temperature_nan": 3346,
+        "invalid:temperature_zero": 3361,
+        "invalid:top_n_sigma": 3318,
+        "invalid:top_p": 3271,
+        "length:large": 10068,
+        "length:small": 989932,
+        "raw_position:0": 160988,
+        "raw_position:1": 121667,
+        "raw_position:2": 80680,
+        "raw_position:3": 40565,
+        "stage:epsilon": 180337,
+        "stage:eta": 184380,
+        "stage:min-k": 181206,
+        "stage:min-p": 183286,
+        "stage:tail-free": 181208,
+        "stage:top-a": 180518,
+        "stage:top-k": 181329,
+        "stage:top-n-sigma": 183987,
+        "stage:top-p": 183686,
+        "stage:typical": 181352,
+        "stages:0": 196468,
+        "stages:1": 200317,
+        "stages:2": 200191,
+        "stages:3": 199931,
+        "stages:4": 203093,
+        "temperature:\"greedy\"": 49770,
+        "temperature:\"huge\"": 99580,
+        "temperature:\"nan\"": 3346,
+        "temperature:\"ordinary\"": 744628,
+        "temperature:\"tiny\"": 99315,
+        "temperature:\"zero\"": 3361
+      },
+      "first_mismatches": [],
+      "mismatches": 0,
+      "ok_pairs": 877935
+    },
+    "fuzz_family_minimum_lengths": {
+      "nan_mixed": 2,
+      "negative_infinity_mixed": 2,
+      "positive_infinity_mixed": 2,
+      "signed_zeros": 3
+    },
+    "fuzz_seed": 4986702365318999141,
+    "fuzz_seed_rule": "SmallRng seeded from fuzz_seed draws one u64 seed per case; each case uses SmallRng seeded from its seed",
+    "gate": {
+      "cases_compared": 16382,
+      "err_pairs": 0,
+      "family_counts": {},
+      "feature_counts": {},
+      "first_mismatches": [],
+      "mismatches": 0,
+      "ok_pairs": 16382
+    }
+  },
+  "experiment": "E4",
+  "fp64_oracle": {
+    "absolute_probability_tolerance": 1e-12,
+    "cases_compared": 16382,
+    "err_pairs": 0,
+    "error_mismatches": 0,
+    "kept_set_mismatches": 0,
+    "kept_sets_agree": true,
+    "length_mismatches": 0,
+    "max_absolute_probability_difference": 7.771561172376096e-16,
+    "nonfinite_mismatches": 0,
+    "ok_pairs": 16382,
+    "ordering": "comparison sort equivalent to extracted oracle_selection_order; FP64 arithmetic unchanged",
+    "pass": true,
+    "scope": "captured gate cases",
+    "tolerance_mismatches": 0
+  },
+  "hardware": {
+    "affinity_list": "18-31",
+    "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900KS",
+    "logical_cpu_count": 32
+  },
+  "input": {
+    "byte_length": 8135956480,
+    "capture_metadata": {
+      "executable": {
+        "build_info": {
+          "build_config_sha256": "b700939d548357001b2d7cec07aeeeb000b78563d2eaa14203d0eb170546ef54",
+          "build_flags": "",
+          "build_flags_raw_sha256": "777f81de2c1eca7c44701e667dc911d16a68ccc2bdbd5f0aa379c6c42979cb17",
+          "build_flags_redacted": false,
+          "build_flags_redaction_count": 0,
+          "build_flags_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "features": "cuda,default",
+          "host": "x86_64-unknown-linux-gnu",
+          "linker_inputs": "AR,ARFLAGS,CC,CFLAGS,CPPFLAGS,CXX,CXXFLAGS,DYLD_LIBRARY_PATH,LD,LDFLAGS,LD_LIBRARY_PATH,LIBRARY_PATH,OBJCFLAGS,RANLIB,RUSTC_LINKER,SDKROOT",
+          "linker_inputs_sha256": "009dc3c881be9081e0d870ae310c5cb192bd4e104be78fd7ebefee517281a4c3",
+          "native_provenance": "complete",
+          "native_tool_versions": "nvcc=nvcc: NVIDIA (R) Cuda compiler driver Copyright (c) 2005-2026 NVIDIA Corporation Built on Tue_Sep_01_08:45:21_PDT_2026 Cuda compilation tools, release 13.4, V13.4.92 Build <redacted>",
+          "native_tools_sha256": "5fa8f927d5cf22613d085aa94fae474c6f52511e5a8130a59d359906075a48e4",
+          "profile": "release",
+          "profile_inputs": "none",
+          "profile_inputs_sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+          "provenance_unknown": false,
+          "rustc": "rustc 1.92.0 (ded5c06cf 2025-12-08) binary: rustc commit-hash: ded5c06cf21d2b93bffd5d884aa6e96934ee4234 commit-date: 2025-12-08 host: x86_64-unknown-linux-gnu release: 1.92.0 LLVM version: 21.1.3",
+          "rustc_sha256": "028fd60b0e0add5505c661cd3ccde91393d615c8729bd95d94ab1e91409b36a1",
+          "schema_version": "leone.build-info.v1",
+          "source_commit": "af2caa6aefcde7d66bd4937c4e4f471292a97652",
+          "source_paths": [
+            "Cargo.toml",
+            "Cargo.lock",
+            "crates",
+            "fixtures",
+            ".cargo",
+            "rust-toolchain",
+            "rust-toolchain.toml",
+            "build-support"
+          ],
+          "source_tree_dirty": false,
+          "source_tree_sha256": "3698cc67b4b8583b36a8a03289920505cd5b84271c2988ff26680ad88bebcd58",
+          "target": "x86_64-unknown-linux-gnu",
+          "tool_versions": "rustc=rustc 1.92.0 (ded5c06cf 2025-12-08) binary: rustc commit-hash: ded5c06cf21d2b93bffd5d884aa6e96934ee4234 commit-date: 2025-12-08 host: x86_64-unknown-linux-gnu release: 1.92.0 LLVM version: 21.1.3;rustc-wrapper=not-selected;rustc-workspace-wrapper=not-selected;linker=not-selected",
+          "toolchain_sha256": "976232d94e6038572fc7b493f8cef3c4fb15ff564a4600cb98ea871891b3146f",
+          "version": "0.4.0"
+        },
+        "name": "leone",
+        "sha256": "e4334badf27c466b831472354504b0203b5374450b4b8c5e7e1e855c046545da"
+      },
+      "execution": {
+        "backend": "cuda",
+        "backend_registry": "CUDA",
+        "device": "cuda",
+        "device_description": "SM 89 with 25313280000 bytes, driver 13040, runtime 13040",
+        "device_name": "NVIDIA GeForce RTX 4090",
+        "device_type": "gpu",
+        "engine": "leone",
+        "kv_cache_dtype": "F16",
+        "logits_dtype": "f32",
+        "prefill": {
+          "chunk_tokens": null,
+          "path": "sequential"
+        }
+      },
+      "input": {
+        "rows": 8191,
+        "stride_tokens": 8191,
+        "tokens": {
+          "bytes": 32768,
+          "count": 8192,
+          "encoding": "u32le",
+          "path": "tokens-8192.u32le",
+          "sha256": "586cf60a2b2749596f687b74712697def0c19babbd5b510830cfd9fd91975e37"
+        },
+        "vocab_size": 248320,
+        "window_tokens": 8192
+      },
+      "logits": {
+        "bytes": 8135956480,
+        "encoding": "row-major-f32-le",
+        "path": "logits-qwen35-q4km-8192.f32",
+        "sha256": "e2f41ab6701801c18187ee3ec2e9fadcaa03f9495d222abd57248efaa9b5ebd7"
+      },
+      "model": {
+        "architecture": "qwen35",
+        "path": "Qwen3.5-9B-official-c2022362-Q4_K_M.gguf",
+        "sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+        "vocab_size": 248320
+      },
+      "schema_version": "leone.native-eval.v1",
+      "source_commit": "af2caa6aefcde7d66bd4937c4e4f471292a97652"
+    },
+    "logits": "logits-qwen35-q4km-8192.f32",
+    "rows": 8191,
+    "sha256": "e2f41ab6701801c18187ee3ec2e9fadcaa03f9495d222abd57248efaa9b5ebd7",
+    "vocab": 248320
+  },
+  "schema": "leone-v0.5-experiment-e4-1",
+  "source": {
+    "commit": "6a743f407744ff7089424adc4c81478a3da0c6d2",
+    "dirty": false,
+    "harness_sources_sha256": {
+      "experiments/e4-sampler/build.rs": "1ad8b6ee53426dc5fc16153d1349d716f24c1eb5c66dc22c4efc3dfaa8d6d116",
+      "experiments/e4-sampler/src/exact.rs": "03ebc9d7821037788dd35397cdcab087128d9fa53b3f15bc16dc40e09a39a037",
+      "experiments/e4-sampler/src/fp64.rs": "191c2b359184cd1e941b1a5ab3ccea2a103fa934080cf34392613006785d2279",
+      "experiments/e4-sampler/src/reference.rs": "ed4f02bd851596414838d71af2003569e0fc50171acaf2d2b3de8c198e3426ab"
+    },
+    "reference_blob": "50dfa974c70c07bc1d094c8dc03dbde5a22b2ee7",
+    "reference_blobs": {
+      "sampler.rs": "50dfa974c70c07bc1d094c8dc03dbde5a22b2ee7",
+      "sampler/cr_exp.rs": "8866c9740023337adf1bb57076c4a30870b1d40a",
+      "sampler/cr_log.rs": "6867704c43e3813c5b79aadf228d706b25e51fa6",
+      "sampler/exact_sum.rs": "ee1c5348bd16c38d2157d54ec2384b9c69c930f8",
+      "sampler/tests.rs": "16a0e5b44264bbb0c463a0cd9103c7b594e01a4b"
+    },
+    "reference_commit": "5b6d8736",
+    "reference_entry_point": "reference_distribution",
+    "rustc": "rustc 1.92.0 (ded5c06cf 2025-12-08)",
+    "sampler_sha256": "de398b49a0f1677ee8b7b5c344c55f33f076bb4d84df4235b2b1a95db68f5a9d",
+    "sampler_sources_sha256": {
+      "crates/leone/src/sampler.rs": "de398b49a0f1677ee8b7b5c344c55f33f076bb4d84df4235b2b1a95db68f5a9d",
+      "crates/leone/src/sampler/binned_sum.rs": "f1f0e82c6c279a4858edd83f7cf6b05d08b36b955853a8eb5139013ba5f9729e",
+      "crates/leone/src/sampler/cr_exp.rs": "4688826aa27572f4771f847381b1092539b46897d825a11d84183a6c57f2dfa5",
+      "crates/leone/src/sampler/cr_exp/batch.rs": "a535ab09de51843c04214a777eab3b0e565248eb9471504619dcfa44c31477f5",
+      "crates/leone/src/sampler/cr_log.rs": "4f21752cf0c8bb80854b8385ef581fab76d251911409dae392f6ef7f479d41fd",
+      "crates/leone/src/sampler/exact_sum.rs": "f227b66cf9115bb8c9ee853419adbaf192169e1393cb358bc4376721393d6be0"
+    }
+  },
+  "timing": {
+    "rule": "5 repetitions after 1 warmup; statistic: median per-row time; pass statistic: median of 5",
+    "skipped": true
+  },
+  "verdict": {
+    "fp64_oracle_pass": true,
+    "full_none_median_ms": null,
+    "full_typical_median_ms": null,
+    "head_pass": null,
+    "head_target_ms": 0.5,
+    "head_top_k_median_ms": null,
+    "head_top_p_median_ms": null,
+    "identical": true,
+    "pass": null
+  }
+}

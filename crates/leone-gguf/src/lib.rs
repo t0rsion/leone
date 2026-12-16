@@ -16,11 +16,14 @@ mod container;
 mod error;
 pub mod model;
 mod pread;
+pub mod qwen35;
 pub mod ref_dequant;
 mod support;
 
 pub use alloc::{AllocationBudget, AllocationBudgetError, AllocationGuard, AllocationReservation};
-pub use container::{GgmlType, Gguf, MetadataArray, MetadataValue, TensorInfo, ValueType};
+pub use container::{
+    GgmlType, Gguf, MetadataArray, MetadataValue, TensorInfo, ValueType, VerifiedGgufIdentity,
+};
 pub use error::{Error, Result};
 pub use support::{
     architecture_support, decode_quantized_block, quantization_support, ArchitectureClass,

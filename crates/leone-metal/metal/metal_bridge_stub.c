@@ -19,6 +19,7 @@ typedef struct LeoneMetalHostMemoryInfo {
     uint64_t system_free_pages;
     uint64_t system_file_backed_pages;
     uint64_t system_speculative_pages;
+    uint64_t system_swapouts_pages;
     uint8_t available;
 } LeoneMetalHostMemoryInfo;
 
@@ -58,7 +59,25 @@ typedef struct LeoneMetalDispatchArgs {
     uint32_t threadgroup_bytes;
     uint32_t prefill_tile_rows;
     uint32_t prefill_k_tile;
+    uint32_t hybrid_rotary_dim;
+    uint32_t hybrid_sections[3];
+    float hybrid_position[3];
+    uint32_t hybrid_device_position;
+    uint32_t draft_span_start[2];
+    uint32_t draft_span_rows[2];
+    uint32_t draft_span_offset[2];
+    uint32_t draft_window;
+    uint32_t draft_causal;
+    uint32_t residual;
+    uint32_t recurrent_first_row;
+    uint32_t recurrent_matrix_offset;
+    uint32_t recurrent_window_offset;
+    uint32_t recurrent_width;
+    uint32_t attention_span_count;
+    uint32_t attention_spans[12];
 } LeoneMetalDispatchArgs;
+
+_Static_assert(sizeof(LeoneMetalDispatchArgs) == 236, "Metal dispatch layout mismatch");
 
 typedef struct LeoneMetalCopyRegion {
     void *source;
@@ -136,19 +155,16 @@ int leone_metal_buffer_write(void *buffer, const void *source, size_t bytes,
     return -1;
 }
 
-int leone_metal_buffer_read(void *buffer, void *destination, size_t bytes,
-                            char *error, size_t error_length) {
-    (void)buffer;
-    (void)destination;
-    (void)bytes;
-    unsupported(error, error_length);
-    return -1;
+int leone_metal_buffer_write_tracked(void *context, void *buffer, const void *source,
+                                    size_t bytes, char *error, size_t error_length) {
+    (void)context;
+    return leone_metal_buffer_write(buffer, source, bytes, error, error_length);
 }
 
-int leone_metal_buffer_copy(void *context, void *source, void *destination,
-                            size_t bytes, char *error, size_t error_length) {
-    (void)context;
-    (void)source;
+int leone_metal_buffer_read_at(void *buffer, size_t offset, void *destination,
+                               size_t bytes, char *error, size_t error_length) {
+    (void)buffer;
+    (void)offset;
     (void)destination;
     (void)bytes;
     unsupported(error, error_length);

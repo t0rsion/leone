@@ -1,0 +1,1279 @@
+{
+  "definition": "Physical source lines including blank lines and comments; tracked source only; external llama.cpp excluded.",
+  "files": {
+    "build-support/provenance.rs": {
+      "bytes": 36736,
+      "physical_lines": 1249,
+      "sha256": "43a407d58d386a910e585cec36839a65cb905813ccc60422164aa14c91c65ef6"
+    },
+    "crates/leone-cli/build.rs": {
+      "bytes": 372,
+      "physical_lines": 14,
+      "sha256": "c14a92f79547edb96386de0eea7edaaf082a5c648bc3e58f1e2a6a970da6a92b"
+    },
+    "crates/leone-cli/src/backend_choice.rs": {
+      "bytes": 1315,
+      "physical_lines": 45,
+      "sha256": "60b80d7792578dd21328d47eacc62420ca021d55818e72790dce272b60ca26dc"
+    },
+    "crates/leone-cli/src/build_info.rs": {
+      "bytes": 3434,
+      "physical_lines": 87,
+      "sha256": "9e7179b57f84edd8bd7f2257ded3ead9292989df829bf133cda895770f2a2489"
+    },
+    "crates/leone-cli/src/chat.rs": {
+      "bytes": 28351,
+      "physical_lines": 939,
+      "sha256": "85b6919665a24f918d5445df2d6096416f0db7525bb980bf5a64dd87bf8cdecf"
+    },
+    "crates/leone-cli/src/cli_args.rs": {
+      "bytes": 341,
+      "physical_lines": 14,
+      "sha256": "c3396049d07f068daa82cc94cc9b5ad0c8a42fc8f649f879dcaceae51b8387b9"
+    },
+    "crates/leone-cli/src/clock.rs": {
+      "bytes": 318,
+      "physical_lines": 10,
+      "sha256": "318b3a046690d8036126a322109ab8c908c06627913e4f038485821dc822921c"
+    },
+    "crates/leone-cli/src/correctable_gate.rs": {
+      "bytes": 42544,
+      "physical_lines": 1342,
+      "sha256": "3f2018ca761811b95376ec9cfc600777ae731a28cb87a9ba078e5aadaaf76f1d"
+    },
+    "crates/leone-cli/src/doctor.rs": {
+      "bytes": 18274,
+      "physical_lines": 546,
+      "sha256": "c64e7763cce0b3f1bcc164c8707e2b8a2361a64b8c095714a992cda4ce056593"
+    },
+    "crates/leone-cli/src/eval.rs": {
+      "bytes": 25341,
+      "physical_lines": 838,
+      "sha256": "d0ddf502d3ca39e1d00a348fdb3eeafbeb35ed97aaecbeccd1ae487c22d58811"
+    },
+    "crates/leone-cli/src/execution_plan.rs": {
+      "bytes": 34428,
+      "physical_lines": 1126,
+      "sha256": "8f04f6216c492c4c41de28ba12a619dc82e966e515fd0a3d198c05c8caa82f64"
+    },
+    "crates/leone-cli/src/fork_gate.rs": {
+      "bytes": 22967,
+      "physical_lines": 739,
+      "sha256": "6df446f5dfb2be4d5b593358941b2856a70954711146b4c0ce8df7dfc27dd84e"
+    },
+    "crates/leone-cli/src/gate_utils.rs": {
+      "bytes": 1173,
+      "physical_lines": 36,
+      "sha256": "79ee9f352040c5434320752bd2ba75b93fb4871008f8d9aa156dd71ffc7ec47f"
+    },
+    "crates/leone-cli/src/hibernation_gate.rs": {
+      "bytes": 18663,
+      "physical_lines": 579,
+      "sha256": "35c70bdb620c1c93a1786aad36ef28991323063937030b1518fff3d831249f15"
+    },
+    "crates/leone-cli/src/main.rs": {
+      "bytes": 217371,
+      "physical_lines": 6342,
+      "sha256": "efe23402f98e84edee55d603f7cafee61fe31aff1bef3ca167dee27e5b4b2d40"
+    },
+    "crates/leone-cli/src/quality.rs": {
+      "bytes": 19900,
+      "physical_lines": 617,
+      "sha256": "1b86e4adba94746d63763aa2e5ece55cdccfc4625864a87f8b97b62ed954ef20"
+    },
+    "crates/leone-cli/src/registry.rs": {
+      "bytes": 56115,
+      "physical_lines": 1593,
+      "sha256": "84ba50708563760d7a7f62dc6758906a659ca80bda352ec5b116697e3cde8920"
+    },
+    "crates/leone-cli/src/server.rs": {
+      "bytes": 639332,
+      "physical_lines": 18376,
+      "sha256": "7c29af773147129bb51415e5c1270d7b9d941035c0df8a6b4d7120445ec7232e"
+    },
+    "crates/leone-cli/src/server_metrics.rs": {
+      "bytes": 69557,
+      "physical_lines": 1876,
+      "sha256": "6a54f1f26f2b42ce17f77e63e6e8c5ddd0cf74aeaf1eadf23530a54aa0197424"
+    },
+    "crates/leone-cli/src/service_memory.rs": {
+      "bytes": 43977,
+      "physical_lines": 1325,
+      "sha256": "f52167b01f51011f126c11b1225a4c58b9f172e8cc342d62e8a53084250844a9"
+    },
+    "crates/leone-cli/src/token_io.rs": {
+      "bytes": 483,
+      "physical_lines": 17,
+      "sha256": "83f41549a3994605f13401d82fbbffc78c6bbe75db9fa8c4a6a71263f3145bc6"
+    },
+    "crates/leone-cli/src/transport.rs": {
+      "bytes": 85944,
+      "physical_lines": 2416,
+      "sha256": "2b35a8fe19ab9f03ce4fed239f2d2a991029860095e4952a662f8cbfffc7d493"
+    },
+    "crates/leone-cli/src/verify.rs": {
+      "bytes": 9978,
+      "physical_lines": 318,
+      "sha256": "a78640c47900ea91d4eba15521aa66e1ae873c8530e6894f93edb40edefbc5a7"
+    },
+    "crates/leone-cli/tests/oracle.rs": {
+      "bytes": 13358,
+      "physical_lines": 361,
+      "sha256": "dd2eb7b87430195bde9a38d5e821806e203e24190d427fa9581a616f84751f2f"
+    },
+    "crates/leone-cuda/build.rs": {
+      "bytes": 1862,
+      "physical_lines": 49,
+      "sha256": "a017eb0cc7137976c13b2987243661db0c053fcb46c332d1fa0f165de35d7703"
+    },
+    "crates/leone-cuda/cuda/ie_cuda.cu": {
+      "bytes": 327068,
+      "physical_lines": 8758,
+      "sha256": "c38f8c0c0799fe9d9bee427164c631ae275d4438bfd5413a734bd611e976afa4"
+    },
+    "crates/leone-cuda/examples/graph_node_probe.rs": {
+      "bytes": 3114,
+      "physical_lines": 99,
+      "sha256": "fcddeb8bda2b86964f0e2930e3f4b0abb5eab919efd4e0a8465812485c069c5a"
+    },
+    "crates/leone-cuda/examples/q4_k_probe.rs": {
+      "bytes": 26375,
+      "physical_lines": 843,
+      "sha256": "9b12956920d004bccdc626d087606f823150c157b70c6f39e5434ef84d4638b1"
+    },
+    "crates/leone-cuda/src/backend.rs": {
+      "bytes": 254602,
+      "physical_lines": 8155,
+      "sha256": "a049c9d2d5073b845f49f4a8d9ef6198a872474a33f9e4de7c8481c91d1f2e29"
+    },
+    "crates/leone-cuda/src/cuda.rs": {
+      "bytes": 262864,
+      "physical_lines": 8660,
+      "sha256": "5c238864a4df6df877779ef21cde46e6b94e00968121deb7294d2a7f08e8ecc9"
+    },
+    "crates/leone-cuda/src/error.rs": {
+      "bytes": 1884,
+      "physical_lines": 55,
+      "sha256": "35679d9cbfa7df09370a57ce8d668d6053bcdec08ef129ec58bcac4bc619cd31"
+    },
+    "crates/leone-cuda/src/ffi.rs": {
+      "bytes": 40074,
+      "physical_lines": 1321,
+      "sha256": "528a1a1a7a0e5a13775ecb43e115f6a3994650cf8edf39ea2b21751342a2e882"
+    },
+    "crates/leone-cuda/src/lib.rs": {
+      "bytes": 4076,
+      "physical_lines": 71,
+      "sha256": "f1e34449e83f5b69324ba760817fc2996bc4e67fa2d43b8b898236cc2c7aefe6"
+    },
+    "crates/leone-cuda/src/repack.rs": {
+      "bytes": 12806,
+      "physical_lines": 331,
+      "sha256": "821e78ee8b361ef00e7b2e2339b079c051dfeb53b8acee57e72a8dff0689d4d0"
+    },
+    "crates/leone-cuda/src/shape.rs": {
+      "bytes": 11537,
+      "physical_lines": 422,
+      "sha256": "f94ec941d855bdbd715558a950df279ae1e7e2b148387ffbc1cfce47a5f4d378"
+    },
+    "crates/leone-cuda/tests/buffer_clone.rs": {
+      "bytes": 1768,
+      "physical_lines": 45,
+      "sha256": "711acaa75eb7fbf022fdf4e50c485648de8d23595eefe55a010998ec1454b02b"
+    },
+    "crates/leone-cuda/tests/gpu.rs": {
+      "bytes": 160028,
+      "physical_lines": 5004,
+      "sha256": "4dc7a51ebbeca7654b4d558f5a9f0b3402b5945e5d28c8ebb19fe161fb546a3e"
+    },
+    "crates/leone-cuda/tests/memory_budget.rs": {
+      "bytes": 2692,
+      "physical_lines": 71,
+      "sha256": "942f0c0df4d4dcce496ad4bf90783015e87a53e859362f0a7f8494cc8b05a92e"
+    },
+    "crates/leone-cuda/tests/prefill_reuse.rs": {
+      "bytes": 8477,
+      "physical_lines": 253,
+      "sha256": "2aeb4a7e937f47dc25e7914cb99d0e4ed3c3878ad69e06872e956d0ae18833bd"
+    },
+    "crates/leone-cuda/tests/session_lifecycle.rs": {
+      "bytes": 50867,
+      "physical_lines": 1490,
+      "sha256": "3a9b72d735e6175d843514faeda0bc3dd6a9c860ff98579293a26865fa99eaa5"
+    },
+    "crates/leone-cuda/tests/span_attention_oracle.rs": {
+      "bytes": 39859,
+      "physical_lines": 1284,
+      "sha256": "4907ee6c1a5e8a80c437b9c3f8b80e31c17348f625b8ef2420ca5bd4fd211b83"
+    },
+    "crates/leone-gguf/src/alloc.rs": {
+      "bytes": 3303,
+      "physical_lines": 109,
+      "sha256": "c65b92eab73d9cfdedf5fc8446340db8a823b1608b7850f09009b8fb76a051ce"
+    },
+    "crates/leone-gguf/src/container.rs": {
+      "bytes": 56723,
+      "physical_lines": 1744,
+      "sha256": "e436df3b5a4a4aebb495a7028f05f5131d4dfb766853f6ee38b57dfe50256c8e"
+    },
+    "crates/leone-gguf/src/error.rs": {
+      "bytes": 2818,
+      "physical_lines": 74,
+      "sha256": "452052cbfbd4fbc349e8ae02edecf7fe502c6a96c025da03437f7a61349cdd5a"
+    },
+    "crates/leone-gguf/src/lib.rs": {
+      "bytes": 866,
+      "physical_lines": 28,
+      "sha256": "48daa196c6a47884b804728baedb2e3883a4e8a6d4ea25ae617073543181a3ee"
+    },
+    "crates/leone-gguf/src/model.rs": {
+      "bytes": 13868,
+      "physical_lines": 411,
+      "sha256": "f06afb924f72b90d67ea6871f241a271636ebc1b94ecb592cf42917846112683"
+    },
+    "crates/leone-gguf/src/pread.rs": {
+      "bytes": 2056,
+      "physical_lines": 73,
+      "sha256": "125dbf580d698dbf824f8cf748b512ee2a350817465db34529b29423cc7b8df4"
+    },
+    "crates/leone-gguf/src/ref_dequant.rs": {
+      "bytes": 18395,
+      "physical_lines": 517,
+      "sha256": "f1e0e6c8f2d7471219076d7643ae86c9efa5136ec00c7093a63a6baf3db1f190"
+    },
+    "crates/leone-gguf/src/support.rs": {
+      "bytes": 8246,
+      "physical_lines": 225,
+      "sha256": "5d76924e7b184bb23933b8e3d395ee1d7d842c5d64ad06748ccbfd7b5efb804f"
+    },
+    "crates/leone-gguf/tests/differential.rs": {
+      "bytes": 13994,
+      "physical_lines": 445,
+      "sha256": "72602339d0825b50d3b8ab85e21f40698881ecc4599cbe2007b282ed4f03edb9"
+    },
+    "crates/leone-metal/build.rs": {
+      "bytes": 1291,
+      "physical_lines": 39,
+      "sha256": "e4e2192175517e5efd6e33b126953f6b92e99c3bc8fe09223beee9c1bd7e73b0"
+    },
+    "crates/leone-metal/examples/metal_profile.rs": {
+      "bytes": 76453,
+      "physical_lines": 2311,
+      "sha256": "c0e4a7a5f42212107e83aed521127c1e1da1ed9312653237f96fa6e9871803da"
+    },
+    "crates/leone-metal/metal/leone.metal": {
+      "bytes": 68783,
+      "physical_lines": 2159,
+      "sha256": "f09bd3b58ebc88dd92f10c68004c8ee20a15bedd931ef90186bacd5f0a849f5f"
+    },
+    "crates/leone-metal/metal/metal_bridge.m": {
+      "bytes": 30438,
+      "physical_lines": 895,
+      "sha256": "281ef86de19944068ca35df05ce42b753ed12504d781e041c3e61e6e40bbc8db"
+    },
+    "crates/leone-metal/metal/metal_bridge_stub.c": {
+      "bytes": 5737,
+      "physical_lines": 199,
+      "sha256": "79513bc9fd5f53d946e4e93e5d57d56a8c2ff19dab58207cc39d6d4f555adde4"
+    },
+    "crates/leone-metal/src/backend.rs": {
+      "bytes": 219252,
+      "physical_lines": 6364,
+      "sha256": "3a0f08b30c829d63a78ffeb07e26e9ff8f6df6d3c98e6ad360b45a22402bc3d4"
+    },
+    "crates/leone-metal/src/ffi.rs": {
+      "bytes": 19343,
+      "physical_lines": 639,
+      "sha256": "9cb52ea277ac41b3d3fdcfdabb087de2f200109a505cfca2f3b422ac3005e4dc"
+    },
+    "crates/leone-metal/src/lib.rs": {
+      "bytes": 9056,
+      "physical_lines": 231,
+      "sha256": "6f5b66e02af4ed4ee05b422a48a86701eb6171ecf4596e2d7b139c2e97dc96d9"
+    },
+    "crates/leone-metal/tests/backend.rs": {
+      "bytes": 36365,
+      "physical_lines": 1015,
+      "sha256": "6aacdfa9880e7e39b116d8652bed4851b946dd0a152b89dc34841570af71f952"
+    },
+    "crates/leone-metal/tests/four_path_oracle.rs": {
+      "bytes": 20653,
+      "physical_lines": 597,
+      "sha256": "d1d69d74595a4d174ffa02b8835f8421b4468414bbded57e015fe668c7782ab0"
+    },
+    "crates/leone-metal/tests/fullmodel.rs": {
+      "bytes": 17486,
+      "physical_lines": 486,
+      "sha256": "c275f68e872fa9793692116e817ec37b6ee9301531abcb44b315a320d3a41baf"
+    },
+    "crates/leone-metal/tests/host_memory.rs": {
+      "bytes": 1315,
+      "physical_lines": 41,
+      "sha256": "3d5090878e4229d3b3c3a9d7492cbf20c6dd44e0ee49d26bcbc7dafe0eed48d7"
+    },
+    "crates/leone-metal/tests/lifecycle.rs": {
+      "bytes": 36850,
+      "physical_lines": 1067,
+      "sha256": "86215e0057f890d48bc80d397239488ea275294800c3a683234487656f4cf64e"
+    },
+    "crates/leone-metal/tests/ops_oracle.rs": {
+      "bytes": 22158,
+      "physical_lines": 659,
+      "sha256": "4c7b4038a312f06083e16155e1d0939f748f13fe7624216b86d26c93babf77c8"
+    },
+    "crates/leone-metal/tests/oracle_support/mod.rs": {
+      "bytes": 4522,
+      "physical_lines": 146,
+      "sha256": "b7c090e4580d4e3e4a77f60db0accffbe3b8b544c1cf8cd5012fffd6a899b18f"
+    },
+    "crates/leone-metal/tests/quant_oracle.rs": {
+      "bytes": 43316,
+      "physical_lines": 1202,
+      "sha256": "441f65b4be9a472685f73d211d3584610ca507075d232f6682df109a30a5d073"
+    },
+    "crates/leone-metal/tests/rms_oracle.rs": {
+      "bytes": 8958,
+      "physical_lines": 240,
+      "sha256": "ed66d5da9a56a5759f23aa40b2642a5a54dc3bcaab166a0dbbf1701240671051"
+    },
+    "crates/leone-metal/tests/rope_oracle.rs": {
+      "bytes": 5076,
+      "physical_lines": 143,
+      "sha256": "1da1b19965a83b36be1721f1e6744f6bceddc12992aa7c9de33701a229d17dfe"
+    },
+    "crates/leone-metal/tests/runtime.rs": {
+      "bytes": 868,
+      "physical_lines": 25,
+      "sha256": "4868a6fe9ba535dba2ff7068e89cb9600a1c6c780b04e142f37e611da6f50e22"
+    },
+    "crates/leone-metal/tests/spans_oracle.rs": {
+      "bytes": 49959,
+      "physical_lines": 1462,
+      "sha256": "d05c6d4175240082222fe9ed01a2e3a6e3423b61900bccc3429b1f4d287e0627"
+    },
+    "crates/leone-metal/tests/submission.rs": {
+      "bytes": 6003,
+      "physical_lines": 175,
+      "sha256": "07e63427cff25e5da538edc3c12103e1305676074c432ae5a67c48f53c882f1c"
+    },
+    "crates/leone-metal/tests/warm_prefill_attention.rs": {
+      "bytes": 22089,
+      "physical_lines": 634,
+      "sha256": "99ec0cedf34d053e68bf4c4ffd5354e2b4823aa1efcfd6937053d184420238a3"
+    },
+    "crates/leone-metal/tests/warm_prefill_gemm.rs": {
+      "bytes": 3920,
+      "physical_lines": 112,
+      "sha256": "c4e24a55a783d467715c2ab7c864680ef61b2b389bbaad916738bc3db4a3b63d"
+    },
+    "crates/leone-metal/tests/warm_prefill_kv.rs": {
+      "bytes": 5995,
+      "physical_lines": 177,
+      "sha256": "cc24700e920ba159d62c7183d975637610dc0004d686d55386a1fca1817c56d3"
+    },
+    "crates/leone-metal/tests/warm_prefill_qk.rs": {
+      "bytes": 4587,
+      "physical_lines": 141,
+      "sha256": "e28396726e91eea476b689243b30ad10375297799bbb981708e873663e5cf410"
+    },
+    "crates/leone-metal/tests/warm_prefill_support/mod.rs": {
+      "bytes": 10769,
+      "physical_lines": 325,
+      "sha256": "bb1cd55c631b8f61d9693311b94bdad24d22d7235b2347e6f2900d8176419f8e"
+    },
+    "crates/leone-receipt-verify/src/main.rs": {
+      "bytes": 35340,
+      "physical_lines": 1021,
+      "sha256": "eb4527b7fc8a6c88bc03f240ec26bda30b98d390d69cc43c884be9f7a08f4fbe"
+    },
+    "crates/leone-receipt/src/error.rs": {
+      "bytes": 1491,
+      "physical_lines": 53,
+      "sha256": "d401bcb46f578fe317b44f9c58fcfda7df9d432a268640076a9b118c5bd3caa5"
+    },
+    "crates/leone-receipt/src/lib.rs": {
+      "bytes": 2682,
+      "physical_lines": 71,
+      "sha256": "ac800375b76ecfe715625a3916e0f4c0bb03859b56005ea44f42688a85a68550"
+    },
+    "crates/leone-receipt/src/response.rs": {
+      "bytes": 7871,
+      "physical_lines": 215,
+      "sha256": "82e4688c3b998a593d08115473cda136d2ccc4b56574f99f1124356fc17405a7"
+    },
+    "crates/leone-receipt/src/schema.rs": {
+      "bytes": 29153,
+      "physical_lines": 846,
+      "sha256": "7958cb39ad21aba4cc99945d749e8d2b95f73de5391f2a4e036f6421efab059f"
+    },
+    "crates/leone-receipt/src/storage.rs": {
+      "bytes": 3139,
+      "physical_lines": 103,
+      "sha256": "f80c638298b057ba253252a8d9a4cbc01222bd28b274f058a8931b1c4db3d7ef"
+    },
+    "crates/leone-receipt/src/tests.rs": {
+      "bytes": 40297,
+      "physical_lines": 1130,
+      "sha256": "3fccc2a14d30be9d1439cac83d190874d3423a5565487d10eb498fb2a46a6747"
+    },
+    "crates/leone-receipt/src/validate.rs": {
+      "bytes": 68174,
+      "physical_lines": 1930,
+      "sha256": "180cf749e1464941b3d1830c78ceba022c04dd54545c4b9de6e72be5d4acaa34"
+    },
+    "crates/leone/examples/service_study.rs": {
+      "bytes": 2413,
+      "physical_lines": 77,
+      "sha256": "0fd2a059a0ca5e2a1f263f0a7a84abe84ab44874496baec5cadea2d270211bb8"
+    },
+    "crates/leone/src/adaptive_draft.rs": {
+      "bytes": 17126,
+      "physical_lines": 487,
+      "sha256": "5a318324f9d175f009e7c5a5e95fde87e8f756c70d4da2e75672910eab0cf714"
+    },
+    "crates/leone/src/backend.rs": {
+      "bytes": 113139,
+      "physical_lines": 3313,
+      "sha256": "98539bcf222fa0170fd4bfde31a098dab3e875513ed06b1ef430135750354b9c"
+    },
+    "crates/leone/src/backend/host.rs": {
+      "bytes": 7601,
+      "physical_lines": 212,
+      "sha256": "3d8e28a248bf60f2332fc5f4f30da952acb9141d0edb80c638c0c5d7b0ed7b94"
+    },
+    "crates/leone/src/backend/kv.rs": {
+      "bytes": 10731,
+      "physical_lines": 335,
+      "sha256": "e87e36f84819675177febeabbb3216795dc25ddbb6679174818e335e35e2b9b5"
+    },
+    "crates/leone/src/constraint.rs": {
+      "bytes": 4325,
+      "physical_lines": 155,
+      "sha256": "5a3a1dde1609749560092f537b1f1fac333970d27d504923175834d5e809099a"
+    },
+    "crates/leone/src/correctable.rs": {
+      "bytes": 21832,
+      "physical_lines": 640,
+      "sha256": "cbe115f139babc87a681ef1d2f57beacf8c3b8c176b96523f3756599dbf6d969"
+    },
+    "crates/leone/src/cpu.rs": {
+      "bytes": 105583,
+      "physical_lines": 3131,
+      "sha256": "02cc263e224c35cedf90eda937860c2a11635673db16553812785b297a71d9c0"
+    },
+    "crates/leone/src/drafter.rs": {
+      "bytes": 7561,
+      "physical_lines": 223,
+      "sha256": "ae8b11744dcb612e5066c3a5e4ce8486da67b4c72017161fcd1b66a3f3b520fc"
+    },
+    "crates/leone/src/kv.rs": {
+      "bytes": 62910,
+      "physical_lines": 1703,
+      "sha256": "07f5e5d04dd66e7d5def19e50be9c7e5f40ee23b6cef687d5652aa5a27b84277"
+    },
+    "crates/leone/src/lib.rs": {
+      "bytes": 3846,
+      "physical_lines": 84,
+      "sha256": "cf97e724027b8babbc38e8c6ec2cb9a81caa82836be8bf7aaa402d4923c8ccaf"
+    },
+    "crates/leone/src/model.rs": {
+      "bytes": 34015,
+      "physical_lines": 1140,
+      "sha256": "622887578c8831ff2eaf64122a2982f6c665130c07556b60ef8aab62a2f5772b"
+    },
+    "crates/leone/src/multimodal.rs": {
+      "bytes": 2926,
+      "physical_lines": 102,
+      "sha256": "5f70e2ddc009d1b63f712169e5eb4b3ef30d0843ea3eebb94132dade4b301310"
+    },
+    "crates/leone/src/penalty.rs": {
+      "bytes": 19465,
+      "physical_lines": 596,
+      "sha256": "832e7b5566da4680634c3986ef63fa93347f81430ada1a51f68b4ebd4cfe1e61"
+    },
+    "crates/leone/src/progressive.rs": {
+      "bytes": 7580,
+      "physical_lines": 236,
+      "sha256": "c69b09203190f19faee313a01281702205aa5f1fa06bfd6f4c71deeb63492917"
+    },
+    "crates/leone/src/runtime.rs": {
+      "bytes": 452380,
+      "physical_lines": 13325,
+      "sha256": "5190d8a6bdaa25d30c0d57b3ea20c6865cc198aee158448b87b9b363e8c2ab0c"
+    },
+    "crates/leone/src/runtime_batch_attention_tests.rs": {
+      "bytes": 54596,
+      "physical_lines": 1630,
+      "sha256": "c21f21a89d480d8baf5f8d0975e5433216786dbf65068e79956e645ef902a452"
+    },
+    "crates/leone/src/runtime_diagnostics_tests.rs": {
+      "bytes": 19886,
+      "physical_lines": 577,
+      "sha256": "fb553bae4bcf5658530a2dc4d46504634d884738cbb9a034b4a85a86cb758f06"
+    },
+    "crates/leone/src/runtime_prefill_routing_tests.rs": {
+      "bytes": 2173,
+      "physical_lines": 69,
+      "sha256": "2802eecf86fc1c350faac94534e3a64c6128ae76363c47065f30dee3e1abf7c4"
+    },
+    "crates/leone/src/runtime_service.rs": {
+      "bytes": 22947,
+      "physical_lines": 678,
+      "sha256": "a87e75436677f33c0e203d9b4e42ff0944332b888098c4d502d028ef6ebf7d95"
+    },
+    "crates/leone/src/sampler.rs": {
+      "bytes": 31670,
+      "physical_lines": 948,
+      "sha256": "62d0a1554ae02d07927cae925a26c862d7174a188177702304b2d01d9858effa"
+    },
+    "crates/leone/src/sampler/tests.rs": {
+      "bytes": 24782,
+      "physical_lines": 760,
+      "sha256": "a6f95a4b4a184862d76e7025646bb6170376d168dd8908c897d428371c7387a3"
+    },
+    "crates/leone/src/scheduler.rs": {
+      "bytes": 62678,
+      "physical_lines": 1902,
+      "sha256": "cb11e09c0be6e8d0b3395b3179c92fe791e4ab55fb8520c64b68b2031de0dd9c"
+    },
+    "crates/leone/src/service.rs": {
+      "bytes": 40463,
+      "physical_lines": 1136,
+      "sha256": "8022f9d5057a30a41dbd5d34f840d88a20758ca454dc4cfdd69a0bf934d3d472"
+    },
+    "crates/leone/src/service_metrics.rs": {
+      "bytes": 56814,
+      "physical_lines": 1625,
+      "sha256": "e89462d25b8659751ae26b5715a35c5e7016c8d47840a19f52b3a6c0317bbaeb"
+    },
+    "crates/leone/src/session_archive.rs": {
+      "bytes": 13026,
+      "physical_lines": 348,
+      "sha256": "0cffcfc9682b3f041a74b2e338b6d47f091ac78f81f376b9a460a4078674d96f"
+    },
+    "crates/leone/src/state.rs": {
+      "bytes": 12856,
+      "physical_lines": 376,
+      "sha256": "5b2d8f68072de09748d674ae684ecd2b8b773b7d90e0f850f8e4a94edcb79dba"
+    },
+    "crates/leone/src/tokenizer.rs": {
+      "bytes": 36934,
+      "physical_lines": 1100,
+      "sha256": "2070c8965168bfd45a8905dc6eb92c1accea159a5b8519655c9510000d0870ff"
+    },
+    "crates/leone/tests/adaptive_draft.rs": {
+      "bytes": 5207,
+      "physical_lines": 158,
+      "sha256": "9c90fcad2f1c1d6431664a463d5691d3c3e541387ca728b397d0f13eb562cccd"
+    },
+    "crates/leone/tests/buffer_clone.rs": {
+      "bytes": 1078,
+      "physical_lines": 26,
+      "sha256": "033f7368f0b99b5ad3098a8878b9adaad37b97470af64f95d91723809b289805"
+    },
+    "crates/leone/tests/common/cpu_fixture.rs": {
+      "bytes": 4470,
+      "physical_lines": 106,
+      "sha256": "199e299df9867a43be14665ad22fd089e344c724cc2a39efc73070f4b3196065"
+    },
+    "crates/leone/tests/cpu_batch_span_attention_oracle.rs": {
+      "bytes": 8715,
+      "physical_lines": 292,
+      "sha256": "1152bf927173a4a1b03f7bf7e6b5b80e3c4e8307dbbc30ecea5116b577ace808"
+    },
+    "crates/leone/tests/cpu_kv_span_attention_oracle.rs": {
+      "bytes": 15987,
+      "physical_lines": 511,
+      "sha256": "85b6c4941e850bf57dc553650797ec392a4d02bff7d3de590a81ef1d8429c075"
+    },
+    "external/shim/dequantize.c": {
+      "bytes": 3500,
+      "physical_lines": 113,
+      "sha256": "cb308bdd5508bba01e2316aa2f5e4471a7376d7bf6a348de7af07a47058b20d6"
+    },
+    "external/shim/logits-dump.c": {
+      "bytes": 7609,
+      "physical_lines": 241,
+      "sha256": "91142d7f9d5a9f40bcda6d0a163a2c3205cdb56eec6df539966f5af152f1fa32"
+    },
+    "packaging/checksum.sh": {
+      "bytes": 240,
+      "physical_lines": 11,
+      "sha256": "986d41b4325654def2982c2ab321568fd9697863e930ccc69bae71c8a6979805"
+    },
+    "packaging/install.sh": {
+      "bytes": 2523,
+      "physical_lines": 81,
+      "sha256": "8820ff9a7864c86f31fdc18f6e737921aecd74dcf9207affe516a9674e6dab46"
+    },
+    "packaging/make-archive.py": {
+      "bytes": 2562,
+      "physical_lines": 72,
+      "sha256": "5033b57e259c8b0df4205ba232b458d32b62e5d010b3852922ca15f074a5f536"
+    },
+    "packaging/write-manifest.py": {
+      "bytes": 1717,
+      "physical_lines": 53,
+      "sha256": "81881807c026cbf5d14c22b1f4453335f0e1cbb61acfba2545a0dd667f8f3030"
+    },
+    "packaging/write-package-info.py": {
+      "bytes": 2384,
+      "physical_lines": 68,
+      "sha256": "fb7de87e221f8fd65dd61a2d09aa231d90d4f4a3dce58e56c39f4a6769826847"
+    },
+    "research/oracle/llama_logits.cpp": {
+      "bytes": 20321,
+      "physical_lines": 548,
+      "sha256": "e63e0e5270b6f8128899739ef262b40ebf599729e3b06fd9a30af55c7dce0721"
+    },
+    "research/prefix_attention/check_gpu_complexity.py": {
+      "bytes": 2664,
+      "physical_lines": 80,
+      "sha256": "efb203681bfe32458f1990422d9f887993c6576b104c809fb57b8424eea7db8f"
+    },
+    "research/prefix_attention/common_oracle.py": {
+      "bytes": 19268,
+      "physical_lines": 482,
+      "sha256": "768b9be762b54e564d2a726bf26daeadfce09233332086f07f0ffb91f453e90c"
+    },
+    "research/prefix_attention/cuda_fixed_reduction/build_cuda.sh": {
+      "bytes": 519,
+      "physical_lines": 18,
+      "sha256": "44d51f77ddc35c5e8196d6777dc68adaa7a554916b310ec3c63860bb1fbcf08f"
+    },
+    "research/prefix_attention/cuda_fixed_reduction/main.cu": {
+      "bytes": 16489,
+      "physical_lines": 420,
+      "sha256": "85046c981dfc86fba988594b53765017c5bbfe5a7d284d56fcf4e026d3a59a5f"
+    },
+    "research/prefix_attention/cuda_fixed_reduction/manifest_cases.h": {
+      "bytes": 1037,
+      "physical_lines": 34,
+      "sha256": "621226fe87cc802e2d368c9fabc7c1708f5a17f0baa9e97111139533b8cef192"
+    },
+    "research/prefix_attention/cuda_fixed_reduction/operator.cu": {
+      "bytes": 41497,
+      "physical_lines": 976,
+      "sha256": "0ac6a98f0bf69dafff5417f4d5d73e832769c00456f9b99ba992b5ab510b8399"
+    },
+    "research/prefix_attention/cuda_fixed_reduction/operator.cuh": {
+      "bytes": 3131,
+      "physical_lines": 104,
+      "sha256": "8df6076a9041334dca079c62f0d93e55bdccdab69825f0aeb9d149747f9703ad"
+    },
+    "research/prefix_attention/freeze_gpu_criteria.py": {
+      "bytes": 2062,
+      "physical_lines": 61,
+      "sha256": "263299ef3e1b6e5dc0b9eb0a5c64e8f9b009d447525020ffff110d900d3a9e3c"
+    },
+    "research/prefix_attention/freeze_production_criteria.py": {
+      "bytes": 1719,
+      "physical_lines": 55,
+      "sha256": "fc88de7100842d4294e4baf83167272bd8e615c4edaa8bfc591a20e55f47ee56"
+    },
+    "research/prefix_attention/freeze_runtime_criteria.py": {
+      "bytes": 2414,
+      "physical_lines": 61,
+      "sha256": "04f2f93a4ccdcf83a675d2b6d4f9b40698643b7d5ea91a450bcddc6fe8585758"
+    },
+    "research/prefix_attention/generate_manifest.py": {
+      "bytes": 9162,
+      "physical_lines": 251,
+      "sha256": "f05054759b7752af1572b35f9f136a6e44a5e3ce316bfc01d50e561167198775"
+    },
+    "research/prefix_attention/gpu_receipt.py": {
+      "bytes": 23402,
+      "physical_lines": 461,
+      "sha256": "97d8c5fb8cbfa26720173c63e1aa6be9ce3848bc5036f0d97427636ed2ce96ea"
+    },
+    "research/prefix_attention/llama_cached_comparator.cpp": {
+      "bytes": 36083,
+      "physical_lines": 992,
+      "sha256": "5c317cb94cd0b04ef976a4cf8845f1a3b1bba8c8a81b206bd4a8bf83be3d61e9"
+    },
+    "research/prefix_attention/metal_fixed_reduction/PrefixAttention.metal": {
+      "bytes": 11006,
+      "physical_lines": 255,
+      "sha256": "7ee114f4a0a567d9d7f4a9ff387dd6ee94e444af8fec5ccba04fef88a1ee02c3"
+    },
+    "research/prefix_attention/metal_fixed_reduction/RunPrefixAttention.swift": {
+      "bytes": 33648,
+      "physical_lines": 796,
+      "sha256": "e1850d49c1f65f01ea00554e0e65351dd7d5ccf33acc556f83ede4f3f5b298ca"
+    },
+    "research/prefix_attention/metal_fixed_reduction/build_metal.sh": {
+      "bytes": 965,
+      "physical_lines": 24,
+      "sha256": "f7085e1f459713b001221310ea3fd6e4f1d7bbc5ec889803efdff6a3d29fdc39"
+    },
+    "research/prefix_attention/prefix_attention.py": {
+      "bytes": 20437,
+      "physical_lines": 613,
+      "sha256": "2d577114ba6f823e4b9cc5c265e18aa1fd2704ccfba428e78cb79f5769d98c33"
+    },
+    "research/prefix_attention/production_driver/src/main.rs": {
+      "bytes": 14253,
+      "physical_lines": 481,
+      "sha256": "a36ff28e476ad2354a1b7b30a7a6089dea44ae7cd91261773021c65cbc6161dc"
+    },
+    "research/prefix_attention/production_oracle.py": {
+      "bytes": 5108,
+      "physical_lines": 145,
+      "sha256": "641f411e8f68501d5eee975fb3a17ca8a751f3ef9620e2b3a37e3177840b740b"
+    },
+    "research/prefix_attention/production_receipt.py": {
+      "bytes": 11754,
+      "physical_lines": 221,
+      "sha256": "037216d199fb3cb1bb4e84b52dfb711c4264e2d9365c0b815bcf28a7920e3112"
+    },
+    "research/prefix_attention/run_cuda.py": {
+      "bytes": 7526,
+      "physical_lines": 194,
+      "sha256": "62ad320c855ddb5a9ee78bf0d7e9cc468049061758dffefa27893aa9e95fee82"
+    },
+    "research/prefix_attention/run_experiment.py": {
+      "bytes": 9724,
+      "physical_lines": 293,
+      "sha256": "dc546cd25bd9e5f8d21c1b0cc5e7ba45515f841d93d7f33482a40769ca4af25e"
+    },
+    "research/prefix_attention/run_llama_cached_comparator.py": {
+      "bytes": 62283,
+      "physical_lines": 1776,
+      "sha256": "26f513ec49d888b8e9a63824dd950a6c6ad7005d95441ead3ed092b87e07c9db"
+    },
+    "research/prefix_attention/run_metal.py": {
+      "bytes": 8035,
+      "physical_lines": 193,
+      "sha256": "1bad6dff995b17bde49e636d4ddb99de4d8603e544f3d2d2e4ec26e54bfe7541"
+    },
+    "research/prefix_attention/run_production.py": {
+      "bytes": 5879,
+      "physical_lines": 149,
+      "sha256": "d5d2cdf449209644cb4f34ee450f94c8da0e29018332c3550117951c063be1ce"
+    },
+    "research/prefix_attention/run_runtime.py": {
+      "bytes": 12191,
+      "physical_lines": 338,
+      "sha256": "8a1244ff3c46a02146f999542ee89f452ee6907c6afdfb19a63f661cce1f7dba"
+    },
+    "research/prefix_attention/runner_support.py": {
+      "bytes": 1579,
+      "physical_lines": 46,
+      "sha256": "7f01be6b3d9eac506c2031c12cf5e70cc06e0d09ebabed0d0934342951c978ea"
+    },
+    "research/prefix_attention/runtime_build.py": {
+      "bytes": 3411,
+      "physical_lines": 86,
+      "sha256": "4b7d39ca7320ef8e11dd1235f71df278557dad029274271e0b92f003e64f9be5"
+    },
+    "research/prefix_attention/runtime_driver/build.rs": {
+      "bytes": 369,
+      "physical_lines": 13,
+      "sha256": "9cf5ba1e3488c504b548e31b272219a73c698b78578b391dc2fa313a434bda39"
+    },
+    "research/prefix_attention/runtime_driver/src/backend_adapter.rs": {
+      "bytes": 5961,
+      "physical_lines": 178,
+      "sha256": "1e9f136c53d6ea22a04c15a7aa3289fe39c82b1464a3ca38dfce77575702731d"
+    },
+    "research/prefix_attention/runtime_driver/src/build_info.rs": {
+      "bytes": 1975,
+      "physical_lines": 49,
+      "sha256": "13c71e5822c636d2b7588e4ee90012e251ccad5ed21eb4c3522a04446157e22c"
+    },
+    "research/prefix_attention/runtime_driver/src/main.rs": {
+      "bytes": 132803,
+      "physical_lines": 4294,
+      "sha256": "0821c3ac2328d6e63a1313399580debfeedb0e65b2409129cf6dd1ff58b8d1dd"
+    },
+    "research/prefix_attention/test_common_oracle.py": {
+      "bytes": 3100,
+      "physical_lines": 83,
+      "sha256": "79fd4d768d1d5f7e322eed30b6d8e9fdc507409fae45b89376b81f157581ad19"
+    },
+    "research/prefix_attention/test_gpu_manifest.py": {
+      "bytes": 2718,
+      "physical_lines": 69,
+      "sha256": "388cf0eedadf2148f4658c382889ddbeed466962a20e866ab178119fa9550ae1"
+    },
+    "research/prefix_attention/test_gpu_receipts.py": {
+      "bytes": 20111,
+      "physical_lines": 451,
+      "sha256": "e63d876b1e63207443d840280b8a45c7131ca7f4a67141ce1b9ec70729fa5631"
+    },
+    "research/prefix_attention/test_llama_cached_comparator.py": {
+      "bytes": 17942,
+      "physical_lines": 490,
+      "sha256": "13bc47e68623053f36a583733cfaced7c0bc8c54c9dd31f943ef9e6c14d927a1"
+    },
+    "research/prefix_attention/test_prefix_attention.py": {
+      "bytes": 4440,
+      "physical_lines": 123,
+      "sha256": "2256666bdc0f7967fd1adaff5523a616e72862ebb437212b9bcdc8aff39d26a1"
+    },
+    "research/prefix_attention/test_production_receipts.py": {
+      "bytes": 9904,
+      "physical_lines": 235,
+      "sha256": "2a35902d6ee95fb4d4668c151103760ae70b1aab121363b65bdd7c34a2ab8223"
+    },
+    "research/prefix_attention/test_runner_provenance.py": {
+      "bytes": 6460,
+      "physical_lines": 138,
+      "sha256": "a33df80dee5d566887d99fa3a6d009f23928bc5289df5581f4e1d5c7d73ff4fc"
+    },
+    "research/prefix_attention/test_runtime_oracle.py": {
+      "bytes": 37568,
+      "physical_lines": 677,
+      "sha256": "b74b9c067641f5be10ba23cf37c80a852fa92340234141cabc776fbfcdae378c"
+    },
+    "research/prefix_attention/test_runtime_validation.py": {
+      "bytes": 30223,
+      "physical_lines": 593,
+      "sha256": "0b2da3d0584a5153c338be1d5ca87348384a013796ba95fb8f14da3667d616b4"
+    },
+    "research/prefix_attention/validate_gpu_receipt.py": {
+      "bytes": 4652,
+      "physical_lines": 101,
+      "sha256": "67e4ecc209b2dd7d84132845e499ca71081c6e9b8981fede1b9cbe7b6d164f44"
+    },
+    "research/prefix_attention/validate_production_receipt.py": {
+      "bytes": 2169,
+      "physical_lines": 45,
+      "sha256": "7966e95c9f166cf913deff9bd903a1d4c60b0fdad0423b0e38f243dabfebc437"
+    },
+    "research/prefix_attention/validate_runtime.py": {
+      "bytes": 61600,
+      "physical_lines": 1220,
+      "sha256": "ea55c04d1bcca68c65497e365c5914e4d384d3d387fc2b595cd26660baa713dc"
+    },
+    "scripts/bench-baseline.sh": {
+      "bytes": 1693,
+      "physical_lines": 57,
+      "sha256": "a021e253981e4944ac8004d4b4da749fbdb92f87d654d20cc79c44d87f58adc7"
+    },
+    "scripts/build-llama-oracle.sh": {
+      "bytes": 3078,
+      "physical_lines": 112,
+      "sha256": "03f0fcedc0766ef9348dba1c91e7a0ba9f1e0af3f5fd1a0f62796d3a105f8ba8"
+    },
+    "scripts/check-batched-service.py": {
+      "bytes": 24438,
+      "physical_lines": 512,
+      "sha256": "8452d3df36923c6f6a3cc638384401f7c9209cafef449693b131c101373c7f17"
+    },
+    "scripts/check-history-tokenization.py": {
+      "bytes": 36798,
+      "physical_lines": 895,
+      "sha256": "3ec240d01722f8606d521426105222d0974976c5be47479cda06f51febb565f9"
+    },
+    "scripts/check-openai-client.py": {
+      "bytes": 23822,
+      "physical_lines": 566,
+      "sha256": "5e5b9c009398b3fad5dfd7886977a10798e74ce87ff8351f0ebf9870fa224948"
+    },
+    "scripts/check-openai-client.sh": {
+      "bytes": 3718,
+      "physical_lines": 138,
+      "sha256": "542472ce1ccd001a37196e80dfaf7074e82f9ba191b689c30c05f6433a22c3f7"
+    },
+    "scripts/check-public-tree.py": {
+      "bytes": 19882,
+      "physical_lines": 607,
+      "sha256": "7aa5ddb927d450c8a3b6f52a77f6f73e16f66b7766a527984d3f7ebabc9db8b9"
+    },
+    "scripts/check-public-tree.sh": {
+      "bytes": 153,
+      "physical_lines": 5,
+      "sha256": "c95fbe9777aaf10b850c0c7cadb298865fee17529b695e0bda38a0425ef92a22"
+    },
+    "scripts/check-quantized-differential.sh": {
+      "bytes": 1748,
+      "physical_lines": 57,
+      "sha256": "2ac316494289739d26af53528b2754fb6c100d6c11d41418753c35c58a9ce653"
+    },
+    "scripts/check-release-evidence.py": {
+      "bytes": 39435,
+      "physical_lines": 860,
+      "sha256": "f1bfd9107b1b828f3f039ca08b5ced5f387487d84d1a5c0cd5e9acdb2b8c48d4"
+    },
+    "scripts/check-release.sh": {
+      "bytes": 8909,
+      "physical_lines": 227,
+      "sha256": "24a1c9e952ce32007a938d4bd2b4781f8f376c6018e0b68c8b2b424457083a9e"
+    },
+    "scripts/check-rust-complexity.sh": {
+      "bytes": 7679,
+      "physical_lines": 230,
+      "sha256": "c5eb0fe0728b14bde5598b0143c1cc2dc46cce825b5c7a847fbbb1881492a08a"
+    },
+    "scripts/check-server-errors.sh": {
+      "bytes": 3672,
+      "physical_lines": 124,
+      "sha256": "7a1ea83702bbc5fc432ad8998c631b5d87456a4ff0961405987bba29db856bc2"
+    },
+    "scripts/check-swift-complexity.sh": {
+      "bytes": 2152,
+      "physical_lines": 72,
+      "sha256": "920774085185e8179b14230e12b2504752d362d49de2c759643207b623a1cddd"
+    },
+    "scripts/compare-metal-quality.sh": {
+      "bytes": 27464,
+      "physical_lines": 661,
+      "sha256": "f95c90ac21da38a42bd76ccffba81af33122935f4aed3a4238ae82eb737ba22e"
+    },
+    "scripts/export-quality-oracle.sh": {
+      "bytes": 15635,
+      "physical_lines": 322,
+      "sha256": "badf6f654e25afba3473c0472b387bae1cd1d2cd4677aa6df9cd3cf922c0fc7f"
+    },
+    "scripts/fetch-llama-cpp.sh": {
+      "bytes": 3791,
+      "physical_lines": 125,
+      "sha256": "c55384394e631e7696ea3e6531eabe0b9f7f1a1826bc46deb4a15f8077fe5dd2"
+    },
+    "scripts/fetch-model.sh": {
+      "bytes": 4436,
+      "physical_lines": 161,
+      "sha256": "d77cb0ed0d97c0eb51a46d1a28817b12b2d137aa06e02b1009de1ca2d4eb3fd7"
+    },
+    "scripts/freeze-branching-manifest.py": {
+      "bytes": 9723,
+      "physical_lines": 203,
+      "sha256": "af4a134ae3017bcfa644cb0d47df1979cb9685a79ab5e2c74340b65f2b9beef2"
+    },
+    "scripts/freeze-cuda-generation.py": {
+      "bytes": 12935,
+      "physical_lines": 262,
+      "sha256": "c5dffa890fcf88deba9b4148b3b2171a861deeea269ab3df56e88195c39818b2"
+    },
+    "scripts/generate-openai-chat-template-fixtures.py": {
+      "bytes": 9859,
+      "physical_lines": 296,
+      "sha256": "7fd3fcfc2771867ea416d37f6d7384529d66b18d6c352f4f0a0895c0150758f5"
+    },
+    "scripts/generate-openai-chat-template-legacy-fixture.py": {
+      "bytes": 3790,
+      "physical_lines": 105,
+      "sha256": "b3c1060e1ad75d25d18d0ceb100654f30e369a45ef8766d158ffe8cd885deb74"
+    },
+    "scripts/import-metal-quality.sh": {
+      "bytes": 15473,
+      "physical_lines": 367,
+      "sha256": "7b73320dec47828496567c2ab9fbadf8f9bd1d4b2498a8745832ccb5deea50b4"
+    },
+    "scripts/linked_libraries.py": {
+      "bytes": 6017,
+      "physical_lines": 174,
+      "sha256": "5c0ceb6e3d8769d5776aa0cc96573c15ca38a79d6a6e15da78496272ce86a1a5"
+    },
+    "scripts/llama-token-oracle.cpp": {
+      "bytes": 2222,
+      "physical_lines": 62,
+      "sha256": "afa046f5ba01f400a0c30e43a5fa1428efd57f4971258afdb468e095a2bc1993"
+    },
+    "scripts/make-corpus.sh": {
+      "bytes": 362,
+      "physical_lines": 16,
+      "sha256": "815caa8a448aab17ed3c1323771009059f63af03a93df589b830fdbcf2f125a6"
+    },
+    "scripts/package-pypi.sh": {
+      "bytes": 699,
+      "physical_lines": 18,
+      "sha256": "c631dd79c2fa05923cf08d100daa570e6b367e0933ef389aeeecca7c6cd85467"
+    },
+    "scripts/package-release.sh": {
+      "bytes": 13385,
+      "physical_lines": 407,
+      "sha256": "d2fbcaf04f8899be9fda30d84faf2fcd79b89a98d793d360cebd284ed8369544"
+    },
+    "scripts/plot-concurrent-evidence.py": {
+      "bytes": 2425,
+      "physical_lines": 48,
+      "sha256": "02b310003b60e4b4d66fafe739dd8236435cfb52693a9a2b6e129dfb020b2c11"
+    },
+    "scripts/prefill-characterization.sh": {
+      "bytes": 931,
+      "physical_lines": 26,
+      "sha256": "a0deacf53b14d068afbea2f02b304fc9d7011cb4ef12edd656841334e4a3635b"
+    },
+    "scripts/produce-history-tokenization.py": {
+      "bytes": 74946,
+      "physical_lines": 1790,
+      "sha256": "6f557271b8f7cee488a8d2684b9cf5cc46b9a291f910d0a0dbc02b33cf7e220d"
+    },
+    "scripts/profile-metal.sh": {
+      "bytes": 296,
+      "physical_lines": 9,
+      "sha256": "d7aebb2adaebf1ec11364dfef3302df8ba5cdb3f6c44eb6f2bdbe80e25102986"
+    },
+    "scripts/quality-concurrent-service.sh": {
+      "bytes": 29279,
+      "physical_lines": 741,
+      "sha256": "b3756840560ff54225331e13a3f65322aa6c831865c5547f96349d0e52011bbb"
+    },
+    "scripts/release-evidence-manifest.py": {
+      "bytes": 2302,
+      "physical_lines": 59,
+      "sha256": "78cedeb7774617705a6c49f2b1bf80cbef82fa4b6a4c5c1da29220961326ec99"
+    },
+    "scripts/release_evidence_manifest.py": {
+      "bytes": 49692,
+      "physical_lines": 1194,
+      "sha256": "b76c8559da8da1b40b6038bfe50c52d59fac29b07601c66f48c03969607b48ae"
+    },
+    "scripts/release_evidence_validators.py": {
+      "bytes": 50834,
+      "physical_lines": 1210,
+      "sha256": "cd3508752f032575fda571287b981e275604eeec98e4e9ce5557214d7521503e"
+    },
+    "scripts/render-concurrent-evidence.py": {
+      "bytes": 5048,
+      "physical_lines": 80,
+      "sha256": "528effc88262c6bc93f32a40df44f1232045a9523b8681fda2c537d9aa36c461"
+    },
+    "scripts/render-release-evidence.sh": {
+      "bytes": 5847,
+      "physical_lines": 151,
+      "sha256": "ec2521822faafd727a58d0b41f4e6cb5826543759b13bb5fd3867593c75d1725"
+    },
+    "scripts/run-llama-oracle.sh": {
+      "bytes": 11124,
+      "physical_lines": 323,
+      "sha256": "06d8cd9cd2c6d1660a2f6d3cbd2f295a3e646c103600bfdb5e138d453c189fd0"
+    },
+    "scripts/source_inputs.py": {
+      "bytes": 13781,
+      "physical_lines": 347,
+      "sha256": "07b97e52f331685800a90e49532c0c889bc3824079e750835b3626dd8cdb12b7"
+    },
+    "scripts/study-batched-service.sh": {
+      "bytes": 6218,
+      "physical_lines": 172,
+      "sha256": "a4d0c0819230cf8d9f89d359403175e647946d483d5c4e0f299aea3409bd5786"
+    },
+    "scripts/study-branching-service.py": {
+      "bytes": 439647,
+      "physical_lines": 10392,
+      "sha256": "86574617f5ae3c4ec692fdfce1d2f686718b92257f336dab35b181fef52644d0"
+    },
+    "scripts/study-branching-service.sh": {
+      "bytes": 9564,
+      "physical_lines": 248,
+      "sha256": "261c5e9c369220ad9c5e2a37b5f6112297fe378e594d07ad7333773ab3500b8d"
+    },
+    "scripts/study-concurrent-service.py": {
+      "bytes": 121606,
+      "physical_lines": 3320,
+      "sha256": "9a08364a8a3254d25e7848a32007e3406860d4d483d5e9ff349eec5958e7bf12"
+    },
+    "scripts/study-concurrent-service.sh": {
+      "bytes": 156,
+      "physical_lines": 5,
+      "sha256": "f658a10e5ac5b569ac87c16fcdb77c9bb421f70b4ba8002e9358ba98da057a8f"
+    },
+    "scripts/study-live-server.sh": {
+      "bytes": 14079,
+      "physical_lines": 392,
+      "sha256": "37dc785518d2ffadb50b1aa31ab77121a57d3bb8d4576016fe5c307091abc2f3"
+    },
+    "scripts/test-check-public-tree.sh": {
+      "bytes": 9095,
+      "physical_lines": 273,
+      "sha256": "fe49a838ae521c95b70279313cbbcd32ae2ee16ac5857c2222a27b1a90810dc9"
+    },
+    "scripts/test-check-rust-complexity.sh": {
+      "bytes": 1976,
+      "physical_lines": 63,
+      "sha256": "a985716d56912f5deec5da9a145fd925d5073a0fd295322a56469cd37f82a85c"
+    },
+    "scripts/test-check-swift-complexity.sh": {
+      "bytes": 3555,
+      "physical_lines": 115,
+      "sha256": "4c6b0e4e15b3aa55be25ec2a43b15944a879a755695edae836666143068649d1"
+    },
+    "scripts/test-package-release.sh": {
+      "bytes": 10134,
+      "physical_lines": 237,
+      "sha256": "3422f51f15628cb06c48d7a44f85385af65caba40938e96a31fa09d8066096cc"
+    },
+    "scripts/token-match.sh": {
+      "bytes": 3677,
+      "physical_lines": 113,
+      "sha256": "ece10192eff0bb0cbe89a8760baa158e563c646a659110b25350820c288a2814"
+    },
+    "scripts/validate-quality-stage.py": {
+      "bytes": 118058,
+      "physical_lines": 1940,
+      "sha256": "ff9b063d0be4c518d67f8c24a7344341b4f09bacfd3d80947a037320717d5c61"
+    },
+    "scripts/verify-release-archive.py": {
+      "bytes": 18378,
+      "physical_lines": 467,
+      "sha256": "cd55af54c8720f33c5cf7607d3645d9b998a46e86b143ec81e71facab6524175"
+    },
+    "scripts/verify-release-archive.sh": {
+      "bytes": 157,
+      "physical_lines": 5,
+      "sha256": "7b63ddd48e70f2156b854c23cb4d86d9b360b3477b74bbb238e194d5baaa8c55"
+    },
+    "scripts/write-cuda-quality-comparison.py": {
+      "bytes": 51389,
+      "physical_lines": 1115,
+      "sha256": "185069ef68bd09f00ca847e64faae8c71a31a15b14ebcea5a8ef7f2b6d5bff98"
+    },
+    "scripts/write-metal-quality-generation.py": {
+      "bytes": 6653,
+      "physical_lines": 160,
+      "sha256": "611ea64da0ec98cc158e185f7761e62090c37a71efbb11530ccd8548701291ac"
+    },
+    "scripts/write-quality-samples.py": {
+      "bytes": 9854,
+      "physical_lines": 239,
+      "sha256": "3affee93e6832996f14c082c91c4ec211ad74ea4e681a7a71a1901c9b6f72547"
+    },
+    "scripts/write-quality-task.py": {
+      "bytes": 7083,
+      "physical_lines": 187,
+      "sha256": "345f03222fd38f69f2b92099604949ce036284d3d10aabcfa1857b73406a814c"
+    },
+    "tests/branching_package_fixture.py": {
+      "bytes": 22519,
+      "physical_lines": 499,
+      "sha256": "96f83252ad0306bf65852db6c853a4d4b74cbd0d1a3d21bc2d01951db5950141"
+    },
+    "tests/frozen_control_fixture.py": {
+      "bytes": 40810,
+      "physical_lines": 797,
+      "sha256": "5fe62d9e762c5286276af8624d717b62b176a8d0e4379ce81d793569653d8b17"
+    },
+    "tests/test-fetch-llama-cpp.sh": {
+      "bytes": 6021,
+      "physical_lines": 186,
+      "sha256": "63c72a0b1e873c0422fa9b1cd30c3f84f504072d10b8cbea3f12e5e0e1f8fe88"
+    },
+    "tests/test-study-branching-service.sh": {
+      "bytes": 5221,
+      "physical_lines": 138,
+      "sha256": "0bac8eef1e2b217e73f070de8aee6013b7a9da79ce7bedf3104642dd9d8c2e99"
+    },
+    "tests/test_batched_evidence.py": {
+      "bytes": 43179,
+      "physical_lines": 848,
+      "sha256": "88a1a8fc13233ee583aaa1e7dc741391ba5ffec72baffd0fd07919bfa17ea534"
+    },
+    "tests/test_batched_pipeline.py": {
+      "bytes": 15799,
+      "physical_lines": 335,
+      "sha256": "293030b176e262c772e343f90a0a7c33d06182afc550dc0945b6aba7211f6d88"
+    },
+    "tests/test_branching_dispatch.py": {
+      "bytes": 22094,
+      "physical_lines": 469,
+      "sha256": "60154b131c11d538ee7a8bc816c397959a5d75caece172c2e2b7bb90d3752380"
+    },
+    "tests/test_branching_package.py": {
+      "bytes": 10939,
+      "physical_lines": 244,
+      "sha256": "09accc563e22b9978b46ed460827f2403d3f4d2596077512054177514614d627"
+    },
+    "tests/test_branching_quality_binding.py": {
+      "bytes": 27001,
+      "physical_lines": 470,
+      "sha256": "6aedcb7f9357d8360421a9a7cfcadd4af06b128361c6b2cab72701371b52ca90"
+    },
+    "tests/test_build_provenance.py": {
+      "bytes": 12386,
+      "physical_lines": 266,
+      "sha256": "f92a84261201a38e36a638832216d0e4691cffc65a9c83440f3499edbd1e3930"
+    },
+    "tests/test_concurrent_offline_source.py": {
+      "bytes": 6276,
+      "physical_lines": 152,
+      "sha256": "46874a30a9d0655023014b79e9a995d01de5742fb10288b6c17aeb62c9b9f511"
+    },
+    "tests/test_freeze_branching_manifest.py": {
+      "bytes": 8314,
+      "physical_lines": 166,
+      "sha256": "23399332af32bf299fb5905b339411ceeef75cbb5f065ba08689d8b03d385c59"
+    },
+    "tests/test_history_reexecution.py": {
+      "bytes": 40505,
+      "physical_lines": 836,
+      "sha256": "ba62916f5d4eb48b0c7667c813e1cd2e9770abe124ef49fff745af603988bf6e"
+    },
+    "tests/test_history_tokenization.py": {
+      "bytes": 46707,
+      "physical_lines": 1012,
+      "sha256": "5bd73497fea3540ac78faeb502a6f4abb6a99f540154373d696878135eebc7af"
+    },
+    "tests/test_install_host_guard.py": {
+      "bytes": 9633,
+      "physical_lines": 236,
+      "sha256": "04d67ae04d7c9307c4f32bbe46c185b3efd07d9da5c900717193be4770057c92"
+    },
+    "tests/test_linked_libraries.py": {
+      "bytes": 6338,
+      "physical_lines": 128,
+      "sha256": "89bae60dc71d104ba6c1b7e4a055293a809bd1f568bede567718c0483e3e63bd"
+    },
+    "tests/test_quality_cuda.py": {
+      "bytes": 56918,
+      "physical_lines": 1196,
+      "sha256": "4f9325e33a6a8a06e9a96bc3d5695aab4bd17fbda441f3a49355a06db9d4f3fc"
+    },
+    "tests/test_quality_stage.py": {
+      "bytes": 40196,
+      "physical_lines": 762,
+      "sha256": "93b20422f2913e959cef731a5eb5fd76d5b310c9caacdd3c75d52419d071717d"
+    },
+    "tests/test_quality_stage_artifacts.py": {
+      "bytes": 9729,
+      "physical_lines": 208,
+      "sha256": "cf6ecd75e88cbd596fb3e8623e465d4773f0264dea9c445576877d3a26df3f07"
+    },
+    "tests/test_quality_task_publication.py": {
+      "bytes": 3711,
+      "physical_lines": 81,
+      "sha256": "c48a7fa832ea5285b65547dcbe542e17b0654ec2e8f38327120e54afd53fa3ff"
+    },
+    "tests/test_release_packaging.py": {
+      "bytes": 94737,
+      "physical_lines": 2047,
+      "sha256": "126c2f5a7709a56c3e6bbf9daffbc66b194b654c876b533447a1f81b5a99b0d6"
+    },
+    "tests/test_runtime_runner.py": {
+      "bytes": 18278,
+      "physical_lines": 385,
+      "sha256": "de262b8f5a1ca3cfb5813bc0512fa95458654dc467814f4af03a821da62e9bb6"
+    },
+    "tests/test_source_inputs.py": {
+      "bytes": 7325,
+      "physical_lines": 177,
+      "sha256": "ede2901d1263095dc81bdf52409feb586503205d175ac16a6c4ab77c14ac6983"
+    },
+    "tests/test_study_batched_service.py": {
+      "bytes": 20355,
+      "physical_lines": 454,
+      "sha256": "e0e9170ea3c2f19ca9f86588d3b534dd9766f9faff9b0a89765ea2a4c0c5224a"
+    },
+    "tests/test_study_branching_service.py": {
+      "bytes": 164883,
+      "physical_lines": 3160,
+      "sha256": "6f35162da54453792e69b43f5995cd0a178379db15767754bdf9a0ba8808deeb"
+    },
+    "tests/test_study_concurrent_service.py": {
+      "bytes": 18374,
+      "physical_lines": 362,
+      "sha256": "190630d58ca4de246bf7d91875b61cbe3498815ef9142d37481e3db84bc8c42e"
+    },
+    "tests/test_study_live_server.py": {
+      "bytes": 26811,
+      "physical_lines": 600,
+      "sha256": "6323fe3ba86b709addbd5d2db4fbd94f3e20e715e53d231c42e25d7d2b02c5cf"
+    }
+  },
+  "kind": "source_inventory",
+  "schema_version": 1,
+  "source_content_sha256": "dd0b55f786ca63722378942ea6f6ac7f30f1d3fabe4378ec386f04f297db5b16",
+  "total_physical_lines": 215023
+}

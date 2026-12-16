@@ -1,5 +1,6 @@
 #![cfg(target_os = "macos")]
 
+use leone::{Backend, BufferLayout};
 use std::process::Command;
 
 #[test]
@@ -38,4 +39,41 @@ fn independent_memsize_bytes() -> u64 {
         .trim()
         .parse()
         .expect("sysctl memory size")
+}
+
+#[test]
+fn host_swapout_counter_is_bracketed_by_vm_stat() {
+    let before = independent_swapouts();
+    let snapshot = leone_metal::host_memory_snapshot().expect("macOS host memory bridge");
+    let after = independent_swapouts();
+    let observed = snapshot.system_swapouts_pages.expect("host swapout pages");
+    assert!(before <= observed && observed <= after);
+}
+
+fn independent_swapouts() -> u64 {
+    let output = Command::new("vm_stat").output().expect("vm_stat");
+    assert!(output.status.success());
+    let text = String::from_utf8(output.stdout).expect("vm_stat output");
+    text.lines()
+        .find_map(|line| line.strip_prefix("Swapouts:"))
+        .expect("vm_stat swapouts")
+        .trim()
+        .trim_end_matches('.')
+        .parse()
+        .expect("swapout pages")
+}
+
+#[test]
+fn device_observation_reads_the_live_allocation() {
+    let mut backend = leone_metal::MetalBackend::new().expect("Metal backend");
+    let initial = backend.device_info();
+    let layout = BufferLayout::f32(4 * 1024 * 1024).expect("allocation layout");
+    let buffer = backend.allocate(layout).expect("Metal allocation");
+    let observed = backend
+        .observed_device_info()
+        .expect("native device observation");
+    assert!(observed.recommended_working_set > 0);
+    assert!(observed.current_allocated >= layout.bytes() as u64);
+    assert!(observed.current_allocated > initial.current_allocated);
+    drop(buffer);
 }

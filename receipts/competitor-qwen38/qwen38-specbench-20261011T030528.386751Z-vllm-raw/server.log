@@ -1,0 +1,831 @@
+== environment
+  PASS  python: /app/venv/bin/python
+  PASS  vllm 0.27.1
+  PASS  vllm package at /app/venv/lib/python3.12/site-packages/vllm
+  PASS  GPU: NVIDIA GeForce RTX 4090, 23.6 GiB, sm89, torch 2.13.0+cu130
+  PASS  power limit 500.00 W (checked against the selected profile by the host launcher)
+  PASS  python module triton
+  PASS  python module compressed_tensors
+  PASS  flashinfer usable by vLLM (nvcc or flashinfer-cubin present)
+== vLLM patches (patches/*.patch)
+  PASS  dflash2-backport.patch applied (content check; hunks overlap another patch)
+  PASS  dflash2-lookup-drafting.patch applied (content check; hunks overlap another patch)
+  PASS  dflash2-ngram-chains.patch applied
+  PASS  dflash2-prewarm.patch applied
+  PASS  hybrid-kv-groups-v2-cudagraph.patch applied
+  PASS  hybrid-sw-block-promote.patch applied
+  PASS  marlin-int8-layer-select.patch applied
+  PASS  marlin-int8-negative-scales.patch applied
+  PASS  marlin-repack-staged-sm80.patch applied
+  PASS  marlin-tune-table.patch applied
+  PASS  qwen3_5-embed-quant.patch applied
+  PASS  qwen3_5-mtp-draft-vocab.patch applied
+  PASS  sampler-small-topk-fast-softmax.patch applied
+  PASS  spec-decode-attn.patch applied
+  PASS  speed-knobs-envs.patch applied
+  PASS  vllm-pr50021-gdn-spec-bounds.patch applied
+  PASS  xgrammar-spec-terminated.patch applied
+== Codex/Responses integration patches (integrations/codex/)
+  PASS  10-responses-tool-tail-order.patch applied (content check; hunks overlap another patch)
+  PASS  20-responses-single-tool-call.patch applied
+  PASS  Responses tool-tail and single-call streaming regressions
+  PASS  int8 layer-select env vars registered in envs.py
+== model at /app/models/Qwen3.8-27B-W4A16-AutoRound
+  PASS  lm_head requantized to int8 (prepare/quant_lm_head.py)
+  PASS  embed_tokens requantized to int8 (prepare/quant_embed.py)
+  PASS  MTP draft module quantized (prepare/quant_mtp.py)
+  PASS  40k-token draft head present (prepare/build_draft_vocab.py)
+  PASS  8 safetensors shards present
+== single-user fast variant (optional)
+  PASS  fast variant present (int4-GPTQ lm_head/MTP, own-output draft vocab)
+== tokenizers (every dir we serve --model from)
+/app/venv/lib/python3.12/site-packages/huggingface_hub/constants.py:310: FutureWarning: The `HF_HUB_ENABLE_HF_TRANSFER` environment variable is deprecated as 'hf_transfer' is not used anymore. Please use `HF_XET_HIGH_PERFORMANCE` instead to enable high performance transfer with Xet. Visit https://huggingface.co/docs/huggingface_hub/package_reference/environment_variables#hfxethighperformance for more details.
+  warnings.warn(
+  PASS  Qwen3.8-27B-W4A16-AutoRound: tokenizer loads, <think> -> [248068]
+  PASS  Qwen3.8-27B-W4A16-AutoRound-fast: tokenizer loads, <think> -> [248068]
+== single-user DFlash2 drafter (optional, SPEC=dflash2)
+  PASS  DFlash2 drafter present, W4A16 (models/Qwen3.8-27B-DFlash2-W4A16)
+== keys / units
+  WARN  no API key — the server will accept any request, and it listens on 0.0.0.0. Fine behind a firewall; otherwise: openssl rand -hex 24 > api_key.txt
+
+verify: OK (0 failures)
+/app/venv/lib/python3.12/site-packages/huggingface_hub/constants.py:310: FutureWarning: The `HF_HUB_ENABLE_HF_TRANSFER` environment variable is deprecated as 'hf_transfer' is not used anymore. Please use `HF_XET_HIGH_PERFORMANCE` instead to enable high performance transfer with Xet. Visit https://huggingface.co/docs/huggingface_hub/package_reference/environment_variables#hfxethighperformance for more details.
+  warnings.warn(
+(APIServer pid=1) INFO 10-11 03:24:53 [api_utils.py:345] 
+(APIServer pid=1) INFO 10-11 03:24:53 [api_utils.py:345]        █     █     █▄   ▄█
+(APIServer pid=1) INFO 10-11 03:24:53 [api_utils.py:345]  ▄▄ ▄█ █     █     █ ▀▄▀ █  version 0.27.1
+(APIServer pid=1) INFO 10-11 03:24:53 [api_utils.py:345]   █▄█▀ █     █     █     █  model   /app/models/Qwen3.8-27B-W4A16-AutoRound-fast
+(APIServer pid=1) INFO 10-11 03:24:53 [api_utils.py:345]    ▀▀  ▀▀▀▀▀ ▀▀▀▀▀ ▀     ▀
+(APIServer pid=1) INFO 10-11 03:24:53 [api_utils.py:345] 
+(APIServer pid=1) INFO 10-11 03:24:53 [api_utils.py:273] non-default args: {'model_tag': '/app/models/Qwen3.8-27B-W4A16-AutoRound-fast', 'default_chat_template_kwargs': {'enable_thinking': False}, 'enable_auto_tool_choice': True, 'tool_call_parser': 'qwen3_coder', 'enable_prompt_tokens_details': True, 'host': '0.0.0.0', 'port': 18020, 'model': '/app/models/Qwen3.8-27B-W4A16-AutoRound-fast', 'max_model_len': 65536, 'served_model_name': ['qwen3.8-27b'], 'attention_backend': 'FLASH_ATTN', 'reasoning_parser': 'qwen3', 'gpu_memory_utilization': 0.93, 'kv_cache_memory_bytes': 5583457484, 'kv_cache_dtype': 'bfloat16', 'enable_prefix_caching': True, 'mamba_ssm_cache_dtype': 'float16', 'mamba_cache_mode': 'align', 'language_model_only': True, 'max_num_batched_tokens': 2048, 'max_num_seqs': 8, 'async_scheduling': True, 'speculative_config': {'method': 'dflash', 'model': '/app/models/Qwen3.8-27B-DFlash2-W4A16', 'num_speculative_tokens': 7}, 'compilation_config': {'mode': None, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['+rms_norm', '+silu_and_mul'], 'ir_enable_torch_wrap': None, 'splitting_ops': None, 'compile_mm_encoder': False, 'cudagraph_mm_encoder': False, 'encoder_cudagraph_token_budgets': [], 'encoder_cudagraph_max_vision_items_per_batch': 0, 'encoder_cudagraph_max_frames_per_batch': None, 'compile_sizes': None, 'compile_ranges_endpoints': None, 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': None, 'cudagraph_num_of_warmups': 0, 'cudagraph_capture_sizes': None, 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': None, 'pass_config': {}, 'max_cudagraph_capture_size': 64, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': None, 'static_all_moe_layers': []}}
+(APIServer pid=1) WARNING 10-11 03:24:53 [envs.py:2149] Unknown vLLM environment variable detected: VLLM_DFLASH2_LOOKUP
+(APIServer pid=1) WARNING 10-11 03:24:53 [envs.py:2149] Unknown vLLM environment variable detected: VLLM_V2_CUDAGRAPH_MEM_MIB
+(APIServer pid=1) WARNING 10-11 03:24:53 [envs.py:2149] Unknown vLLM environment variable detected: VLLM_SPEC_DECODE_ATTN_QMAX
+(APIServer pid=1) WARNING 10-11 03:24:53 [envs.py:2149] Unknown vLLM environment variable detected: VLLM_DFLASH2_CHAIN
+(APIServer pid=1) INFO 10-11 03:24:58 [model.py:645] Resolved architecture: Qwen3_5ForConditionalGeneration
+(APIServer pid=1) INFO 10-11 03:24:58 [model.py:1883] Using max model len 65536
+(APIServer pid=1) [ERROR] `min_frames` is part of Qwen3VLVideoProcessorInitKwargs, but not documented. Make sure to add it to the docstring of the function in /app/venv/lib/python3.12/site-packages/transformers/models/qwen3_vl/video_processing_qwen3_vl.py.
+(APIServer pid=1) [ERROR] `max_frames` is part of Qwen3VLVideoProcessorInitKwargs, but not documented. Make sure to add it to the docstring of the function in /app/venv/lib/python3.12/site-packages/transformers/models/qwen3_vl/video_processing_qwen3_vl.py.
+(APIServer pid=1) INFO 10-11 03:25:00 [registry.py:134] All limits of multimodal modalities supported by the model are set to 0, running in text-only mode.
+(APIServer pid=1) INFO 10-11 03:25:00 [model.py:842] Disabled mm_prefix attention mode because multimodal inputs are configuration-disabled. Attention backends without mm_prefix support may now be selected.
+(APIServer pid=1) INFO 10-11 03:25:04 [model.py:645] Resolved architecture: DFlash2DraftModel
+(APIServer pid=1) INFO 10-11 03:25:04 [model.py:1883] Using max model len 262144
+(APIServer pid=1) INFO 10-11 03:25:04 [speculative.py:1157] Overriding draft model max model len from 262144 to 65536
+(APIServer pid=1) WARNING 10-11 03:25:04 [config.py:817] Qwen3.5 model specifies mamba_ssm_dtype='float32' in its config, but --mamba-ssm-cache-dtype='float16' was passed. Using the user-specified value.
+(APIServer pid=1) INFO 10-11 03:25:04 [config.py:638] Warning: Prefix caching in Mamba cache 'align' mode is currently enabled. Its support for Mamba layers is experimental. Please report any issues you may observe.
+(APIServer pid=1) INFO 10-11 03:25:04 [kernel.py:306] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'])
+(APIServer pid=1) WARNING 10-11 03:25:04 [vllm.py:1774] max_num_scheduled_tokens is set to 1992 based on the speculative decoding settings. This may lead to suboptimal performance. Consider increasing max_num_batched_tokens to accommodate the additional draft token slots, or decrease num_speculative_tokens or max_num_seqs.
+(APIServer pid=1) WARNING 10-11 03:25:04 [vllm.py:2284] Model Runner V2 does not yet support the thinking_token_budget request parameter. Set VLLM_USE_V2_MODEL_RUNNER=0 if this is required.
+(APIServer pid=1) INFO 10-11 03:25:04 [compilation.py:329] Enabled custom fusions: norm_quant, act_quant
+/app/venv/lib/python3.12/site-packages/huggingface_hub/constants.py:310: FutureWarning: The `HF_HUB_ENABLE_HF_TRANSFER` environment variable is deprecated as 'hf_transfer' is not used anymore. Please use `HF_XET_HIGH_PERFORMANCE` instead to enable high performance transfer with Xet. Visit https://huggingface.co/docs/huggingface_hub/package_reference/environment_variables#hfxethighperformance for more details.
+  warnings.warn(
+(EngineCore pid=354) INFO 10-11 03:25:09 [core.py:121] Initializing a V1 LLM engine (v0.27.1) with config: model='/app/models/Qwen3.8-27B-W4A16-AutoRound-fast', speculative_config=SpeculativeConfig(method='dflash', model='/app/models/Qwen3.8-27B-DFlash2-W4A16', num_spec_tokens=7), tokenizer='/app/models/Qwen3.8-27B-W4A16-AutoRound-fast', skip_tokenizer_init=False, tokenizer_mode=auto, revision=None, tokenizer_revision=None, trust_remote_code=False, dtype=torch.bfloat16, max_seq_len=65536, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=False, quantization=compressed-tensors, quantization_config=None, enforce_eager=False, enable_return_routed_experts=False, kv_cache_dtype=bfloat16, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='qwen3', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, kv_cache_metrics=False, kv_cache_metrics_sample=0.01, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False, enable_mfu_metrics=False, enable_mm_processor_stats=False, enable_logging_iteration_details=False, jit_monitor_mode='warn', jit_monitor_verbose=False), seed=0, served_model_name=qwen3.8-27b, enable_prefix_caching=True, enable_chunked_prefill=True, pooler_config=None, compilation_config={'mode': <CompilationMode.VLLM_COMPILE: 3>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['+rms_norm', '+silu_and_mul', 'none'], 'ir_enable_torch_wrap': True, 'splitting_ops': ['vllm::unified_attention_with_output', 'vllm::unified_mla_attention_with_output', 'vllm::mamba_mixer2', 'vllm::mamba_mixer', 'vllm::short_conv', 'vllm::linear_attention', 'vllm::qwen_gdn_attention_core', 'vllm::gdn_attention_core_xpu', 'vllm::olmo_hybrid_gdn_full_forward', 'vllm::sparse_attn_indexer', 'vllm::rocm_aiter_sparse_attn_indexer', 'vllm::deepseek_v4_attention', 'vllm::hpc_rope_norm_forward', 'vllm::unified_kv_cache_update', 'vllm::unified_mla_kv_cache_update'], 'compile_mm_encoder': False, 'cudagraph_mm_encoder': False, 'encoder_cudagraph_token_budgets': [], 'encoder_cudagraph_max_vision_items_per_batch': 0, 'encoder_cudagraph_max_frames_per_batch': None, 'compile_sizes': [], 'compile_ranges_endpoints': [2048], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.FULL_AND_PIECEWISE: (2, 1)>, 'cudagraph_num_of_warmups': 1, 'cudagraph_capture_sizes': [1, 2, 4, 8, 16, 24, 32, 40, 48, 56, 64], 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': True, 'fuse_act_quant': True, 'fuse_attn_quant': False, 'enable_sp': False, 'fuse_gemm_comms': False, 'fuse_allreduce_rms': False, 'enable_qk_norm_rope_fusion': False, 'fuse_rope_kvcache_cat_mla': False, 'fuse_act_padding': False, 'fuse_qk_norm_rope_kvcache': False}, 'max_cudagraph_capture_size': 64, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': False, 'static_all_moe_layers': []}, kernel_config=KernelConfig(ir_op_priority=IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native']), enable_flashinfer_autotune=True, enable_cutedsl_warmup=True, enable_jit_warmup=True, enable_bf16x3_router_gemm=False, moe_backend='auto', linear_backend='auto')
+(EngineCore pid=354) [ERROR] `min_frames` is part of Qwen3VLVideoProcessorInitKwargs, but not documented. Make sure to add it to the docstring of the function in /app/venv/lib/python3.12/site-packages/transformers/models/qwen3_vl/video_processing_qwen3_vl.py.
+(EngineCore pid=354) [ERROR] `max_frames` is part of Qwen3VLVideoProcessorInitKwargs, but not documented. Make sure to add it to the docstring of the function in /app/venv/lib/python3.12/site-packages/transformers/models/qwen3_vl/video_processing_qwen3_vl.py.
+(EngineCore pid=354) INFO 10-11 03:25:10 [registry.py:134] All limits of multimodal modalities supported by the model are set to 0, running in text-only mode.
+(EngineCore pid=354) INFO 10-11 03:25:10 [parallel_state.py:1640] world_size=1 rank=0 local_rank=0 distributed_init_method=tcp://172.17.0.2:50589 backend=nccl
+(EngineCore pid=354) INFO 10-11 03:25:10 [parallel_state.py:1977] rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, EP rank N/A, EPLB rank N/A
+(EngineCore pid=354) INFO 10-11 03:25:10 [gpu_worker.py:385] Using V2 Model Runner
+(EngineCore pid=354) INFO 10-11 03:25:11 [speculator.py:330] DFlash2 chains on (minmatch=8)
+(EngineCore pid=354) INFO 10-11 03:25:11 [speculator.py:333] DFlash2 lookup-augmented drafting on (k=7 nmin=6 nmax=12 nstrong=6 agree=0 nmin_tail=4 longmin=6 search=1073741824)
+(EngineCore pid=354) INFO 10-11 03:25:11 [model_runner.py:312] Loading model from scratch...
+(EngineCore pid=354) INFO 10-11 03:25:11 [cuda.py:541] Using backend AttentionBackendEnum.FLASH_ATTN for vit attention
+(EngineCore pid=354) INFO 10-11 03:25:11 [mm_encoder_attention.py:375] Using AttentionBackendEnum.FLASH_ATTN for MMEncoderAttention.
+(EngineCore pid=354) INFO 10-11 03:25:11 [compressed_tensors_wNa16.py:137] Using MarlinLinearKernel for CompressedTensorsWNA16
+(EngineCore pid=354) INFO 10-11 03:25:11 [qwen_gdn_linear_attn.py:150] Using Triton/FLA GDN prefill kernel (requested=auto, head_k_dim=128).
+(EngineCore pid=354) INFO 10-11 03:25:11 [cuda.py:422] Using AttentionBackendEnum.FLASH_ATTN backend.
+(EngineCore pid=354) INFO 10-11 03:25:11 [flash_attn.py:789] Using FlashAttention version 2
+(EngineCore pid=354) WARNING 10-11 03:25:11 [compilation.py:1347] Op 'rms_norm' not present in model, enabling with '+rms_norm' has no effect
+(EngineCore pid=354) INFO 10-11 03:25:11 [weight_utils.py:867] Filesystem type for checkpoints: EXT4. Checkpoint size: 14.71 GiB. Available RAM: 122.68 GiB.
+(EngineCore pid=354) INFO 10-11 03:25:11 [weight_utils.py:890] Auto-prefetch is disabled because the filesystem (EXT4) is not a recognized network FS (NFS/Lustre). If you want to force prefetching, start vLLM with --safetensors-load-strategy=prefetch.
+(EngineCore pid=354) 
+Loading safetensors checkpoint shards:   0% Completed | 0/8 [00:00<?, ?it/s]
+(EngineCore pid=354) 
+Loading safetensors checkpoint shards:  12% Completed | 1/8 [00:00<00:02,  3.05it/s]
+(EngineCore pid=354) 
+Loading safetensors checkpoint shards:  25% Completed | 2/8 [00:00<00:01,  3.01it/s]
+(EngineCore pid=354) 
+Loading safetensors checkpoint shards:  38% Completed | 3/8 [00:00<00:01,  3.07it/s]
+(EngineCore pid=354) 
+Loading safetensors checkpoint shards:  50% Completed | 4/8 [00:01<00:01,  3.04it/s]
+(EngineCore pid=354) 
+Loading safetensors checkpoint shards:  75% Completed | 6/8 [00:01<00:00,  5.30it/s]
+(EngineCore pid=354) 
+Loading safetensors checkpoint shards: 100% Completed | 8/8 [00:01<00:00,  5.34it/s]
+(EngineCore pid=354) 
+(EngineCore pid=354) INFO 10-11 03:25:13 [default_loader.py:430] Loading weights took 1.50 seconds
+[rank0]:[W1011 03:25:13.741264957 CUDACachingAllocator.cpp:508] expandable_segments: memory mapping failed with OOM on device 0 while trying to map 20971520 bytes (free: 35717120, total: 25313280000).
+(EngineCore pid=354) INFO 10-11 03:25:13 [eagle3_utils.py:28] Using Eagle3 auxiliary layers from config: (6, 20, 34, 48, 62)
+(EngineCore pid=354) INFO 10-11 03:25:13 [kernel.py:306] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'])
+(EngineCore pid=354) WARNING 10-11 03:25:13 [vllm.py:1774] max_num_scheduled_tokens is set to 1992 based on the speculative decoding settings. This may lead to suboptimal performance. Consider increasing max_num_batched_tokens to accommodate the additional draft token slots, or decrease num_speculative_tokens or max_num_seqs.
+(EngineCore pid=354) WARNING 10-11 03:25:13 [vllm.py:2284] Model Runner V2 does not yet support the thinking_token_budget request parameter. Set VLLM_USE_V2_MODEL_RUNNER=0 if this is required.
+(EngineCore pid=354) INFO 10-11 03:25:13 [compilation.py:329] Enabled custom fusions: norm_quant, act_quant
+(EngineCore pid=354) INFO 10-11 03:25:13 [cuda.py:482] Using FLASH_ATTN attention backend out of potential backends: ['FLASH_ATTN', 'FLASHINFER', 'TRITON_ATTN', 'FLEX_ATTENTION'].
+(EngineCore pid=354) INFO 10-11 03:25:13 [weight_utils.py:867] Filesystem type for checkpoints: EXT4. Checkpoint size: 1.19 GiB. Available RAM: 122.69 GiB.
+(EngineCore pid=354) 
+Loading safetensors checkpoint shards:   0% Completed | 0/1 [00:00<?, ?it/s]
+(EngineCore pid=354) 
+Loading safetensors checkpoint shards: 100% Completed | 1/1 [00:00<00:00, 658.34it/s]
+(EngineCore pid=354) 
+[rank0]:[W1011 03:25:13.342789516 CUDACachingAllocator.cpp:508] expandable_segments: memory mapping failed with OOM on device 0 while trying to map 20971520 bytes (free: 33619968, total: 25313280000).
+(EngineCore pid=354) INFO 10-11 03:25:14 [default_loader.py:430] Loading weights took 0.19 seconds
+(EngineCore pid=354) INFO 10-11 03:25:14 [model_runner.py:333] Model loading took 15.02 GiB and 3.464874 seconds
+(EngineCore pid=354) INFO 10-11 03:25:14 [topk_topp_sampler.py:46] FlashInfer top-p/top-k sampling disabled via VLLM_USE_FLASHINFER_SAMPLER=0.
+(EngineCore pid=354) INFO 10-11 03:25:14 [interface.py:911] Setting attention block size to 448 tokens to ensure that attention page size is >= mamba page size.
+(EngineCore pid=354) INFO 10-11 03:25:14 [interface.py:935] Padding mamba page size by 3.23% to ensure that mamba page size and attention page size are exactly equal.
+(EngineCore pid=354) INFO 10-11 03:25:22 [backends.py:1094] Using cache directory: /cache/.cache/vllm/torch_compile_cache/87c5fc5fb9/rank_0_0/backbone for vLLM's torch.compile
+(EngineCore pid=354) INFO 10-11 03:25:22 [backends.py:1155] Dynamo bytecode transform time: 7.42 s
+(EngineCore pid=354) INFO 10-11 03:25:38 [backends.py:393] Compiling a graph for compile range (1, 2048) takes 15.40 s
+(EngineCore pid=354) INFO 10-11 03:25:43 [backends.py:920] collected artifacts: 65 entries, 23 artifacts, 39543367 bytes total
+(EngineCore pid=354) INFO 10-11 03:25:43 [decorators.py:708] saved AOT compiled function to /cache/.cache/vllm/torch_compile_cache/torch_aot_compile/3e2b31700801ce3d30b6d106ba9baf33c3a24379db6e782ec306b02c912b7eb2/rank_0_0/model
+(EngineCore pid=354) INFO 10-11 03:25:43 [monitor.py:53] torch.compile took 28.45 s in total
+(EngineCore pid=354) /app/venv/lib/python3.12/site-packages/triton/language/core.py:2284: UserWarning: tl.make_block_ptr is deprecated. Use TensorDescriptor or tl.make_tensor_descriptor instead.
+(EngineCore pid=354)   warn("tl.make_block_ptr is deprecated. Use TensorDescriptor or tl.make_tensor_descriptor instead.")
+(EngineCore pid=354) INFO 10-11 03:26:21 [monitor.py:81] Initial profiling/warmup run took 37.76 s
+(EngineCore pid=354) INFO 10-11 03:26:22 [backends.py:1094] Using cache directory: /cache/.cache/vllm/torch_compile_cache/87c5fc5fb9/rank_0_0/dflash_head for vLLM's torch.compile
+(EngineCore pid=354) INFO 10-11 03:26:22 [backends.py:1155] Dynamo bytecode transform time: 1.19 s
+(EngineCore pid=354) INFO 10-11 03:26:30 [backends.py:393] Compiling a graph for compile range (1, 2048) takes 7.13 s
+(EngineCore pid=354) INFO 10-11 03:26:30 [backends.py:920] collected artifacts: 6 entries, 3 artifacts, 8896758 bytes total
+(EngineCore pid=354) INFO 10-11 03:26:30 [decorators.py:708] saved AOT compiled function to /cache/.cache/vllm/torch_compile_cache/torch_aot_compile/3faaab5cff70aa7e57ce3c8b2dd2ada6ca41f4fd9d92ff939cd24504b76a0ecb/rank_0_0/model
+(EngineCore pid=354) INFO 10-11 03:26:30 [monitor.py:53] torch.compile took 9.47 s in total
+(EngineCore pid=354) INFO 10-11 03:26:30 [monitor.py:81] Initial profiling/warmup run took 0.00 s
+(EngineCore pid=354) INFO 10-11 03:27:24 [backends.py:1155] Dynamo bytecode transform time: 0.10 s
+(EngineCore pid=354) INFO 10-11 03:27:25 [backends.py:393] Compiling a graph for compile range (1, 2048) takes 0.66 s
+(EngineCore pid=354) INFO 10-11 03:27:25 [backends.py:920] collected artifacts: 1 entries, 1 artifacts, 618245 bytes total
+(EngineCore pid=354) INFO 10-11 03:27:25 [decorators.py:708] saved AOT compiled function to /cache/.cache/vllm/torch_compile_cache/torch_aot_compile/1c53ecef0be1a62fe73450394be447adec8b8d1c97b9acadcba286798e5d751b/rank_0_0/model
+(EngineCore pid=354) INFO 10-11 03:27:25 [monitor.py:53] torch.compile took 1.76 s in total
+(EngineCore pid=354) INFO 10-11 03:27:25 [monitor.py:81] Initial profiling/warmup run took 0.00 s
+(EngineCore pid=354) INFO 10-11 03:27:26 [gpu_worker.py:491] Initial free memory 22.89 GiB, reserved 5.2 GiB memory for KV Cache as specified by kv_cache_memory_bytes config and skipped memory profiling. This does not respect the gpu_memory_utilization config. Only use kv_cache_memory_bytes config when you want manual control of KV cache memory size. If OOM'ed, check the difference of initial free memory between the current run and the previous run where kv_cache_memory_bytes is suggested and update it correspondingly.
+(EngineCore pid=354) INFO 10-11 03:27:26 [kv_cache_utils.py:1268] Sliding-window bucket(s) are the smallest; using group_size 8 (pads the sliding-window group instead of the full-attention/mamba layers)
+(EngineCore pid=354) WARNING 10-11 03:27:26 [kv_cache_utils.py:1403] Add 3 padding layers, may waste at most 60.00% KV cache memory
+(EngineCore pid=354) INFO 10-11 03:27:26 [kv_cache_utils.py:2377] GPU KV cache size: 68,605 tokens
+(EngineCore pid=354) INFO 10-11 03:27:26 [kv_cache_utils.py:2378] Maximum concurrency for 65,536 tokens per request: 1.05x
+(EngineCore pid=354) INFO 10-11 03:27:26 [kernel.py:306] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'])
+(EngineCore pid=354) INFO 10-11 03:27:26 [qwen_triton_warmup.py:270] Warming up Qwen Triton kernels for model_type=qwen3_5_text.
+(EngineCore pid=354) 
+Capturing CUDA graphs (PIECEWISE):   0%|          | 0/11 [00:00<?, ?it/s]
+Capturing CUDA graphs (PIECEWISE):   9%|▉         | 1/11 [00:00<00:08,  1.13it/s]
+Capturing CUDA graphs (PIECEWISE):  18%|█▊        | 2/11 [00:01<00:04,  2.20it/s]
+Capturing CUDA graphs (PIECEWISE):  27%|██▋       | 3/11 [00:01<00:02,  3.17it/s]
+Capturing CUDA graphs (PIECEWISE):  36%|███▋      | 4/11 [00:01<00:02,  2.57it/s]
+Capturing CUDA graphs (PIECEWISE):  45%|████▌     | 5/11 [00:01<00:01,  3.31it/s]
+Capturing CUDA graphs (PIECEWISE):  55%|█████▍    | 6/11 [00:01<00:01,  4.01it/s]
+Capturing CUDA graphs (PIECEWISE):  64%|██████▎   | 7/11 [00:02<00:00,  4.77it/s]
+Capturing CUDA graphs (PIECEWISE):  73%|███████▎  | 8/11 [00:02<00:00,  3.79it/s]
+Capturing CUDA graphs (PIECEWISE): 100%|██████████| 11/11 [00:02<00:00,  6.49it/s]
+Capturing CUDA graphs (PIECEWISE): 100%|██████████| 11/11 [00:02<00:00,  4.05it/s]
+(EngineCore pid=354) 
+Capturing CUDA graphs (FULL):   0%|          | 0/8 [00:00<?, ?it/s]
+Capturing CUDA graphs (FULL):  12%|█▎        | 1/8 [00:00<00:01,  3.55it/s]
+Capturing CUDA graphs (FULL):  50%|█████     | 4/8 [00:00<00:00, 10.96it/s]
+Capturing CUDA graphs (FULL):  88%|████████▊ | 7/8 [00:00<00:00, 15.42it/s]
+Capturing CUDA graphs (FULL): 100%|██████████| 8/8 [00:00<00:00, 11.76it/s]
+(EngineCore pid=354) INFO 10-11 03:27:31 [speculator.py:167] Capturing model for DFlash2 speculator...
+(EngineCore pid=354) 
+Capturing dflash2 CUDA graphs (FULL):   0%|          | 0/8 [00:00<?, ?it/s]
+Capturing dflash2 CUDA graphs (FULL): 100%|██████████| 8/8 [00:00<00:00, 176.84it/s]
+(EngineCore pid=354) INFO 10-11 03:27:31 [model_runner.py:811] Graph capturing finished in 4 secs, took 1.29 GiB
+(EngineCore pid=354) INFO 10-11 03:27:33 [jit_monitor.py:79] Kernel JIT monitor activated; monitored JIT compilations during inference will use mode=warn.
+(EngineCore pid=354) INFO 10-11 03:27:34 [core.py:348] init engine (profile, create kv cache, warmup model) took 139.79 s (compilation: 39.68 s)
+(EngineCore pid=354) INFO 10-11 03:27:34 [kernel.py:306] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'])
+(APIServer pid=1) INFO 10-11 03:27:34 [api_server.py:678] Supported tasks: ['generate']
+(APIServer pid=1) INFO 10-11 03:27:34 [parser_manager.py:37] "auto" tool choice has been enabled.
+(APIServer pid=1) INFO 10-11 03:27:35 [hf.py:540] Detected the chat template content format to be 'openai'. You can set `--chat-template-content-format` to override this.
+(APIServer pid=1) WARNING 10-11 03:27:35 [model.py:1637] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'temperature': 1.0, 'top_k': 20, 'top_p': 0.95}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.
+(APIServer pid=1) INFO 10-11 03:27:35 [api_server.py:682] Starting vLLM server on http://0.0.0.0:18020
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:37] Available routes are:
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /openapi.json, Methods: HEAD, GET
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /docs, Methods: HEAD, GET
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /docs/oauth2-redirect, Methods: HEAD, GET
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /redoc, Methods: HEAD, GET
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /load, Methods: GET
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /version, Methods: GET
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /health, Methods: GET
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /metrics, Methods: GET
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /tokenize, Methods: POST
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /detokenize, Methods: POST
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /v1/models, Methods: GET
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /ping, Methods: GET
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /ping, Methods: POST
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /invocations, Methods: POST
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /v1/chat/completions, Methods: POST
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /v1/chat/completions/batch, Methods: POST
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /v1/responses, Methods: POST
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /v1/responses/{response_id}, Methods: GET
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /v1/responses/{response_id}/cancel, Methods: POST
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /v1/completions, Methods: POST
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /v1/messages, Methods: POST
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /v1/messages/count_tokens, Methods: POST
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /generative_scoring, Methods: POST
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /scale_elastic_ep, Methods: POST
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /is_scaling_elastic_ep, Methods: POST
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /v1/chat/completions/render, Methods: POST
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /v1/completions/render, Methods: POST
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /v1/chat/completions/derender, Methods: POST
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /v1/completions/derender, Methods: POST
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:46] Route: /inference/v1/generate, Methods: POST
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:99] API server: waiting for HTTP server to start
+(APIServer pid=1) INFO:     Started server process [1]
+(APIServer pid=1) INFO:     Waiting for application startup.
+(APIServer pid=1) INFO:     Application startup complete.
+(APIServer pid=1) INFO 10-11 03:27:35 [launcher.py:105] API server: HTTP server started
+(APIServer pid=1) INFO:     172.17.0.1:47844 - "GET /health HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:47852 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(EngineCore pid=354) INFO 10-11 03:27:39 [speculator.py:449] DFlash2 chain: 0/1 steps engaged (active=False)
+(EngineCore pid=354) WARNING 10-11 03:27:40 [jit_monitor.py:135] Triton kernel JIT compilation during inference: _compute_local_logits_stats_kernel. This causes a latency spike; consider extending warmup to cover this shape/config.
+(EngineCore pid=354) WARNING 10-11 03:27:40 [jit_monitor.py:135] Triton kernel JIT compilation during inference: _rejection_kernel. This causes a latency spike; consider extending warmup to cover this shape/config.
+(EngineCore pid=354) WARNING 10-11 03:27:40 [jit_monitor.py:135] Triton kernel JIT compilation during inference: _resample_kernel. This causes a latency spike; consider extending warmup to cover this shape/config.
+(APIServer pid=1) INFO:     172.17.0.1:47862 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:47868 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:47872 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:47884 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:27:45 [loggers.py:310] Engine 000: Avg prompt throughput: 20.7 tokens/s, Avg generation throughput: 65.6 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:27:45 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 2.98, Accepted throughput: 43.44 tokens/s, Drafted throughput: 153.65 tokens/s, Accepted: 477 tokens, Drafted: 1687 tokens, Per-position acceptance rate: 0.693, 0.481, 0.324, 0.207, 0.141, 0.083, 0.050, Avg Draft acceptance rate: 28.3%
+(APIServer pid=1) INFO:     172.17.0.1:33672 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33684 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33700 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33714 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33720 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:27:55 [loggers.py:310] Engine 000: Avg prompt throughput: 21.5 tokens/s, Avg generation throughput: 127.5 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:27:55 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 2.69, Accepted throughput: 80.19 tokens/s, Drafted throughput: 332.45 tokens/s, Accepted: 802 tokens, Drafted: 3325 tokens, Per-position acceptance rate: 0.733, 0.438, 0.240, 0.135, 0.080, 0.040, 0.023, Avg Draft acceptance rate: 24.1%
+(APIServer pid=1) INFO:     172.17.0.1:33730 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33902 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33908 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33914 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33930 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33940 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33942 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:28:05 [loggers.py:310] Engine 000: Avg prompt throughput: 57.5 tokens/s, Avg generation throughput: 143.4 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:28:05 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.12, Accepted throughput: 97.99 tokens/s, Drafted throughput: 324.06 tokens/s, Accepted: 980 tokens, Drafted: 3241 tokens, Per-position acceptance rate: 0.747, 0.495, 0.343, 0.216, 0.147, 0.097, 0.071, Avg Draft acceptance rate: 30.2%
+(APIServer pid=1) INFO:     172.17.0.1:58166 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:58170 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(EngineCore pid=354) INFO 10-11 03:28:09 [speculator.py:449] DFlash2 chain: 2/1421 steps engaged (active=False)
+(APIServer pid=1) INFO:     172.17.0.1:58186 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:58190 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:58206 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:58216 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:58230 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:58232 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:28:15 [loggers.py:310] Engine 000: Avg prompt throughput: 38.3 tokens/s, Avg generation throughput: 156.4 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:28:15 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.37, Accepted throughput: 110.00 tokens/s, Drafted throughput: 325.49 tokens/s, Accepted: 1100 tokens, Drafted: 3255 tokens, Per-position acceptance rate: 0.755, 0.548, 0.372, 0.275, 0.189, 0.135, 0.090, Avg Draft acceptance rate: 33.8%
+(APIServer pid=1) INFO:     172.17.0.1:39144 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:39158 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:39164 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:39176 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:39192 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:39204 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:39220 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:39224 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:39226 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:39230 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:28:25 [loggers.py:310] Engine 000: Avg prompt throughput: 81.3 tokens/s, Avg generation throughput: 219.5 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:28:25 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 4.83, Accepted throughput: 174.79 tokens/s, Drafted throughput: 319.19 tokens/s, Accepted: 1748 tokens, Drafted: 3192 tokens, Per-position acceptance rate: 0.846, 0.713, 0.601, 0.511, 0.445, 0.384, 0.333, Avg Draft acceptance rate: 54.8%
+(APIServer pid=1) INFO:     172.17.0.1:55606 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55608 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55612 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55626 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55628 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55636 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55650 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55662 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55670 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55676 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:28:35 [loggers.py:310] Engine 000: Avg prompt throughput: 65.5 tokens/s, Avg generation throughput: 272.0 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:28:35 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 6.02, Accepted throughput: 227.88 tokens/s, Drafted throughput: 317.77 tokens/s, Accepted: 2279 tokens, Drafted: 3178 tokens, Per-position acceptance rate: 0.921, 0.841, 0.775, 0.709, 0.648, 0.590, 0.535, Avg Draft acceptance rate: 71.7%
+(APIServer pid=1) INFO:     172.17.0.1:55684 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:32874 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:32886 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:32896 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:32912 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(EngineCore pid=354) INFO 10-11 03:28:39 [speculator.py:449] DFlash2 chain: 21/2847 steps engaged (active=False)
+(APIServer pid=1) INFO:     172.17.0.1:32924 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:32932 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:32942 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:32952 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:32966 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:32976 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:32990 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33000 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:28:45 [loggers.py:310] Engine 000: Avg prompt throughput: 189.8 tokens/s, Avg generation throughput: 224.9 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:28:45 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 5.22, Accepted throughput: 182.60 tokens/s, Drafted throughput: 303.10 tokens/s, Accepted: 1826 tokens, Drafted: 3031 tokens, Per-position acceptance rate: 0.864, 0.767, 0.677, 0.591, 0.501, 0.446, 0.372, Avg Draft acceptance rate: 60.2%
+(APIServer pid=1) INFO:     172.17.0.1:33016 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33060 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33074 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33090 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33094 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33106 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33122 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33128 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33130 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33134 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:28:55 [loggers.py:310] Engine 000: Avg prompt throughput: 123.5 tokens/s, Avg generation throughput: 204.7 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:28:55 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 4.56, Accepted throughput: 160.69 tokens/s, Drafted throughput: 316.38 tokens/s, Accepted: 1607 tokens, Drafted: 3164 tokens, Per-position acceptance rate: 0.819, 0.686, 0.562, 0.469, 0.387, 0.345, 0.288, Avg Draft acceptance rate: 50.8%
+(APIServer pid=1) INFO:     172.17.0.1:33146 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:59872 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:59886 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:59892 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:59894 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:59896 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:59910 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:29:05 [loggers.py:310] Engine 000: Avg prompt throughput: 22.8 tokens/s, Avg generation throughput: 153.7 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:29:05 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.26, Accepted throughput: 106.48 tokens/s, Drafted throughput: 329.65 tokens/s, Accepted: 1065 tokens, Drafted: 3297 tokens, Per-position acceptance rate: 0.781, 0.544, 0.361, 0.227, 0.163, 0.113, 0.072, Avg Draft acceptance rate: 32.3%
+(APIServer pid=1) INFO:     172.17.0.1:43346 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:43354 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(EngineCore pid=354) INFO 10-11 03:29:09 [speculator.py:449] DFlash2 chain: 40/4260 steps engaged (active=False)
+(APIServer pid=1) INFO:     172.17.0.1:43364 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:43378 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:43382 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:43386 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:29:15 [loggers.py:310] Engine 000: Avg prompt throughput: 20.9 tokens/s, Avg generation throughput: 153.6 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:29:15 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.28, Accepted throughput: 107.19 tokens/s, Drafted throughput: 329.68 tokens/s, Accepted: 1072 tokens, Drafted: 3297 tokens, Per-position acceptance rate: 0.745, 0.510, 0.369, 0.259, 0.176, 0.125, 0.091, Avg Draft acceptance rate: 32.5%
+(APIServer pid=1) INFO:     172.17.0.1:54894 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54896 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54908 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54918 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54924 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54936 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54940 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54944 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54952 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54968 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54970 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54972 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54988 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54998 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55012 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55016 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55024 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55036 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55052 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55068 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55076 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55092 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55098 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55104 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55106 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55110 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55114 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55118 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55128 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55140 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55156 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55162 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55176 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55188 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55192 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55202 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55218 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55220 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55226 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55238 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55244 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55246 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55260 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55274 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55278 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:29:25 [loggers.py:310] Engine 000: Avg prompt throughput: 211.3 tokens/s, Avg generation throughput: 135.5 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:29:25 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.87, Accepted throughput: 99.99 tokens/s, Drafted throughput: 244.29 tokens/s, Accepted: 1000 tokens, Drafted: 2443 tokens, Per-position acceptance rate: 0.794, 0.622, 0.479, 0.355, 0.275, 0.201, 0.140, Avg Draft acceptance rate: 40.9%
+(APIServer pid=1) INFO:     172.17.0.1:55288 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55298 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53362 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53372 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53378 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53382 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53392 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53400 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53408 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53414 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53428 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53444 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53456 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53464 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53470 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53480 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53484 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53490 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53500 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53512 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53524 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53534 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53538 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53554 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53570 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53572 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53584 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53592 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53600 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53616 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53626 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53634 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53650 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53662 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53666 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53674 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53688 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:29:35 [loggers.py:310] Engine 000: Avg prompt throughput: 303.8 tokens/s, Avg generation throughput: 130.2 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 14.2%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:29:35 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.68, Accepted throughput: 94.58 tokens/s, Drafted throughput: 247.06 tokens/s, Accepted: 946 tokens, Drafted: 2471 tokens, Per-position acceptance rate: 0.830, 0.589, 0.450, 0.300, 0.232, 0.167, 0.110, Avg Draft acceptance rate: 38.3%
+(APIServer pid=1) INFO:     172.17.0.1:53696 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:34334 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:34340 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(EngineCore pid=354) INFO 10-11 03:29:39 [speculator.py:449] DFlash2 chain: 43/5580 steps engaged (active=False)
+(APIServer pid=1) INFO:     172.17.0.1:34348 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:34354 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:34358 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:34360 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:29:45 [loggers.py:310] Engine 000: Avg prompt throughput: 504.9 tokens/s, Avg generation throughput: 140.8 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 14.2%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:29:45 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.60, Accepted throughput: 101.59 tokens/s, Drafted throughput: 273.67 tokens/s, Accepted: 1016 tokens, Drafted: 2737 tokens, Per-position acceptance rate: 0.788, 0.588, 0.425, 0.309, 0.210, 0.166, 0.113, Avg Draft acceptance rate: 37.1%
+(APIServer pid=1) INFO:     172.17.0.1:40124 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:40128 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:40142 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:40158 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:40170 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:40176 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:29:55 [loggers.py:310] Engine 000: Avg prompt throughput: 405.3 tokens/s, Avg generation throughput: 142.7 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 14.2%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:29:55 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.49, Accepted throughput: 101.79 tokens/s, Drafted throughput: 286.26 tokens/s, Accepted: 1018 tokens, Drafted: 2863 tokens, Per-position acceptance rate: 0.736, 0.562, 0.428, 0.303, 0.213, 0.147, 0.100, Avg Draft acceptance rate: 35.6%
+(APIServer pid=1) INFO:     172.17.0.1:35556 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:35566 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:35582 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:35596 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:35600 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:35610 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:35614 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:35626 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:30:05 [loggers.py:310] Engine 000: Avg prompt throughput: 541.3 tokens/s, Avg generation throughput: 147.2 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 14.2%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:30:05 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.86, Accepted throughput: 109.19 tokens/s, Drafted throughput: 267.38 tokens/s, Accepted: 1092 tokens, Drafted: 2674 tokens, Per-position acceptance rate: 0.793, 0.636, 0.490, 0.346, 0.262, 0.191, 0.141, Avg Draft acceptance rate: 40.8%
+(APIServer pid=1) INFO:     172.17.0.1:37666 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:37670 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:37686 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(EngineCore pid=354) INFO 10-11 03:30:10 [speculator.py:449] DFlash2 chain: 68/6801 steps engaged (active=False)
+(APIServer pid=1) INFO:     172.17.0.1:37688 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:37692 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:37702 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:30:15 [loggers.py:310] Engine 000: Avg prompt throughput: 472.1 tokens/s, Avg generation throughput: 142.3 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 15.8%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:30:15 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.58, Accepted throughput: 102.59 tokens/s, Drafted throughput: 277.87 tokens/s, Accepted: 1026 tokens, Drafted: 2779 tokens, Per-position acceptance rate: 0.781, 0.587, 0.441, 0.300, 0.212, 0.156, 0.108, Avg Draft acceptance rate: 36.9%
+(APIServer pid=1) INFO:     172.17.0.1:48460 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48464 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48476 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48478 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48490 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48502 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:30:25 [loggers.py:310] Engine 000: Avg prompt throughput: 461.1 tokens/s, Avg generation throughput: 142.7 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:30:25 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.59, Accepted throughput: 103.20 tokens/s, Drafted throughput: 278.60 tokens/s, Accepted: 1032 tokens, Drafted: 2786 tokens, Per-position acceptance rate: 0.766, 0.588, 0.425, 0.322, 0.226, 0.158, 0.108, Avg Draft acceptance rate: 37.0%
+(APIServer pid=1) INFO:     172.17.0.1:52196 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52206 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52210 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52226 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52240 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52248 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52250 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:30:35 [loggers.py:310] Engine 000: Avg prompt throughput: 578.7 tokens/s, Avg generation throughput: 138.0 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 15.0%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:30:35 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.65, Accepted throughput: 100.19 tokens/s, Drafted throughput: 264.58 tokens/s, Accepted: 1002 tokens, Drafted: 2646 tokens, Per-position acceptance rate: 0.762, 0.590, 0.431, 0.336, 0.235, 0.177, 0.119, Avg Draft acceptance rate: 37.9%
+(APIServer pid=1) INFO:     172.17.0.1:47248 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:47262 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:47264 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(EngineCore pid=354) INFO 10-11 03:30:40 [speculator.py:449] DFlash2 chain: 89/8025 steps engaged (active=False)
+(APIServer pid=1) INFO:     172.17.0.1:47278 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:47284 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:47286 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:30:45 [loggers.py:310] Engine 000: Avg prompt throughput: 426.7 tokens/s, Avg generation throughput: 136.5 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 15.8%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:30:45 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.37, Accepted throughput: 96.40 tokens/s, Drafted throughput: 284.89 tokens/s, Accepted: 964 tokens, Drafted: 2849 tokens, Per-position acceptance rate: 0.774, 0.570, 0.388, 0.258, 0.179, 0.118, 0.081, Avg Draft acceptance rate: 33.8%
+(APIServer pid=1) INFO:     172.17.0.1:47290 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48602 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48618 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48626 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48628 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48640 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48646 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:30:55 [loggers.py:310] Engine 000: Avg prompt throughput: 478.9 tokens/s, Avg generation throughput: 144.9 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 15.8%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:30:55 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.64, Accepted throughput: 105.10 tokens/s, Drafted throughput: 278.59 tokens/s, Accepted: 1051 tokens, Drafted: 2786 tokens, Per-position acceptance rate: 0.756, 0.560, 0.425, 0.342, 0.244, 0.186, 0.128, Avg Draft acceptance rate: 37.7%
+(APIServer pid=1) INFO:     172.17.0.1:34684 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:34694 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:34706 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:34716 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:34720 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:34732 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:34748 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:31:05 [loggers.py:310] Engine 000: Avg prompt throughput: 541.5 tokens/s, Avg generation throughput: 145.7 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 14.2%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:31:05 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.77, Accepted throughput: 107.20 tokens/s, Drafted throughput: 270.90 tokens/s, Accepted: 1072 tokens, Drafted: 2709 tokens, Per-position acceptance rate: 0.762, 0.584, 0.475, 0.357, 0.274, 0.191, 0.127, Avg Draft acceptance rate: 39.6%
+(APIServer pid=1) INFO:     172.17.0.1:40008 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:40020 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:40030 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(EngineCore pid=354) INFO 10-11 03:31:10 [speculator.py:449] DFlash2 chain: 118/9270 steps engaged (active=False)
+(APIServer pid=1) INFO:     172.17.0.1:40042 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:40050 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:40052 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:40060 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:31:15 [loggers.py:310] Engine 000: Avg prompt throughput: 431.8 tokens/s, Avg generation throughput: 135.8 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 14.2%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:31:15 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.38, Accepted throughput: 95.90 tokens/s, Drafted throughput: 282.09 tokens/s, Accepted: 959 tokens, Drafted: 2821 tokens, Per-position acceptance rate: 0.759, 0.551, 0.382, 0.273, 0.203, 0.119, 0.092, Avg Draft acceptance rate: 34.0%
+(APIServer pid=1) INFO:     172.17.0.1:40072 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53986 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53994 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54006 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54020 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54034 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54046 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:31:25 [loggers.py:310] Engine 000: Avg prompt throughput: 523.5 tokens/s, Avg generation throughput: 146.1 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 15.8%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:31:25 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.77, Accepted throughput: 107.49 tokens/s, Drafted throughput: 271.59 tokens/s, Accepted: 1075 tokens, Drafted: 2716 tokens, Per-position acceptance rate: 0.817, 0.613, 0.454, 0.338, 0.232, 0.180, 0.137, Avg Draft acceptance rate: 39.6%
+(APIServer pid=1) INFO:     172.17.0.1:51668 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:51670 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:51680 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:51684 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:51698 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:51708 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:51718 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:31:35 [loggers.py:310] Engine 000: Avg prompt throughput: 420.4 tokens/s, Avg generation throughput: 133.7 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:31:35 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.34, Accepted throughput: 93.80 tokens/s, Drafted throughput: 280.69 tokens/s, Accepted: 938 tokens, Drafted: 2807 tokens, Per-position acceptance rate: 0.768, 0.554, 0.389, 0.272, 0.187, 0.110, 0.060, Avg Draft acceptance rate: 33.4%
+(APIServer pid=1) INFO:     172.17.0.1:51728 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53590 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53596 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53612 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(EngineCore pid=354) INFO 10-11 03:31:40 [speculator.py:449] DFlash2 chain: 139/10530 steps engaged (active=False)
+(APIServer pid=1) INFO:     172.17.0.1:53628 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53636 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53650 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53666 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:31:45 [loggers.py:310] Engine 000: Avg prompt throughput: 18.1 tokens/s, Avg generation throughput: 149.8 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:31:45 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.22, Accepted throughput: 103.39 tokens/s, Drafted throughput: 325.48 tokens/s, Accepted: 1034 tokens, Drafted: 3255 tokens, Per-position acceptance rate: 0.733, 0.525, 0.370, 0.252, 0.163, 0.110, 0.071, Avg Draft acceptance rate: 31.8%
+(APIServer pid=1) INFO:     172.17.0.1:35308 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:35310 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:35314 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:35320 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:35330 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:35346 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:31:55 [loggers.py:310] Engine 000: Avg prompt throughput: 14.9 tokens/s, Avg generation throughput: 156.1 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:31:55 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.31, Accepted throughput: 109.19 tokens/s, Drafted throughput: 331.07 tokens/s, Accepted: 1092 tokens, Drafted: 3311 tokens, Per-position acceptance rate: 0.761, 0.526, 0.372, 0.264, 0.188, 0.118, 0.078, Avg Draft acceptance rate: 33.0%
+(APIServer pid=1) INFO:     172.17.0.1:35362 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:45680 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:45696 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:45712 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:45716 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:45730 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:45746 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:45748 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:45758 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:45760 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:45766 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:45776 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:32:05 [loggers.py:310] Engine 000: Avg prompt throughput: 29.2 tokens/s, Avg generation throughput: 156.9 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:32:05 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.46, Accepted throughput: 111.89 tokens/s, Drafted throughput: 318.46 tokens/s, Accepted: 1119 tokens, Drafted: 3185 tokens, Per-position acceptance rate: 0.776, 0.565, 0.398, 0.266, 0.211, 0.141, 0.103, Avg Draft acceptance rate: 35.1%
+(APIServer pid=1) INFO:     172.17.0.1:54486 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54492 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54494 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54508 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(EngineCore pid=354) INFO 10-11 03:32:10 [speculator.py:449] DFlash2 chain: 150/11975 steps engaged (active=False)
+(APIServer pid=1) INFO:     172.17.0.1:54524 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54534 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54540 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:32:15 [loggers.py:310] Engine 000: Avg prompt throughput: 16.7 tokens/s, Avg generation throughput: 146.9 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:32:15 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.15, Accepted throughput: 100.79 tokens/s, Drafted throughput: 327.58 tokens/s, Accepted: 1008 tokens, Drafted: 3276 tokens, Per-position acceptance rate: 0.735, 0.496, 0.348, 0.235, 0.156, 0.113, 0.071, Avg Draft acceptance rate: 30.8%
+(APIServer pid=1) INFO:     172.17.0.1:42446 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:42460 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:42472 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:42474 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:42480 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:42486 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:42498 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:32:25 [loggers.py:310] Engine 000: Avg prompt throughput: 17.2 tokens/s, Avg generation throughput: 148.2 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:32:25 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.16, Accepted throughput: 101.50 tokens/s, Drafted throughput: 328.29 tokens/s, Accepted: 1015 tokens, Drafted: 3283 tokens, Per-position acceptance rate: 0.742, 0.480, 0.350, 0.243, 0.168, 0.115, 0.066, Avg Draft acceptance rate: 30.9%
+(APIServer pid=1) INFO:     172.17.0.1:42514 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52140 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52146 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52158 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52162 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52170 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52186 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:32:35 [loggers.py:310] Engine 000: Avg prompt throughput: 15.5 tokens/s, Avg generation throughput: 154.8 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:32:35 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.31, Accepted throughput: 107.99 tokens/s, Drafted throughput: 327.56 tokens/s, Accepted: 1080 tokens, Drafted: 3276 tokens, Per-position acceptance rate: 0.791, 0.541, 0.370, 0.256, 0.167, 0.107, 0.077, Avg Draft acceptance rate: 33.0%
+(APIServer pid=1) INFO:     172.17.0.1:44064 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:44066 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:44076 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(EngineCore pid=354) INFO 10-11 03:32:40 [speculator.py:449] DFlash2 chain: 160/13422 steps engaged (active=False)
+(APIServer pid=1) INFO:     172.17.0.1:44088 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:44104 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:44120 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:44134 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:32:45 [loggers.py:310] Engine 000: Avg prompt throughput: 15.8 tokens/s, Avg generation throughput: 150.7 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:32:45 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.22, Accepted throughput: 104.00 tokens/s, Drafted throughput: 328.29 tokens/s, Accepted: 1040 tokens, Drafted: 3283 tokens, Per-position acceptance rate: 0.736, 0.495, 0.377, 0.254, 0.164, 0.113, 0.079, Avg Draft acceptance rate: 31.7%
+(APIServer pid=1) INFO:     172.17.0.1:50578 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:50594 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:50596 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:50600 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:50606 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:50618 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:50628 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:32:55 [loggers.py:310] Engine 000: Avg prompt throughput: 16.7 tokens/s, Avg generation throughput: 151.8 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:32:55 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.24, Accepted throughput: 104.89 tokens/s, Drafted throughput: 328.28 tokens/s, Accepted: 1049 tokens, Drafted: 3283 tokens, Per-position acceptance rate: 0.740, 0.531, 0.362, 0.243, 0.171, 0.109, 0.081, Avg Draft acceptance rate: 32.0%
+(APIServer pid=1) INFO:     172.17.0.1:50886 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:50902 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:50910 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:50912 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:50926 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:50936 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:50946 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:33:05 [loggers.py:310] Engine 000: Avg prompt throughput: 16.3 tokens/s, Avg generation throughput: 149.9 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:33:05 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.18, Accepted throughput: 102.90 tokens/s, Drafted throughput: 330.41 tokens/s, Accepted: 1029 tokens, Drafted: 3304 tokens, Per-position acceptance rate: 0.748, 0.508, 0.354, 0.229, 0.150, 0.112, 0.078, Avg Draft acceptance rate: 31.1%
+(APIServer pid=1) INFO:     172.17.0.1:50948 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48934 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48938 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(EngineCore pid=354) INFO 10-11 03:33:10 [speculator.py:449] DFlash2 chain: 166/14873 steps engaged (active=False)
+(APIServer pid=1) INFO:     172.17.0.1:48954 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48956 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48960 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48974 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:33:15 [loggers.py:310] Engine 000: Avg prompt throughput: 15.6 tokens/s, Avg generation throughput: 165.9 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:33:15 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 3.52, Accepted throughput: 119.30 tokens/s, Drafted throughput: 331.81 tokens/s, Accepted: 1193 tokens, Drafted: 3318 tokens, Per-position acceptance rate: 0.781, 0.570, 0.403, 0.274, 0.207, 0.156, 0.127, Avg Draft acceptance rate: 36.0%
+(APIServer pid=1) INFO:     172.17.0.1:52052 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52060 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52066 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52078 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52090 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52096 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52102 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52114 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52118 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52126 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52130 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:33:25 [loggers.py:310] Engine 000: Avg prompt throughput: 69.8 tokens/s, Avg generation throughput: 229.0 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:33:25 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 5.03, Accepted throughput: 184.79 tokens/s, Drafted throughput: 321.29 tokens/s, Accepted: 1848 tokens, Drafted: 3213 tokens, Per-position acceptance rate: 0.854, 0.732, 0.634, 0.551, 0.473, 0.416, 0.366, Avg Draft acceptance rate: 57.5%
+(APIServer pid=1) INFO:     172.17.0.1:35306 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:35316 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:35322 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:35334 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:35350 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:35366 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:35368 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:35372 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:35384 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:35400 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:35406 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:33:35 [loggers.py:310] Engine 000: Avg prompt throughput: 72.2 tokens/s, Avg generation throughput: 263.6 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:33:35 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 5.85, Accepted throughput: 219.37 tokens/s, Drafted throughput: 316.36 tokens/s, Accepted: 2194 tokens, Drafted: 3164 tokens, Per-position acceptance rate: 0.900, 0.830, 0.770, 0.701, 0.626, 0.553, 0.473, Avg Draft acceptance rate: 69.3%
+(APIServer pid=1) INFO:     172.17.0.1:42468 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:42484 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:42486 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:42496 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:42506 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(EngineCore pid=354) INFO 10-11 03:33:40 [speculator.py:449] DFlash2 chain: 192/16305 steps engaged (active=False)
+(APIServer pid=1) INFO:     172.17.0.1:42512 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:42522 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:42532 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:42548 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:42550 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:42556 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:42562 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:33:45 [loggers.py:310] Engine 000: Avg prompt throughput: 90.7 tokens/s, Avg generation throughput: 260.3 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:33:45 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 5.78, Accepted throughput: 216.57 tokens/s, Drafted throughput: 317.06 tokens/s, Accepted: 2166 tokens, Drafted: 3171 tokens, Per-position acceptance rate: 0.916, 0.832, 0.757, 0.682, 0.600, 0.525, 0.468, Avg Draft acceptance rate: 68.3%
+(APIServer pid=1) INFO:     172.17.0.1:52844 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52850 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52856 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52870 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52880 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52896 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52908 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52920 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52924 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52938 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:52940 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:33:55 [loggers.py:310] Engine 000: Avg prompt throughput: 83.6 tokens/s, Avg generation throughput: 263.9 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:33:55 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 5.80, Accepted throughput: 219.80 tokens/s, Drafted throughput: 320.60 tokens/s, Accepted: 2198 tokens, Drafted: 3206 tokens, Per-position acceptance rate: 0.913, 0.836, 0.758, 0.675, 0.607, 0.544, 0.467, Avg Draft acceptance rate: 68.6%
+(APIServer pid=1) INFO:     172.17.0.1:54588 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54598 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54600 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54612 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54622 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54626 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54640 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54656 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54664 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:54666 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:34:05 [loggers.py:310] Engine 000: Avg prompt throughput: 72.8 tokens/s, Avg generation throughput: 247.6 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:34:05 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 5.41, Accepted throughput: 203.09 tokens/s, Drafted throughput: 322.69 tokens/s, Accepted: 2031 tokens, Drafted: 3227 tokens, Per-position acceptance rate: 0.863, 0.779, 0.698, 0.607, 0.542, 0.492, 0.423, Avg Draft acceptance rate: 62.9%
+(APIServer pid=1) INFO:     172.17.0.1:53706 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53716 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53726 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53742 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53750 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(EngineCore pid=354) INFO 10-11 03:34:10 [speculator.py:449] DFlash2 chain: 230/17739 steps engaged (active=False)
+(APIServer pid=1) INFO:     172.17.0.1:53764 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53768 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53774 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53786 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53802 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53806 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:53812 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:34:15 [loggers.py:310] Engine 000: Avg prompt throughput: 86.6 tokens/s, Avg generation throughput: 259.0 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:34:15 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 5.77, Accepted throughput: 214.09 tokens/s, Drafted throughput: 314.29 tokens/s, Accepted: 2141 tokens, Drafted: 3143 tokens, Per-position acceptance rate: 0.915, 0.820, 0.733, 0.668, 0.604, 0.543, 0.486, Avg Draft acceptance rate: 68.1%
+(APIServer pid=1) INFO:     172.17.0.1:49000 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:49012 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:49024 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:49032 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:49046 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:49050 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:49066 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:49078 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:49086 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:49092 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:49106 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:34:25 [loggers.py:310] Engine 000: Avg prompt throughput: 73.9 tokens/s, Avg generation throughput: 266.4 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:34:25 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 5.87, Accepted throughput: 221.88 tokens/s, Drafted throughput: 319.18 tokens/s, Accepted: 2219 tokens, Drafted: 3192 tokens, Per-position acceptance rate: 0.930, 0.838, 0.757, 0.678, 0.618, 0.542, 0.504, Avg Draft acceptance rate: 69.5%
+(APIServer pid=1) INFO:     172.17.0.1:55332 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55338 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55340 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55350 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55364 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55368 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55380 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:55388 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:34:35 [loggers.py:310] Engine 000: Avg prompt throughput: 307.1 tokens/s, Avg generation throughput: 206.6 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 15.0%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:34:35 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 4.86, Accepted throughput: 164.70 tokens/s, Drafted throughput: 298.90 tokens/s, Accepted: 1647 tokens, Drafted: 2989 tokens, Per-position acceptance rate: 0.831, 0.712, 0.588, 0.508, 0.447, 0.412, 0.358, Avg Draft acceptance rate: 55.1%
+(APIServer pid=1) INFO:     172.17.0.1:55396 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:37542 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:37558 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:37570 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:37572 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(EngineCore pid=354) INFO 10-11 03:34:40 [speculator.py:449] DFlash2 chain: 262/19079 steps engaged (active=False)
+(APIServer pid=1) INFO:     172.17.0.1:37580 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:37588 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:37598 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:37612 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:37618 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:37628 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:34:45 [loggers.py:310] Engine 000: Avg prompt throughput: 824.5 tokens/s, Avg generation throughput: 146.0 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 15.0%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:34:45 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 4.33, Accepted throughput: 111.79 tokens/s, Drafted throughput: 235.18 tokens/s, Accepted: 1118 tokens, Drafted: 2352 tokens, Per-position acceptance rate: 0.801, 0.682, 0.562, 0.449, 0.345, 0.280, 0.208, Avg Draft acceptance rate: 47.5%
+(APIServer pid=1) INFO:     172.17.0.1:37630 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:34082 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:34086 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:34092 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:34094 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:34102 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:34104 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:34112 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:34114 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:34122 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:34132 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:34136 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:34:55 [loggers.py:310] Engine 000: Avg prompt throughput: 862.9 tokens/s, Avg generation throughput: 132.8 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 14.2%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:34:55 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 4.05, Accepted throughput: 99.90 tokens/s, Drafted throughput: 229.59 tokens/s, Accepted: 999 tokens, Drafted: 2296 tokens, Per-position acceptance rate: 0.814, 0.610, 0.488, 0.381, 0.320, 0.235, 0.198, Avg Draft acceptance rate: 43.5%
+(APIServer pid=1) INFO:     172.17.0.1:57098 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:57112 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:57120 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:57124 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:57130 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:57140 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:57146 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:57156 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:57164 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:57180 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:57194 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:35:05 [loggers.py:310] Engine 000: Avg prompt throughput: 739.5 tokens/s, Avg generation throughput: 154.9 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:35:05 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 4.48, Accepted throughput: 120.10 tokens/s, Drafted throughput: 241.49 tokens/s, Accepted: 1201 tokens, Drafted: 2415 tokens, Per-position acceptance rate: 0.817, 0.699, 0.586, 0.464, 0.383, 0.293, 0.241, Avg Draft acceptance rate: 49.7%
+(APIServer pid=1) INFO:     172.17.0.1:38592 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:38608 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:38618 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:38626 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:38628 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(EngineCore pid=354) INFO 10-11 03:35:10 [speculator.py:449] DFlash2 chain: 307/20142 steps engaged (active=False)
+(APIServer pid=1) INFO:     172.17.0.1:38632 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:38642 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:38656 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:38672 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:38688 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:35:15 [loggers.py:310] Engine 000: Avg prompt throughput: 840.6 tokens/s, Avg generation throughput: 137.8 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 14.2%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:35:15 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 4.06, Accepted throughput: 103.79 tokens/s, Drafted throughput: 237.28 tokens/s, Accepted: 1038 tokens, Drafted: 2373 tokens, Per-position acceptance rate: 0.838, 0.652, 0.504, 0.366, 0.301, 0.218, 0.183, Avg Draft acceptance rate: 43.7%
+(APIServer pid=1) INFO:     172.17.0.1:40200 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:40216 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:40224 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:40236 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:40242 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:40246 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:40256 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:40268 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:40272 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:40280 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:40296 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:40300 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:40304 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:35:25 [loggers.py:310] Engine 000: Avg prompt throughput: 836.7 tokens/s, Avg generation throughput: 148.3 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 14.2%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:35:25 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 4.55, Accepted throughput: 115.50 tokens/s, Drafted throughput: 227.49 tokens/s, Accepted: 1155 tokens, Drafted: 2275 tokens, Per-position acceptance rate: 0.843, 0.726, 0.582, 0.452, 0.375, 0.314, 0.262, Avg Draft acceptance rate: 50.8%
+(APIServer pid=1) INFO:     172.17.0.1:48164 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48178 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48180 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48184 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48186 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48194 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48208 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48224 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48234 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:48240 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:35:35 [loggers.py:310] Engine 000: Avg prompt throughput: 738.5 tokens/s, Avg generation throughput: 148.6 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:35:35 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 4.11, Accepted throughput: 111.99 tokens/s, Drafted throughput: 251.99 tokens/s, Accepted: 1120 tokens, Drafted: 2520 tokens, Per-position acceptance rate: 0.794, 0.617, 0.494, 0.397, 0.325, 0.269, 0.214, Avg Draft acceptance rate: 44.4%
+(APIServer pid=1) INFO:     172.17.0.1:33462 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33474 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33476 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(EngineCore pid=354) INFO 10-11 03:35:40 [speculator.py:449] DFlash2 chain: 360/21261 steps engaged (active=False)
+(APIServer pid=1) INFO:     172.17.0.1:33482 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33498 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33500 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33514 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33530 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO:     172.17.0.1:33546 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1) INFO 10-11 03:35:45 [loggers.py:310] Engine 000: Avg prompt throughput: 713.5 tokens/s, Avg generation throughput: 153.6 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 14.2%, Prefix cache hit rate: 0.0%
+(APIServer pid=1) INFO 10-11 03:35:45 [metrics.py:120] SpecDecoding metrics: Mean acceptance length: 4.30, Accepted throughput: 118.29 tokens/s, Drafted throughput: 250.57 tokens/s, Accepted: 1183 tokens, Drafted: 2506 tokens, Per-position acceptance rate: 0.813, 0.684, 0.536, 0.425, 0.324, 0.282, 0.240, Avg Draft acceptance rate: 47.2%

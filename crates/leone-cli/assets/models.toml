@@ -6,10 +6,65 @@ aliases = ["qwen3-8b", "qwen3:8b-q4_k_m"]
 artifact = "Qwen3-8B-Q4_K_M.gguf"
 url = "https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf"
 sha256 = "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785"
+size_bytes = 5027783488
+
+[[models]]
+id = "qwen3.5:9b"
+aliases = ["qwen3.5-9b", "qwen3.5:9b-q4_k_m"]
+artifact = "Qwen3.5-9B-official-c2022362-Q4_K_M.gguf"
+url = "local://Qwen3.5-9B-official-c2022362-Q4_K_M.gguf"
+sha256 = "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9"
+size_bytes = 5629108704
+
+[[models]]
+id = "qwen3.5:9b-atomicchat"
+aliases = []
+artifact = "qwen35-9b-Q4_K_M.gguf"
+url = "https://huggingface.co/AtomicChat/Qwen3.5-9B-GGUF/resolve/3635572b484af90311b3e44e2d2fecb6760b46ab/qwen35-9b-Q4_K_M.gguf"
+sha256 = "257d67756177fa088cbebac83a14c9ab7067f5dccc0b5bc79c2ba24610b28266"
+size_bytes = 5629109312
+
+[[models]]
+id = "qwen3.8:27b"
+aliases = ["qwen3.8-27b", "qwen3.8:27b-q4_k_m"]
+artifact = "Qwen3.8-27B-Q4_K_M.gguf"
+url = "https://huggingface.co/ggml-org/Qwen3.8-27B-GGUF/resolve/71bc7b627595dc8a91039addd9c791ae548d6747/Qwen3.8-27B-Q4_K_M.gguf"
+sha256 = "c600de0300ae8a0eb3a6c0b8b5561b8b96f16bd2c863c2a66c42de29d391a747"
+size_bytes = 18973870528
+
+[[drafts]]
+id = "qwen3:8b-dflash"
+aliases = ["qwen3-8b-dflash"]
+target = "qwen3:8b"
+target_sha256 = "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785"
+artifact = "model.safetensors"
+url = "https://huggingface.co/z-lab/Qwen3-8B-DFlash-b16/resolve/9b41424b7109f9c5413454f481b09a82b85333f4/model.safetensors"
+sha256 = "c702878094f38ad5843e6ac40b327720b3147ffbf669a5d9ca1974865ca6c080"
+size_bytes = 2097259104
+
+[[drafts]]
+id = "qwen3.5:9b-dflash"
+aliases = ["qwen3.5-9b-dflash"]
+target = "qwen3.5:9b"
+target_sha256 = "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9"
+artifact = "model.safetensors"
+url = "https://huggingface.co/z-lab/Qwen3.5-9B-DFlash/resolve/5fc3b3d474760f18c516db87d84c37edbfd3ede6/model.safetensors"
+sha256 = "0a42274b32554f48de1faa0d42824e9c2ceda649c30ae0a731cddf410dd698c7"
+size_bytes = 2583816465
+
+[[drafts]]
+id = "qwen3.8:27b-dflash2"
+aliases = ["qwen3.8-27b-dflash2"]
+target = "qwen3.8:27b"
+target_sha256 = "c600de0300ae8a0eb3a6c0b8b5561b8b96f16bd2c863c2a66c42de29d391a747"
+artifact = "model.safetensors"
+url = "https://huggingface.co/incoai/Qwen3.8-27B-DFlash2/resolve/015e795645c74b1a0eeef3b570031fb62e769bc5/model.safetensors"
+sha256 = "67fc76d68dc5a9415511a4f394ef744d67510cd20e93b37cc2cc7d28e4bab65c"
+size_bytes = 3848817896
 
 [[models]]
 id = "llama3.2:1b"
 aliases = ["llama3.2-1b", "llama3.2:1b-q4_k_m"]
 artifact = "Llama-3.2-1B-Instruct-Q4_K_M.gguf"
-url = "https://huggingface.co/hugging-quants/Llama-3.2-1B-Instruct-Q4_K_M-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf"
+url = "https://huggingface.co/hugging-quants/Llama-3.2-1B-Instruct-Q4_K_M-GGUF/resolve/main/llama-3.2-1b-instruct-q4_k_m.gguf"
 sha256 = "1d0e9419ec4e12aef73ccf4ffd122703e94c48344a96bc7c5f0f2772c2152ce3"

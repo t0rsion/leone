@@ -1,0 +1,2 @@
+prepare: model ready at /app/models/Qwen3.8-27B-W4A16-AutoRound (+ /app/models/Qwen3.8-27B-W4A16-AutoRound-fast)
+== restore host model ownership

@@ -1,6 +1,6 @@
 [package]
 name = "leone-receipt"
-description = "Versioned runtime and quality receipts for Leone"
+description = "Versioned quality, response, and audit receipts for Leone"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,8 +11,8 @@ homepage.workspace = true
 readme.workspace = true
 
 [dependencies]
-chrono.workspace = true
 ed25519-dalek.workspace = true
+jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

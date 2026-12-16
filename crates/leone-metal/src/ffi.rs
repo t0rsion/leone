@@ -1,7 +1,12 @@
+use crate::dispatch_latency::{
+    DispatchLatencyProfile, DispatchLatencyProfileHandle, DispatchLatencyRecorder,
+};
+use crate::ops;
 use std::cell::RefCell;
 use std::ffi::{c_char, c_void, CStr};
 use std::mem::size_of;
 use std::rc::Rc;
+use std::time::Instant;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
@@ -19,6 +24,7 @@ pub(crate) const HOST_SYSTEM_PAGE_SIZE: u8 = 1 << 3;
 pub(crate) const HOST_SYSTEM_FREE_PAGES: u8 = 1 << 4;
 pub(crate) const HOST_SYSTEM_FILE_BACKED_PAGES: u8 = 1 << 5;
 pub(crate) const HOST_SYSTEM_SPECULATIVE_PAGES: u8 = 1 << 6;
+pub(crate) const HOST_SYSTEM_SWAPOUTS_PAGES: u8 = 1 << 7;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]
@@ -30,6 +36,7 @@ pub(crate) struct HostMemoryInfo {
     pub system_free_pages: u64,
     pub system_file_backed_pages: u64,
     pub system_speculative_pages: u64,
+    pub system_swapouts_pages: u64,
     pub available: u8,
 }
 
@@ -96,7 +103,25 @@ pub(crate) struct DispatchArgs {
     pub threadgroup_bytes: u32,
     pub prefill_tile_rows: u32,
     pub prefill_k_tile: u32,
+    pub hybrid_rotary_dim: u32,
+    pub hybrid_sections: [u32; 3],
+    pub hybrid_position: [f32; 3],
+    pub hybrid_device_position: u32,
+    pub draft_span_start: [u32; 2],
+    pub draft_span_rows: [u32; 2],
+    pub draft_span_offset: [u32; 2],
+    pub draft_window: u32,
+    pub draft_causal: u32,
+    pub residual: u32,
+    pub recurrent_first_row: u32,
+    pub recurrent_matrix_offset: u32,
+    pub recurrent_window_offset: u32,
+    pub recurrent_width: u32,
+    pub attention_span_count: u32,
+    pub attention_spans: [u32; 12],
 }
+
+const _: () = assert!(size_of::<DispatchArgs>() == 236);
 
 #[repr(C)]
 pub(crate) struct ContextHandle(c_void);
@@ -173,17 +198,18 @@ unsafe extern "C" {
         error: *mut c_char,
         error_length: usize,
     ) -> i32;
-    fn leone_metal_buffer_read(
+    fn leone_metal_buffer_write_tracked(
+        context: *mut ContextHandle,
         buffer: *mut BufferHandle,
-        destination: *mut c_void,
+        source: *const c_void,
         bytes: usize,
         error: *mut c_char,
         error_length: usize,
     ) -> i32;
-    fn leone_metal_buffer_copy(
-        context: *mut ContextHandle,
-        source: *mut BufferHandle,
-        destination: *mut BufferHandle,
+    fn leone_metal_buffer_read_at(
+        buffer: *mut BufferHandle,
+        offset: usize,
+        destination: *mut c_void,
         bytes: usize,
         error: *mut c_char,
         error_length: usize,
@@ -225,6 +251,7 @@ const ERROR_BYTES: usize = 1024;
 struct ContextInner {
     raw: *mut ContextHandle,
     deferred_error: RefCell<Option<String>>,
+    dispatch_latency: Rc<DispatchLatencyRecorder>,
 }
 
 #[derive(Clone)]
@@ -255,6 +282,7 @@ impl Context {
                     inner: Rc::new(ContextInner {
                         raw,
                         deferred_error: RefCell::new(None),
+                        dispatch_latency: Rc::default(),
                     }),
                 },
                 info,
@@ -320,100 +348,105 @@ impl Context {
         destination: &Buffer,
         bytes: usize,
     ) -> Result<(), String> {
-        self.synchronize()?;
-        call_status(|error| {
-            // SAFETY: Handles are owned by `Context` and `Buffer` for this call.
-            unsafe {
-                leone_metal_buffer_copy(
-                    self.inner.raw,
-                    source.raw,
-                    destination.raw,
-                    bytes,
-                    error.as_mut_ptr(),
-                    error.len(),
-                )
-            }
-        })
+        let region = CopyRegion::new(source.raw, destination.raw, 0, 0, bytes);
+        self.copy_regions_with_profile(&[region], "buffer_copy")
     }
 
     pub(crate) fn copy_regions(&self, regions: &[CopyRegion]) -> Result<(), String> {
         if regions.is_empty() {
             return Err(String::from("Metal copy region list is empty"));
         }
-        self.synchronize()?;
-        call_status(|error| {
-            // SAFETY: Every region points to a live buffer owned by the caller.
-            // The bridge reads only this immutable region array during the call.
-            unsafe {
-                leone_metal_buffer_copy_regions(
-                    self.inner.raw,
-                    regions.as_ptr(),
-                    regions.len(),
-                    error.as_mut_ptr(),
-                    error.len(),
-                )
-            }
-        })
+        self.copy_regions_with_profile(regions, "buffer_copy_regions")
     }
 
-    pub(crate) fn dispatch(
+    fn copy_regions_with_profile(&self, regions: &[CopyRegion], name: &str) -> Result<(), String> {
+        self.check_deferred_error()?;
+        self.profile_dispatch(
+            || name.to_owned(),
+            1,
+            || {
+                call_status(|error| {
+                    // SAFETY: Every region points to a live buffer owned by the caller.
+                    // The bridge reads only this immutable region array during the call.
+                    // It orders the copies with GPU work and retains encoded buffers.
+                    unsafe {
+                        leone_metal_buffer_copy_regions(
+                            self.inner.raw,
+                            regions.as_ptr(),
+                            regions.len(),
+                            error.as_mut_ptr(),
+                            error.len(),
+                        )
+                    }
+                })
+            },
+        )
+    }
+
+    pub(crate) fn dispatch<const N: usize>(
         &self,
         args: &DispatchArgs,
-        buffers: &[Option<&Buffer>],
+        buffers: &[Option<&Buffer>; N],
     ) -> Result<(), String> {
         self.check_deferred_error()?;
-        let handles = buffers
-            .iter()
-            .map(|buffer| buffer.map_or(std::ptr::null_mut(), |buffer| buffer.raw))
-            .collect::<Vec<_>>();
-        call_status(|error| {
-            // SAFETY: The handle array and arguments remain live for the call.
-            unsafe {
-                leone_metal_dispatch(
-                    self.inner.raw,
-                    args,
-                    handles.as_ptr(),
-                    handles.len(),
-                    error.as_mut_ptr(),
-                    error.len(),
-                )
-            }
-        })
+        let handles =
+            buffers.map(|buffer| buffer.map_or(std::ptr::null_mut(), |buffer| buffer.raw));
+        self.profile_dispatch(
+            || ops::name(args.op).to_owned(),
+            1,
+            || {
+                call_status(|error| {
+                    // SAFETY: The handle array and arguments remain live for the call.
+                    unsafe {
+                        leone_metal_dispatch(
+                            self.inner.raw,
+                            args,
+                            handles.as_ptr(),
+                            handles.len(),
+                            error.as_mut_ptr(),
+                            error.len(),
+                        )
+                    }
+                })
+            },
+        )
     }
 
     #[allow(dead_code)]
-    pub(crate) fn dispatch_sequence(
+    pub(crate) fn dispatch_sequence<const N: usize>(
         &self,
-        args: &[DispatchArgs],
-        buffers: &[[Option<&Buffer>; 12]],
+        args: &[DispatchArgs; N],
+        buffers: &[[Option<&Buffer>; 12]; N],
     ) -> Result<(), String> {
         self.check_deferred_error()?;
         if args.is_empty() || args.len() != buffers.len() {
             return Err("Metal dispatch sequence has mismatched commands".to_string());
         }
-        let handles = buffers
-            .iter()
-            .flat_map(|command| {
-                command
-                    .iter()
-                    .map(|buffer| buffer.map_or(std::ptr::null_mut(), |buffer| buffer.raw))
-            })
-            .collect::<Vec<_>>();
-        call_status(|error| {
-            // SAFETY: Encoding copies the arguments and binds live Metal buffers.
-            // Buffer destruction fences pending work before freeing its handle.
-            unsafe {
-                leone_metal_dispatch_sequence(
-                    self.inner.raw,
-                    args.as_ptr(),
-                    args.len(),
-                    handles.as_ptr(),
-                    12,
-                    error.as_mut_ptr(),
-                    error.len(),
-                )
-            }
-        })
+        let handles = buffers.map(|command| {
+            command.map(|buffer| buffer.map_or(std::ptr::null_mut(), |buffer| buffer.raw))
+        });
+        self.profile_dispatch(
+            || sequence_name(args),
+            N as u64,
+            || {
+                call_status(|error| {
+                    // SAFETY: Encoding copies the arguments and binds live Metal buffers.
+                    // Each nested array contains 12 contiguous handles.
+                    // Buffer destruction fences pending work before freeing its handle.
+                    unsafe {
+                        leone_metal_dispatch_sequence(
+                            self.inner.raw,
+                            args.as_ptr(),
+                            args.len(),
+                            handles.as_ptr().cast(),
+                            12,
+                            error.as_mut_ptr(),
+                            error.len(),
+                        )
+                    }
+                })
+            },
+        )
     }
 
     pub(crate) fn synchronize(&self) -> Result<(), String> {
@@ -425,6 +458,41 @@ impl Context {
         deferred.map_or(result, Err)
     }
 
+    pub(crate) fn set_dispatch_latency_profile(&self, enabled: bool) {
+        self.inner.dispatch_latency.set_enabled(enabled);
+    }
+
+    pub(crate) fn take_dispatch_latency_profile(&self) -> DispatchLatencyProfile {
+        self.inner.dispatch_latency.take()
+    }
+
+    pub(crate) fn dispatch_latency_profile_handle(&self) -> DispatchLatencyProfileHandle {
+        DispatchLatencyProfileHandle {
+            recorder: Rc::clone(&self.inner.dispatch_latency),
+        }
+    }
+
+    fn profile_dispatch(
+        &self,
+        name: impl FnOnce() -> String,
+        dispatch_count: u64,
+        encode: impl FnOnce() -> Result<(), String>,
+    ) -> Result<(), String> {
+        let recorder = &self.inner.dispatch_latency;
+        if !recorder.enabled() {
+            return encode();
+        }
+        if recorder.take_needs_drain() {
+            self.synchronize()?;
+        }
+        let started = Instant::now();
+        encode()?;
+        self.synchronize()?;
+        let nanoseconds = started.elapsed().as_nanos();
+        recorder.record(name(), dispatch_count, nanoseconds);
+        Ok(())
+    }
+
     fn check_deferred_error(&self) -> Result<(), String> {
         self.inner
             .deferred_error
@@ -432,6 +500,18 @@ impl Context {
             .clone()
             .map_or(Ok(()), Err)
     }
+}
+
+fn sequence_name(args: &[DispatchArgs]) -> String {
+    let mut name = String::from("sequence[");
+    for (index, args) in args.iter().enumerate() {
+        if index != 0 {
+            name.push_str(" + ");
+        }
+        name.push_str(ops::name(args.op));
+    }
+    name.push(']');
+    name
 }
 
 impl Drop for ContextInner {
@@ -453,6 +533,29 @@ impl Buffer {
         self.raw
     }
 
+    /// Writes a dispatch-only upload buffer after its last consuming submission.
+    ///
+    /// The buffer must not be used by blits. The bridge tracks subsequent compute
+    /// bindings, including both commands of a validation/compute sequence.
+    pub(crate) fn write_tracked(&self, bytes: &[u8]) -> Result<(), String> {
+        self.context.check_deferred_error()?;
+        call_status(|error| {
+            // SAFETY: The context owns this live buffer, and the source stays live
+            // through memcpy. The bridge waits for the buffer's last compute use
+            // before writing and records every later compute binding.
+            unsafe {
+                leone_metal_buffer_write_tracked(
+                    self.context.inner.raw,
+                    self.raw,
+                    bytes.as_ptr().cast(),
+                    bytes.len(),
+                    error.as_mut_ptr(),
+                    error.len(),
+                )
+            }
+        })
+    }
+
     pub(crate) fn write(&self, bytes: &[u8]) -> Result<(), String> {
         self.context.synchronize()?;
         call_status(|error| {
@@ -470,12 +573,22 @@ impl Buffer {
     }
 
     pub(crate) fn read(&self, bytes: &mut [u8]) -> Result<(), String> {
-        self.read_raw(bytes.as_mut_ptr().cast(), bytes.len())
+        self.read_raw_at(0, bytes.as_mut_ptr().cast(), bytes.len())
     }
 
     pub(crate) fn read_u32(&self, values: &mut [u32]) -> Result<(), String> {
         let bytes = checked_byte_count(values.len(), size_of::<u32>())?;
-        self.read_raw(values.as_mut_ptr().cast(), bytes)?;
+        self.read_raw_at(0, values.as_mut_ptr().cast(), bytes)?;
+        for value in values {
+            *value = u32::from_le(*value);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn read_u32_at(&self, offset: usize, values: &mut [u32]) -> Result<(), String> {
+        let offset = checked_byte_count(offset, size_of::<u32>())?;
+        let bytes = checked_byte_count(values.len(), size_of::<u32>())?;
+        self.read_raw_at(offset, values.as_mut_ptr().cast(), bytes)?;
         for value in values {
             *value = u32::from_le(*value);
         }
@@ -484,7 +597,7 @@ impl Buffer {
 
     pub(crate) fn read_f16(&self, values: &mut [u16]) -> Result<(), String> {
         let bytes = checked_byte_count(values.len(), size_of::<u16>())?;
-        self.read_raw(values.as_mut_ptr().cast(), bytes)?;
+        self.read_raw_at(0, values.as_mut_ptr().cast(), bytes)?;
         for value in values {
             *value = u16::from_le(*value);
         }
@@ -493,22 +606,28 @@ impl Buffer {
 
     pub(crate) fn read_f32(&self, values: &mut [f32]) -> Result<(), String> {
         let bytes = checked_byte_count(values.len(), size_of::<f32>())?;
-        self.read_raw(values.as_mut_ptr().cast(), bytes)?;
+        self.read_raw_at(0, values.as_mut_ptr().cast(), bytes)?;
         for value in values {
             *value = f32::from_bits(u32::from_le(value.to_bits()));
         }
         Ok(())
     }
 
-    fn read_raw(&self, destination: *mut c_void, bytes: usize) -> Result<(), String> {
+    fn read_raw_at(
+        &self,
+        offset: usize,
+        destination: *mut c_void,
+        bytes: usize,
+    ) -> Result<(), String> {
         self.context.synchronize()?;
         call_status(|error| {
             // SAFETY: The pointer comes from a live mutable slice, and `bytes`
             // is that slice's exact byte length. Typed callers use scalar types
             // for which every bit pattern is valid.
             unsafe {
-                leone_metal_buffer_read(
+                leone_metal_buffer_read_at(
                     self.raw,
+                    offset,
                     destination,
                     bytes,
                     error.as_mut_ptr(),
@@ -578,7 +697,7 @@ mod submission_tests {
 
     fn increment_args() -> DispatchArgs {
         DispatchArgs {
-            op: 20,
+            op: ops::OP_INCREMENT,
             threads: 1,
             ..DispatchArgs::default()
         }

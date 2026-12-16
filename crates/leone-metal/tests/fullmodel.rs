@@ -1,23 +1,23 @@
 #![cfg(target_os = "macos")]
 
+mod oracle_support;
+
 use leone::{
-    Backend, DecodeExecution, GenerateOptions, GenerationResult, GenerationSession, LogitCapture,
-    PrefillMethod, PrefillNumerics, PrefillProgress, Runtime, SessionReuseClass,
+    Backend, BatchSession, DecodeExecution, GenerateOptions, GenerationResult, GenerationSession,
+    LogitCapture, PrefillMethod, PrefillNumerics, PrefillProgress, Runtime, SessionReuseClass,
 };
 use leone_metal::MetalBackend;
-use serde::Deserialize;
-use sha2::{Digest, Sha256};
+use oracle_support::{complete_prefill, file_sha256, pinned_model_sha256};
 use std::error::Error;
-use std::fs::File;
-use std::io::{self, Read};
+use std::io;
 use std::num::NonZeroUsize;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 type TestResult<T = ()> = Result<T, Box<dyn Error>>;
+type PairedSessionTranscripts = ([GenerationSession<MetalBackend>; 2], [Vec<u32>; 2]);
 
 const QWEN_MODEL: &str = "Qwen3-8B-Q4_K_M.gguf";
 const LLAMA_MODEL: &str = "Llama-3.2-1B-Instruct-Q4_K_M.gguf";
-const COMPATIBILITY_JSON: &str = include_str!("../../../packaging/compatibility.json");
 const PREFIX_TOKENS: usize = 384;
 const SUFFIX_TOKENS: usize = 129;
 const CHUNK_TOKENS: usize = 128;
@@ -46,6 +46,110 @@ fn qwen_metal_warm_prefill_session_lifecycle() -> TestResult {
 #[ignore = "requires LEONE_METAL_MODEL=Llama-3.2-1B-Instruct-Q4_K_M.gguf and an Apple GPU"]
 fn llama_metal_warm_prefill_session_lifecycle() -> TestResult {
     run_warm_prefill_lifecycle(LLAMA_MODEL, "llama")
+}
+
+#[test]
+#[ignore = "requires LEONE_METAL_MODEL=Llama-3.2-1B-Instruct-Q4_K_M.gguf and an Apple GPU"]
+fn llama_metal_research_greedy_batch_matches_isolated_eager_decode() -> TestResult {
+    let mut runtime = load_llama_research_runtime()?;
+    let mut options = GenerateOptions::greedy(1);
+    options.decode_execution = DecodeExecution::Eager;
+    options.prefill_chunk_tokens = 4;
+    let (mut sessions, mut transcripts) = begin_llama_batch_sessions(&mut runtime, &options)?;
+    let mut isolated = [
+        runtime.fork_session(&sessions[0])?,
+        runtime.fork_session(&sessions[1])?,
+    ];
+    for _ in 0..2 {
+        compare_llama_batch_step(
+            &mut runtime,
+            &mut sessions,
+            &mut isolated,
+            &mut transcripts,
+            &options,
+        )?;
+    }
+    for session in sessions.iter_mut().chain(isolated.iter_mut()) {
+        runtime.discard_session(session)?;
+    }
+    Ok(())
+}
+
+fn load_llama_research_runtime() -> TestResult<Runtime<MetalBackend>> {
+    let model = model_path(LLAMA_MODEL)?;
+    assert_eq!(
+        Some(file_sha256(&model)?.as_str()),
+        pinned_model_sha256("llama")
+    );
+    let mut backend = MetalBackend::new()?;
+    backend.set_research_batch_size();
+    Ok(Runtime::load(backend, model)?)
+}
+
+fn begin_llama_batch_sessions(
+    runtime: &mut Runtime<MetalBackend>,
+    options: &GenerateOptions,
+) -> TestResult<PairedSessionTranscripts> {
+    let prompts = [
+        "The capital of France is",
+        "List two ways a scheduler can let a decoding session advance while another request runs prefill.",
+    ];
+    let mut transcripts = [
+        runtime.model().tokenizer().encode(prompts[0])?,
+        runtime.model().tokenizer().encode(prompts[1])?,
+    ];
+    assert_ne!(transcripts[0].len(), transcripts[1].len());
+    let mut sessions = [GenerationSession::new(), GenerationSession::new()];
+    for (session, transcript) in sessions.iter_mut().zip(&mut transcripts) {
+        let first = runtime.generate_session_tokens(
+            session,
+            transcript,
+            options.clone(),
+            |_| Ok(()),
+            || false,
+        )?;
+        assert_eq!(first.tokens.len(), 1);
+        transcript.extend(first.tokens);
+    }
+    Ok((sessions, transcripts))
+}
+
+fn compare_llama_batch_step(
+    runtime: &mut Runtime<MetalBackend>,
+    sessions: &mut [GenerationSession<MetalBackend>; 2],
+    isolated: &mut [GenerationSession<MetalBackend>; 2],
+    transcripts: &mut [Vec<u32>; 2],
+    options: &GenerateOptions,
+) -> TestResult {
+    let [left, right] = sessions;
+    let mut batch = [
+        BatchSession {
+            session: left,
+            transcript: &transcripts[0],
+            options,
+        },
+        BatchSession {
+            session: right,
+            transcript: &transcripts[1],
+            options,
+        },
+    ];
+    let tokens = runtime.generate_session_batch_token(&mut batch)?;
+    assert_eq!(tokens.len(), 2);
+    for (index, token) in tokens.iter().enumerate() {
+        let expected = runtime.generate_session_tokens(
+            &mut isolated[index],
+            &transcripts[index],
+            options.clone(),
+            |_| Ok(()),
+            || false,
+        )?;
+        assert_eq!(expected.tokens, [token.id], "batch row {index}");
+    }
+    for (transcript, token) in transcripts.iter_mut().zip(tokens) {
+        transcript.push(token.id);
+    }
+    Ok(())
 }
 
 fn run_warm_prefill(expected_model: &str, expected_architecture: &str) -> TestResult {
@@ -109,9 +213,13 @@ fn load_warm_model(
     expected_architecture: &str,
 ) -> TestResult<(Runtime<MetalBackend>, Vec<u32>, Vec<u32>)> {
     let model = model_path(expected_model)?;
-    let digest = model_sha256(&model)?;
-    assert_eq!(digest, gated_model_sha256(expected_architecture)?);
+    assert_eq!(
+        Some(file_sha256(&model)?.as_str()),
+        pinned_model_sha256(expected_architecture)
+    );
     let runtime = Runtime::load(MetalBackend::new()?, &model)?;
+    assert_eq!(runtime.backend().max_batch_size().get(), 1);
+    assert!(!runtime.backend().verify_supported());
     assert_eq!(
         runtime.model().config().architecture.name(),
         expected_architecture
@@ -231,28 +339,6 @@ fn lifecycle_options(vocab_size: usize) -> TestResult<GenerateOptions> {
 fn kv_cardinality(runtime: &Runtime<MetalBackend>, positions: usize) -> usize {
     let config = runtime.model().config();
     2 * config.n_layer * config.n_head_kv * config.head_dim * positions
-}
-
-fn complete_prefill(
-    runtime: &mut Runtime<MetalBackend>,
-    session: &mut GenerationSession<MetalBackend>,
-    prompt: &[u32],
-    options: GenerateOptions,
-) -> TestResult {
-    let mut pending = runtime.begin_prefill(session, prompt, options)?;
-    loop {
-        let budget = pending.minimum_budget();
-        match runtime.advance_prefill(pending, budget, || false)? {
-            PrefillProgress::Pending(next) => pending = next,
-            PrefillProgress::Ready(ready) => {
-                runtime.finish_prefill(ready, session)?;
-                return Ok(());
-            }
-            PrefillProgress::Cancelled(_) => {
-                return Err(io::Error::other("prefill was cancelled").into());
-            }
-        }
-    }
 }
 
 fn continue_session(
@@ -443,41 +529,6 @@ fn model_path(expected_model: &str) -> TestResult<PathBuf> {
         );
     }
     Ok(path)
-}
-
-fn model_sha256(path: &Path) -> TestResult<String> {
-    let mut file = File::open(path)?;
-    let mut digest = Sha256::new();
-    let mut buffer = [0_u8; 1024 * 1024];
-    loop {
-        let read = file.read(&mut buffer)?;
-        if read == 0 {
-            break;
-        }
-        digest.update(&buffer[..read]);
-    }
-    Ok(format!("{:x}", digest.finalize()))
-}
-
-#[derive(Deserialize)]
-struct CompatibilityManifest {
-    quality_gated_models: Vec<QualityGatedModel>,
-}
-
-#[derive(Deserialize)]
-struct QualityGatedModel {
-    architecture: String,
-    model_sha256: String,
-}
-
-fn gated_model_sha256(architecture: &str) -> TestResult<String> {
-    let manifest: CompatibilityManifest = serde_json::from_str(COMPATIBILITY_JSON)?;
-    manifest
-        .quality_gated_models
-        .into_iter()
-        .find(|model| model.architecture == architecture)
-        .map(|model| model.model_sha256)
-        .ok_or_else(|| io::Error::other(format!("no gated {architecture} model")).into())
 }
 
 fn assert_bitwise_zero(comparison: leone::PrefillBitwiseComparison, expected: usize, label: &str) {

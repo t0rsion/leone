@@ -1,0 +1,194 @@
+{
+  "schema_version": "leone.peer-runtime.v1",
+  "receipt_id": "uzu-stock-20261011T031846Z-17343",
+  "quality_receipt_id": "uzu-stock-20261011T031846Z-17343-quality",
+  "created_utc": "2026-10-11T03:19:41.978432+00:00",
+  "status": "failed",
+  "failure": "nonzero_exit",
+  "engine": "stock Uzu",
+  "engine_revision": "8d01581474760bd1fc7f4a547ff1d02f7dada437",
+  "model_repository": "trymirai/Qwen3.5-9B-M",
+  "model_revision": "c7be6b81cf077f6b430b332bfad90adf35afa943",
+  "task_sha256": "bed9b73b4486b93c8bab139ac0f516d19b726d6c046f0751876ebb1eb43276ae",
+  "plan_sha256_at_start": "57144d4962dc26ef0cff806cf239f7fe0183b01a523eb97325a4234eab00dc04",
+  "plan_sha256_after": "57144d4962dc26ef0cff806cf239f7fe0183b01a523eb97325a4234eab00dc04",
+  "runner_sha256_at_start": "0e0d144a700e3e814f772f158d9b9bd6c3b4b16c570b5791d5504a35d7d49f2c",
+  "runner_sha256_after": "0e0d144a700e3e814f772f158d9b9bd6c3b4b16c570b5791d5504a35d7d49f2c",
+  "peer_evidence_sha256_at_start": "a0f9f1ac14b0da29fcd2b141a057ef5e16e8a96d70145de48a116491ac5f3033",
+  "peer_evidence_sha256_after": "a0f9f1ac14b0da29fcd2b141a057ef5e16e8a96d70145de48a116491ac5f3033",
+  "device": {
+    "architecture": "arm64",
+    "os_version": "27.0",
+    "os_build": "26A428",
+    "cpu_brand": "Apple M4",
+    "physical_memory_bytes": 17179869184,
+    "metal_device_name": null
+  },
+  "build_receipt": "build.json",
+  "build_receipt_sha256": "a91e9d300f29bcab11924676352e8490913e5a2e3c51c4ee33f5de4bee736054",
+  "identity_before": {
+    "source": {
+      "revision": "8d01581474760bd1fc7f4a547ff1d02f7dada437",
+      "source_files": {
+        "crates/legacy/cli/src/bench/mod.rs": {
+          "size_bytes": 3978,
+          "sha256": "47d78877e756229fad9302031130e0d05799ac3726e9f6b9e834fe87f1c0de50",
+          "verification": "full_file_local"
+        },
+        "crates/legacy/cli/src/bench/model.rs": {
+          "size_bytes": 3507,
+          "sha256": "7c9f9c767af321e86d9ad7c2d602110800d6e63e8ef44d28d5349d890151ec55",
+          "verification": "full_file_local"
+        },
+        "crates/legacy/cli/src/bench/runner.rs": {
+          "size_bytes": 7437,
+          "sha256": "138841ee433815fae182c7437748dd68f0338d55f8169b2c70617fc488ab2278",
+          "verification": "full_file_local"
+        },
+        "crates/uzu-engine/src/speculators/dflash_tfm.rs": {
+          "size_bytes": 15456,
+          "sha256": "be93c96f3cd0b21cfbd5f207b1951c820f0b375edc856ae7cd0c6d527fd57ddb",
+          "verification": "full_file_local"
+        },
+        "rust-toolchain.toml": {
+          "size_bytes": 405,
+          "sha256": "3824f61152b4deea1e76a8000709a94406a21b5d35542883c1ebaad67230e71d",
+          "verification": "full_file_local"
+        }
+      },
+      "cargo_lock_sha256": "52bad8b11c1549784f62f8875a3c040907a4724d4946a53a09ccaaf5f99e0ae0"
+    },
+    "model": {
+      "config.json": {
+        "size_bytes": 74519,
+        "sha256": "e1693f8baff5ae4b86b64cf8beaa3b8d01dcf92caf18eb4525ea6383b657e4d5",
+        "verification": "full_file_local"
+      },
+      "model.safetensors": {
+        "size_bytes": 5189121136,
+        "sha256": "eb286a083fea0e01af939f618043f938cc4650ba9d77a44a462ed4d465e19985",
+        "verification": "full_file_local"
+      },
+      "speculator/config.json": {
+        "size_bytes": 16958,
+        "sha256": "366d09570f1905c02901435f525726c375a96f8edf61a2cf1dd533d2d53aa2ae",
+        "verification": "full_file_local"
+      },
+      "speculator/model.safetensors": {
+        "size_bytes": 755228072,
+        "sha256": "7bf2f687c01faa67fad46858102bce5a52fd10e88abc8e3a85741c64c4d9f454",
+        "verification": "full_file_local"
+      },
+      "speculator/shapes.json": {
+        "size_bytes": 959,
+        "sha256": "6797422a8ea193baae615bff23543133fe8e4d06c2a79e0ddc6b21e42ddb93fb",
+        "verification": "full_file_local"
+      },
+      "tokenizer.json": {
+        "size_bytes": 19989343,
+        "sha256": "87a7830d63fcf43bf241c3c5242e96e62dd3fdc29224ca26fed8ea333db72de4",
+        "verification": "full_file_local"
+      }
+    },
+    "binary_sha256": "21a92532be9fed0dc1391ed2669f0f0dcc2997625599ba4c0eae8c7fa3cbeb67",
+    "task_sha256": "bed9b73b4486b93c8bab139ac0f516d19b726d6c046f0751876ebb1eb43276ae",
+    "plan_sha256": "57144d4962dc26ef0cff806cf239f7fe0183b01a523eb97325a4234eab00dc04",
+    "runner_sha256": "0e0d144a700e3e814f772f158d9b9bd6c3b4b16c570b5791d5504a35d7d49f2c",
+    "peer_evidence_sha256": "a0f9f1ac14b0da29fcd2b141a057ef5e16e8a96d70145de48a116491ac5f3033",
+    "rustc": "rustc 1.101.0-nightly (ea137335b 2026-10-05)\nbinary: rustc\ncommit-hash: ea137335b78829b4514bf1b4c16302f74fab8581\ncommit-date: 2026-10-05\nhost: aarch64-apple-darwin\nrelease: 1.101.0-nightly\nLLVM version: 23.1.3",
+    "cargo": "cargo 1.101.0-nightly (f3865b2a4 2026-09-29)",
+    "cmake": "cmake version 3.31.10\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake)."
+  },
+  "identity_after": {
+    "source": {
+      "revision": "8d01581474760bd1fc7f4a547ff1d02f7dada437",
+      "source_files": {
+        "crates/legacy/cli/src/bench/mod.rs": {
+          "size_bytes": 3978,
+          "sha256": "47d78877e756229fad9302031130e0d05799ac3726e9f6b9e834fe87f1c0de50",
+          "verification": "full_file_local"
+        },
+        "crates/legacy/cli/src/bench/model.rs": {
+          "size_bytes": 3507,
+          "sha256": "7c9f9c767af321e86d9ad7c2d602110800d6e63e8ef44d28d5349d890151ec55",
+          "verification": "full_file_local"
+        },
+        "crates/legacy/cli/src/bench/runner.rs": {
+          "size_bytes": 7437,
+          "sha256": "138841ee433815fae182c7437748dd68f0338d55f8169b2c70617fc488ab2278",
+          "verification": "full_file_local"
+        },
+        "crates/uzu-engine/src/speculators/dflash_tfm.rs": {
+          "size_bytes": 15456,
+          "sha256": "be93c96f3cd0b21cfbd5f207b1951c820f0b375edc856ae7cd0c6d527fd57ddb",
+          "verification": "full_file_local"
+        },
+        "rust-toolchain.toml": {
+          "size_bytes": 405,
+          "sha256": "3824f61152b4deea1e76a8000709a94406a21b5d35542883c1ebaad67230e71d",
+          "verification": "full_file_local"
+        }
+      },
+      "cargo_lock_sha256": "52bad8b11c1549784f62f8875a3c040907a4724d4946a53a09ccaaf5f99e0ae0"
+    },
+    "model": {
+      "config.json": {
+        "size_bytes": 74519,
+        "sha256": "e1693f8baff5ae4b86b64cf8beaa3b8d01dcf92caf18eb4525ea6383b657e4d5",
+        "verification": "full_file_local"
+      },
+      "model.safetensors": {
+        "size_bytes": 5189121136,
+        "sha256": "eb286a083fea0e01af939f618043f938cc4650ba9d77a44a462ed4d465e19985",
+        "verification": "full_file_local"
+      },
+      "speculator/config.json": {
+        "size_bytes": 16958,
+        "sha256": "366d09570f1905c02901435f525726c375a96f8edf61a2cf1dd533d2d53aa2ae",
+        "verification": "full_file_local"
+      },
+      "speculator/model.safetensors": {
+        "size_bytes": 755228072,
+        "sha256": "7bf2f687c01faa67fad46858102bce5a52fd10e88abc8e3a85741c64c4d9f454",
+        "verification": "full_file_local"
+      },
+      "speculator/shapes.json": {
+        "size_bytes": 959,
+        "sha256": "6797422a8ea193baae615bff23543133fe8e4d06c2a79e0ddc6b21e42ddb93fb",
+        "verification": "full_file_local"
+      },
+      "tokenizer.json": {
+        "size_bytes": 19989343,
+        "sha256": "87a7830d63fcf43bf241c3c5242e96e62dd3fdc29224ca26fed8ea333db72de4",
+        "verification": "full_file_local"
+      }
+    },
+    "binary_sha256": "21a92532be9fed0dc1391ed2669f0f0dcc2997625599ba4c0eae8c7fa3cbeb67",
+    "task_sha256": "bed9b73b4486b93c8bab139ac0f516d19b726d6c046f0751876ebb1eb43276ae",
+    "plan_sha256": "57144d4962dc26ef0cff806cf239f7fe0183b01a523eb97325a4234eab00dc04",
+    "runner_sha256": "0e0d144a700e3e814f772f158d9b9bd6c3b4b16c570b5791d5504a35d7d49f2c",
+    "peer_evidence_sha256": "a0f9f1ac14b0da29fcd2b141a057ef5e16e8a96d70145de48a116491ac5f3033",
+    "rustc": "rustc 1.101.0-nightly (ea137335b 2026-10-05)\nbinary: rustc\ncommit-hash: ea137335b78829b4514bf1b4c16302f74fab8581\ncommit-date: 2026-10-05\nhost: aarch64-apple-darwin\nrelease: 1.101.0-nightly\nLLVM version: 23.1.3",
+    "cargo": "cargo 1.101.0-nightly (f3865b2a4 2026-09-29)",
+    "cmake": "cmake version 3.31.10\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake)."
+  },
+  "native_result_sha256": null,
+  "bench_stdout_sha256": "6135aed56c6c6d2d8e19b9bc950570bc4b251bac30826c529e56ab2c06e404f4",
+  "bench_stderr_sha256": "a254e2181c60fe244f15614d8f369d1f999c5e8f6948db4250394b1d2b825459",
+  "diagnostic_logs": "absolute local paths redacted; native-result.json remains raw",
+  "benchmark_command": "built-cli bench VERIFIED_MODEL PINNED_TASK NATIVE_RESULT",
+  "runs": null,
+  "rate_numerators": {
+    "prefill": "tokens_count_input",
+    "decode": "decode_steps"
+  },
+  "tokens_emitted": null,
+  "bytes_per_token_by_class": null,
+  "roofline_eta": null,
+  "traffic_scope": "Tensor-class bytes and calibrated bandwidth were not measured.",
+  "memory_scope": "Uzu session peak_memory_usage; physical process peak not measured",
+  "power_scope": "Uzu native input_energy and output_energy when present; external meter not measured",
+  "clocks": null,
+  "speculator_status": "pending_native_probe",
+  "bench_data_type_limit": "The pinned Uzu bench runner hardcodes BenchResult.data_type to BF16. This field does not describe the mixed and quantized model.safetensors payload."
+}

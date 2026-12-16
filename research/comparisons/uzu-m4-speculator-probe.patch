@@ -1,0 +1,29 @@
+diff --git a/crates/uzu-engine/unit/speculators/dflash_tfm_test.rs b/crates/uzu-engine/unit/speculators/dflash_tfm_test.rs
+index 835e130..2f76433 100644
+--- a/crates/uzu-engine/unit/speculators/dflash_tfm_test.rs
++++ b/crates/uzu-engine/unit/speculators/dflash_tfm_test.rs
+@@ -52,3 +52,24 @@ fn weaver_shape_prune_sigma_round_trips() {
+         assert_eq!(serde_json::from_str::<DFlashTfmTreeShape>(&json).unwrap(), shape, "{json}");
+     }
+ }
++
++#[cfg(target_os = "macos")]
++#[uzu_test]
++#[ignore]
++fn pinned_m4_shape_disables_stock_speculator() {
++    use std::path::Path;
++
++    use crate::backends::{
++        common::Context,
++        metal::{Metal, MetalContext},
++    };
++
++    let path = std::env::var("LEONE_UZU_SPECULATOR_DIR").expect("pinned speculator directory");
++    let context = MetalContext::new().expect("Metal context");
++    let device = context.device_name().expect("Metal device name").to_owned();
++    assert_eq!(device, "Apple M4");
++    let speculator =
++        super::DFlashTfmSpeculator::<Metal>::new(Path::new(&path), context).expect("stock speculator load result");
++    assert!(speculator.is_none(), "stock M4 speculator must be disabled");
++    println!("device={device}; stock_speculator=disabled");
++}

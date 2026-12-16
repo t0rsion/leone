@@ -55,3 +55,4 @@ run_differential() {
 run_differential random_blocks_match_llama_cpp
 run_differential isolated_q_k_byte_codes_match_llama_cpp
 run_differential every_q_k_logical_field_code_matches_llama_cpp
+run_differential every_q8_zero_signed_code_and_scale_edge_matches_llama_cpp

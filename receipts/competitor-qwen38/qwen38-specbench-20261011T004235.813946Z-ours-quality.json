@@ -1,0 +1,14 @@
+{
+  "bf16_oracle_sha256": null,
+  "corpus_sha256": null,
+  "created_utc": "2026-10-11T00:48:38.548707Z",
+  "kld_definition": null,
+  "model_sha256": "37cb1507aca20b442a35f4d7833b950e0507767cf766e7140e81fad4faf43d7f",
+  "oracle": null,
+  "reason": "No independent BF16 quality oracle was run for this container.",
+  "receipt_id": "qwen38-specbench-20261011T004235.813946Z-ours-quality",
+  "runtime_receipt_id": "qwen38-specbench-20261011T004235.813946Z-ours",
+  "sample_count": null,
+  "schema_version": "leone.experimental.external-quality.v1",
+  "status": "unverified"
+}

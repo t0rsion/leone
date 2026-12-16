@@ -1,10 +1,14 @@
+#[path = "../../leone/tests/support/constant_attention.rs"]
+mod constant_attention;
+mod support;
 use half::f16;
 use leone::{
-    AttentionShape, Backend, BufferLayout, BufferSnapshot, KvReadSpan, KvReadView, KvWriteSpan,
-    Position, PrefillPlan, RopePairing, VectorShape,
+    AttentionShape, Backend, BufferLayout, BufferSnapshot, BufferStorage, KvReadSpan, KvReadView,
+    KvWriteSpan, Position, PrefillPlan, RopePairing, VectorShape,
 };
 use leone_cuda::{CudaBackend, CudaBuffer};
 use std::error::Error;
+use support::{f32_bytes, snapshot_f32, upload_f32};
 
 type TestResult<T = ()> = Result<T, Box<dyn Error>>;
 
@@ -101,6 +105,14 @@ const THETA: f32 = 10_000.0;
 const HEAD_DIMS: [usize; 3] = [32, 64, 128];
 const Q8_BLOCK_ELEMENTS: usize = 32;
 const Q8_BLOCK_BYTES: usize = 34;
+
+#[test]
+#[ignore = "requires an SM89 CUDA GPU"]
+fn long_uniform_attention_preserves_constant_values() -> TestResult {
+    let mut backend = CudaBackend::new(0)?;
+    constant_attention::check_long_uniform_attention(&mut backend)?;
+    Ok(())
+}
 
 #[test]
 #[ignore = "requires an SM89 CUDA GPU"]
@@ -315,7 +327,7 @@ fn run_invalid_position_attention(
     assert!(matches!(
         error,
         leone::BackendError::PositionOutOfBounds {
-            position: 33,
+            position: 32,
             max_context: 32,
         }
     ));
@@ -353,17 +365,27 @@ fn invalid_position_buffer_value(
 #[test]
 #[ignore = "requires an SM89 CUDA GPU"]
 fn fused_f16_span_verifier_matches_fp64_qk_rope_and_attention_oracles() -> TestResult {
+    check_fused_span_verifier(BufferStorage::F16)
+}
+
+#[test]
+#[ignore = "requires an SM89 CUDA GPU"]
+fn fused_f32_span_verifier_matches_fp64_qk_rope_and_attention_oracles() -> TestResult {
+    check_fused_span_verifier(BufferStorage::F32)
+}
+
+fn check_fused_span_verifier(storage: BufferStorage) -> TestResult {
     for head_dim in HEAD_DIMS {
-        let mut case = build_fused_case(head_dim)?;
+        let mut case = build_fused_case(head_dim, storage)?;
         check_fused_qk(&mut case)?;
-        check_fused_cache(&mut case)?;
+        check_fused_cache(&mut case, storage)?;
         check_fused_attention(&mut case)?;
         reject_wrong_qk_shape(&mut case)?;
     }
     Ok(())
 }
 
-fn build_fused_case(head_dim: usize) -> TestResult<FusedCase> {
+fn build_fused_case(head_dim: usize, storage: BufferStorage) -> TestResult<FusedCase> {
     let (shape, query_shape, key_shape) = fused_shapes(head_dim)?;
     let start_position = 2;
     let positions = 4;
@@ -375,14 +397,33 @@ fn build_fused_case(head_dim: usize) -> TestResult<FusedCase> {
         start_position,
     );
     let expected_key = rms_rope_rows(&inputs.key, &inputs.key_weight, key_shape, start_position);
-    let expected_key_cache = fused_cache_values(&expected_key, key_shape, start_position, shape);
-    let expected_value_cache =
+    let mut expected_key_cache =
+        fused_cache_values(&expected_key, key_shape, start_position, shape);
+    let mut expected_value_cache =
         fused_cache_values_f32(&inputs.value, key_shape, start_position, shape);
+    let cache_layout = match storage {
+        BufferStorage::F16 => {
+            for value in expected_key_cache
+                .iter_mut()
+                .chain(&mut expected_value_cache)
+            {
+                *value = f16::from_f32(*value).to_f32();
+            }
+            BufferLayout::f16(cache_elements(shape))?
+        }
+        BufferStorage::F32 => BufferLayout::f32(cache_elements(shape))?,
+        _ => unreachable!("verifier cases use FP16 or FP32"),
+    };
     let mut backend = CudaBackend::new(0)?;
     backend.configure_rope(shape.head_dim(), THETA, None, RopePairing::HalfSplit)?;
     let input_buffers = upload_fused_inputs(&mut backend, &inputs)?;
-    let output_buffers =
-        allocate_fused_outputs(&mut backend, shape, query_shape, key_shape, positions)?;
+    let output_buffers = allocate_fused_outputs(
+        &mut backend,
+        cache_layout,
+        query_shape,
+        key_shape,
+        positions,
+    )?;
     let mut case = FusedCase {
         backend,
         shape,
@@ -446,7 +487,7 @@ fn upload_fused_inputs(
 
 fn allocate_fused_outputs(
     backend: &mut CudaBackend,
-    shape: AttentionShape,
+    cache_layout: BufferLayout,
     query_shape: VectorShape,
     key_shape: VectorShape,
     positions: usize,
@@ -459,7 +500,6 @@ fn allocate_fused_outputs(
         backend,
         BufferLayout::f32(vector_elements(key_shape) * positions)?,
     )?;
-    let cache_layout = BufferLayout::f16(cache_elements(shape))?;
     let key_cache = zero_buffer(backend, cache_layout)?;
     let value_cache = zero_buffer(backend, cache_layout)?;
     Ok((query_output, key_output, key_cache, value_cache))
@@ -512,23 +552,38 @@ fn check_fused_qk(case: &mut FusedCase) -> TestResult {
     Ok(())
 }
 
-fn check_fused_cache(case: &mut FusedCase) -> TestResult {
-    let actual_key = f16_bytes_values(&download_bytes(&mut case.backend, &case.key_cache)?);
+fn check_fused_cache(case: &mut FusedCase, storage: BufferStorage) -> TestResult {
+    let (actual_key, expected_value, absolute, relative) = match storage {
+        BufferStorage::F16 => (
+            f16_bytes_values(&download_bytes(&mut case.backend, &case.key_cache)?),
+            f16_cache_bytes(&case.expected_value_cache, case.shape),
+            2e-3,
+            2e-3,
+        ),
+        BufferStorage::F32 => (
+            snapshot_f32(&mut case.backend, &case.key_cache)?,
+            f32_bytes(&case.expected_value_cache),
+            5e-5,
+            3e-4,
+        ),
+        _ => unreachable!("verifier cases use FP16 or FP32"),
+    };
     let expected_key = case
         .expected_key_cache
         .iter()
-        .map(|value| f64::from(f16::from_f32(*value).to_f32()))
+        .copied()
+        .map(f64::from)
         .collect::<Vec<_>>();
     assert_close(
         "fused verifier key cache",
         &actual_key,
         &expected_key,
-        2e-3,
-        2e-3,
+        absolute,
+        relative,
     );
     assert_eq!(
         case.backend.download_buffer(&case.value_cache)?.bytes(),
-        f16_cache_bytes(&case.expected_value_cache, case.shape),
+        expected_value,
         "fused verifier value cache"
     );
     Ok(())
@@ -557,12 +612,10 @@ fn check_fused_attention(case: &mut FusedCase) -> TestResult {
     case.backend.synchronize()?;
     let actual = snapshot_f32(&mut case.backend, &output)?;
     let expected_query = expected_query_as_f32(&case.expected_query);
-    let keys = logical_f16_values(&case.expected_key_cache, case.shape);
-    let values = logical_f16_values(&case.expected_value_cache, case.shape);
     let expected = causal_oracle(
         &expected_query,
-        &keys,
-        &values,
+        &case.expected_key_cache,
+        &case.expected_value_cache,
         case.shape,
         case.start_position,
         case.positions,
@@ -1071,14 +1124,6 @@ fn fused_cache_values_f32(
     fused_cache_values(&rows, row_shape, start_position, shape)
 }
 
-fn logical_f16_values(values: &[f32], shape: AttentionShape) -> Vec<f32> {
-    values
-        .iter()
-        .map(|value| f16::from_f32(*value).to_f32())
-        .take(cache_elements(shape))
-        .collect()
-}
-
 fn f16_bytes_values(bytes: &[u8]) -> Vec<f32> {
     bytes
         .chunks_exact(2)
@@ -1235,10 +1280,6 @@ fn zero_buffer(backend: &mut CudaBackend, layout: BufferLayout) -> TestResult<Cu
     Ok(backend.restore_buffer(&BufferSnapshot::new(layout, vec![0_u8; layout.bytes()])?)?)
 }
 
-fn upload_f32(backend: &mut CudaBackend, values: &[f32]) -> TestResult<CudaBuffer> {
-    Ok(backend.upload(BufferLayout::f32(values.len())?, &f32_bytes(values))?)
-}
-
 fn zero_f32(backend: &mut CudaBackend, elements: usize) -> TestResult<CudaBuffer> {
     zero_buffer(backend, BufferLayout::f32(elements)?)
 }
@@ -1249,22 +1290,6 @@ fn write_f16_row(destination: &mut [u8], values: &[f32]) {
         destination[start..start + 2]
             .copy_from_slice(&f16::from_f32(*value).to_bits().to_le_bytes());
     }
-}
-
-fn f32_bytes(values: &[f32]) -> Vec<u8> {
-    values
-        .iter()
-        .flat_map(|value| value.to_le_bytes())
-        .collect()
-}
-
-fn snapshot_f32(backend: &mut CudaBackend, buffer: &CudaBuffer) -> TestResult<Vec<f32>> {
-    Ok(backend
-        .download_buffer(buffer)?
-        .bytes()
-        .chunks_exact(4)
-        .map(|bytes| f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
-        .collect())
 }
 
 fn download_bytes(backend: &mut CudaBackend, buffer: &CudaBuffer) -> TestResult<Vec<u8>> {

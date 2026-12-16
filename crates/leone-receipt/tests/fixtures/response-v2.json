@@ -1,0 +1,47 @@
+{
+  "claim": {
+    "schema_version": 2,
+    "receipt_id": "00000000-0000-0000-0000-000000000000",
+    "created_utc": "2026-09-01T00:00:00Z",
+    "engine_version": "fixture",
+    "model_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "request_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "prompt_tokens_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "response_tokens_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "transcript_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "seed": 0,
+    "prompt_tokens": 1,
+    "generated_tokens": 2,
+    "finish_reason": "length",
+    "cancelled": false,
+    "session": {
+      "session_id": "fixture",
+      "reuse_class": "cold",
+      "cached_tokens": 0,
+      "reused_tokens": 0,
+      "replayed_tokens": 0,
+      "computed_tokens": 1
+    },
+    "prefill": {
+      "wall_ns": 1,
+      "quanta": 1,
+      "computed_tokens": 1,
+      "clock": "monotonic"
+    },
+    "sampler_definition": "leone-sampler-2",
+    "branch_group": {
+      "group_id": "completion-fixture",
+      "parent_session": "parent",
+      "choice": 0,
+      "choices": 2
+    },
+    "audit": {
+      "digest_definition": "sha256-tree-4k-1",
+      "digest_count": 2,
+      "logit_digests_sha256": "f818afd37a6dc3bc92fb44731011277006db4efa6e9023cd7468c02335d22a4d",
+      "execution_record_sha256": "04e3d60fc8b68708512ebcf16e5a22270b36ac90039a88e344bcd682dbe4ca12"
+    }
+  },
+  "public_key_ed25519": "ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c",
+  "signature_ed25519": "ce754888e92e72083b7dfad40159a1a2497a0f5a427888bfc9e67c3bc77018118840896efa45c238a75701aa265aedc71e828ee2be7f3c09295ac2450be2fb02"
+}

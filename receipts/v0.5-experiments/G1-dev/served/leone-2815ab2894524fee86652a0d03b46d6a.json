@@ -1,0 +1,1751 @@
+{
+  "schema": "leone.bench-branches-serve.v2",
+  "engine": "leone",
+  "engine_revision": {
+    "build_info": {
+      "returncode": 0,
+      "stdout": "{\"build_config_sha256\":\"ef090bda1cd3fd99029199d553345630161c51a1503ed869013343478a126d60\",\"build_flags\":\"\",\"build_flags_raw_sha256\":\"777f81de2c1eca7c44701e667dc911d16a68ccc2bdbd5f0aa379c6c42979cb17\",\"build_flags_redacted\":false,\"build_flags_redaction_count\":0,\"build_flags_sha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"features\":\"cuda,default\",\"host\":\"x86_64-unknown-linux-gnu\",\"linker_inputs\":\"AR,ARFLAGS,CC,CFLAGS,CPPFLAGS,CXX,CXXFLAGS,DYLD_LIBRARY_PATH,LD,LDFLAGS,LD_LIBRARY_PATH,LIBRARY_PATH,OBJCFLAGS,RANLIB,RUSTC_LINKER,SDKROOT\",\"linker_inputs_sha256\":\"e29eb75b8bf494dbe3cd251adedd440dcee5bc0e7abe9f1dde1fe3b29ebea6e1\",\"native_provenance\":\"complete\",\"native_tool_versions\":\"nvcc=nvcc: NVIDIA (R) Cuda compiler driver Copyright (c) 2005-2026 NVIDIA Corporation Built on Tue_Sep_01_08:45:21_PDT_2026 Cuda compilation tools, release 13.4, V13.4.92 Build <redacted>\",\"native_tools_sha256\":\"5fa8f927d5cf22613d085aa94fae474c6f52511e5a8130a59d359906075a48e4\",\"profile\":\"release\",\"profile_inputs\":\"none\",\"profile_inputs_sha256\":\"af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc\",\"provenance_unknown\":false,\"rustc\":\"rustc 1.92.0 (ded5c06cf 2025-12-08) binary: rustc commit-hash: ded5c06cf21d2b93bffd5d884aa6e96934ee4234 commit-date: 2025-12-08 host: x86_64-unknown-linux-gnu release: 1.92.0 LLVM version: 21.1.3\",\"rustc_sha256\":\"028fd60b0e0add5505c661cd3ccde91393d615c8729bd95d94ab1e91409b36a1\",\"schema_version\":\"leone.build-info.v1\",\"source_commit\":\"4377379fbb47693733526256b3f9b1068e485e20\",\"source_paths\":[\"Cargo.toml\",\"Cargo.lock\",\"crates\",\"fixtures\",\".cargo\",\"rust-toolchain\",\"rust-toolchain.toml\",\"build-support\"],\"source_tree_dirty\":false,\"source_tree_sha256\":\"00dc0ab6345603707d9e77f5e1807ab5ccd9c9c892e9eba0d5bd749dbcf7a022\",\"target\":\"x86_64-unknown-linux-gnu\",\"tool_versions\":\"rustc=rustc 1.92.0 (ded5c06cf 2025-12-08) binary: rustc commit-hash: ded5c06cf21d2b93bffd5d884aa6e96934ee4234 commit-date: 2025-12-08 host: x86_64-unknown-linux-gnu release: 1.92.0 LLVM version: 21.1.3;rustc-wrapper=not-selected;rustc-workspace-wrapper=not-selected;linker=not-selected\",\"toolchain_sha256\":\"976232d94e6038572fc7b493f8cef3c4fb15ff564a4600cb98ea871891b3146f\",\"version\":\"0.4.0\"}",
+      "stderr": ""
+    },
+    "binary_sha256": "f3cac6ec343c929d77d85ccf8c9ccdb7146a191e80ca7ac307005bde50deb165"
+  },
+  "precision": "Q4_K_M",
+  "model_file": "Qwen3.5-9B-official-c2022362-Q4_K_M.gguf",
+  "model_sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+  "workload": "benchmark",
+  "workload_constants": {
+    "temperature": 0.8,
+    "top_p": 0.95,
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "max_tokens": 1024,
+    "ignore_eos": true,
+    "enable_thinking": false,
+    "continuations": 5,
+    "stream": true,
+    "prompt_token_tolerance": 8,
+    "tolerance_reason": "BPE cut boundaries and fresh nonce token counts",
+    "corpus_sha256": "a4f81b97182b0fb2f48c1e58c14e9ffee8f8e4472aa2742ecf39dd84ac8d95b8",
+    "suffix_sha256": "a99f2d8348df9d5ba61929a4358ef4824297ba22b4f91f1e69d290f17d96982f",
+    "suffix": "\n\nWrite a detailed technical review of the document above. Cover its design, implementation, and verification. Continue until the output budget is exhausted."
+  },
+  "group": "n",
+  "choice_seed_rule": "request seed 0; choice i uses seed i, for i=0..4",
+  "aggregation": "per mode: median over valid repetitions; range is maximum minus minimum; compare selects the warm median",
+  "quality": {
+    "status": "unverified",
+    "reason": "no served-output audit integration was supplied"
+  },
+  "command": {
+    "server": [
+      "target/release/leone",
+      "serve",
+      "-m",
+      "models/Qwen3.5-9B-official-c2022362-Q4_K_M.gguf",
+      "--bind",
+      "127.0.0.1:18183",
+      "--sessions",
+      "5",
+      "--max-connections-per-client",
+      "8",
+      "--context-limit",
+      "33800",
+      "--request-timeout-ms",
+      "7200000",
+      "--max-output-bytes",
+      "16777216",
+      "--receipt-dir",
+      "receipts/v0.5-experiments/G1-dev/served/leone-2815ab2894524fee86652a0d03b46d6a-receipts",
+      "--context-limit",
+      "132104"
+    ],
+    "client": [
+      "python3",
+      "scripts/bench-branches.py",
+      "run",
+      "--engine",
+      "leone",
+      "--model",
+      "models/Qwen3.5-9B-official-c2022362-Q4_K_M.gguf",
+      "--leone-bin",
+      "target/release/leone",
+      "--ctx",
+      "32768",
+      "--reps",
+      "3",
+      "--out",
+      "receipts/v0.5-experiments/G1-dev/served",
+      "--port",
+      "18183",
+      "--server-arg=--context-limit",
+      "--server-arg=132104"
+    ]
+  },
+  "settings": {
+    "contexts": [
+      32768
+    ],
+    "reps": 3
+  },
+  "gpu_before": {
+    "returncode": 0,
+    "stdout": "name, driver_version, clocks.current.sm [MHz], clocks.current.memory [MHz], clocks.max.sm [MHz], power.limit [W], memory.total [MiB], persistence_mode\nNVIDIA GeForce RTX 4090, 615.78.08, 210 MHz, 405 MHz, 3150 MHz, 500.00 W, 24564 MiB, Disabled",
+    "stderr": ""
+  },
+  "gpu_after": {
+    "returncode": 0,
+    "stdout": "name, driver_version, clocks.current.sm [MHz], clocks.current.memory [MHz], clocks.max.sm [MHz], power.limit [W], memory.total [MiB], persistence_mode\nNVIDIA GeForce RTX 4090, 615.78.08, 2685 MHz, 10251 MHz, 3150 MHz, 500.00 W, 24564 MiB, Disabled",
+    "stderr": ""
+  },
+  "started_utc": "2026-10-17T15:03:04.048416Z",
+  "finished_utc": "2026-10-17T15:04:18.075248Z",
+  "error": "one or more contexts contain invalid measurements",
+  "contexts": [
+    {
+      "target_prompt_tokens": 32768,
+      "calibration": {
+        "nonce": "Document nonce 597eb184417d426bb3fa2c6aa533d2ce\n",
+        "requests": [
+          {
+            "sent_utc": "2026-10-17T15:03:13.033231Z",
+            "sent_monotonic": 166082.3741468,
+            "first_token_monotonic": 166082.49677377,
+            "status": 200,
+            "done": true,
+            "error": null,
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "fb2fe8c466df1f71c1efd4e504a0e7cf9c1bf19e315cff137e79c69f0865aa9c",
+            "usage": {
+              "completion_tokens": 1,
+              "prompt_tokens": 70,
+              "total_tokens": 71
+            },
+            "end_monotonic": 166082.49805038,
+            "finished_utc": "2026-10-17T15:03:13.157167Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": 1,
+                "finish_reason": "length",
+                "logprob_tokens": 0,
+                "server_telemetry": {
+                  "decode_quanta": 1,
+                  "phase_trace": [
+                    "prefill",
+                    "decode"
+                  ],
+                  "prefill_chunks": 1,
+                  "prefill_tokens": 70
+                },
+                "text_sha256": "b344d80e24a3679999fa964450b34bc24d1578a35509f934c1418b0a20d21a67",
+                "receipt_file": "leone-2815ab2894524fee86652a0d03b46d6a-receipts/calibration-8a11fe4a699542e88a5476ce47ef2b59-choice-0.json",
+                "receipt_claim": {
+                  "cancelled": false,
+                  "created_utc": "2026-10-17T15:03:13.156939218Z",
+                  "engine_version": "0.4.0",
+                  "finish_reason": "length",
+                  "generated_tokens": 1,
+                  "model_sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+                  "prompt_tokens": 70,
+                  "prompt_tokens_sha256": "c2d4bc8cc31c13bf3708b6fb1e117853dacdc280260c5ec812c1394aaf786d41",
+                  "receipt_id": "0f1687c0-a858-4d39-920e-fa18812830bb",
+                  "request_sha256": "9380d66436ed350ff1002cff36407d25803a4e20e077ae132ff7737ddf5b62ec",
+                  "response_tokens_sha256": "e5bcde96cf2cce2eb93b9605fdb4fc36009909a539c662b054633672d66b13ca",
+                  "schema_version": 1,
+                  "seed": 0,
+                  "session": {
+                    "cached_tokens": 0,
+                    "computed_tokens": 70,
+                    "replayed_tokens": 0,
+                    "reuse_class": "cold",
+                    "reused_tokens": 0,
+                    "session_id": "0f1c22e1-6f75-46ba-97fb-ed8a2045fda3"
+                  },
+                  "transcript_sha256": "1e5f90899dd60a2ebcf7ba9f22f2f7c81b4a12b0e4632b3993079681c94765d0"
+                },
+                "receipt_verification": {
+                  "returncode": 0,
+                  "stdout": "response receipt 0f1687c0-a858-4d39-920e-fa18812830bb claim and signature agree\nembedded signer: 5fe8ae99b38fe08976e49b8fb15d352f587f0951b4ee5a70a5e88ae0642bd53c\nmodel: 0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9\ntranscript: 1e5f90899dd60a2ebcf7ba9f22f2f7c81b4a12b0e4632b3993079681c94765d0",
+                  "stderr": ""
+                }
+              }
+            ],
+            "prompt_tokens": 70,
+            "wall_s": 0.12390358000993729,
+            "ttft_s": 0.12262696999823675
+          },
+          {
+            "sent_utc": "2026-10-17T15:03:13.187018Z",
+            "sent_monotonic": 166082.527917404,
+            "first_token_monotonic": 166083.88827433,
+            "status": 200,
+            "done": true,
+            "error": null,
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "bca1b7df34fb247e2d73df5647573dc5694dd01d6c3082cbefced34eb1c42bf3",
+            "usage": {
+              "completion_tokens": 1,
+              "prompt_tokens": 7537,
+              "total_tokens": 7538
+            },
+            "end_monotonic": 166083.890488719,
+            "finished_utc": "2026-10-17T15:03:14.549605Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": 1,
+                "finish_reason": "length",
+                "logprob_tokens": 0,
+                "server_telemetry": {
+                  "decode_quanta": 1,
+                  "phase_trace": [
+                    "prefill",
+                    "prefill",
+                    "decode"
+                  ],
+                  "prefill_chunks": 2,
+                  "prefill_tokens": 7537
+                },
+                "text_sha256": "334359b90efed75da5f0ada1d5e6b256f4a6bd0aee7eb39c0f90182a021ffc8b",
+                "receipt_file": "leone-2815ab2894524fee86652a0d03b46d6a-receipts/calibration-0d4d8298a6fb49f8b462744d0a2030fe-choice-0.json",
+                "receipt_claim": {
+                  "cancelled": false,
+                  "created_utc": "2026-10-17T15:03:14.549320762Z",
+                  "engine_version": "0.4.0",
+                  "finish_reason": "length",
+                  "generated_tokens": 1,
+                  "model_sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+                  "prompt_tokens": 7537,
+                  "prompt_tokens_sha256": "0ccffe1ef6a5ae4b13d205e6377727f852210b692bf8fcbccb3cdeb604de57e3",
+                  "receipt_id": "bfaf8c3a-f3cb-4ffc-a718-05422cd04616",
+                  "request_sha256": "3174796fb009b69a1b1d77193376e6286899a89f0705c306c894afbfda25a207",
+                  "response_tokens_sha256": "26b25d457597a7b0463f9620f666dd10aa2c4373a505967c7c8d70922a2d6ece",
+                  "schema_version": 1,
+                  "seed": 0,
+                  "session": {
+                    "cached_tokens": 0,
+                    "computed_tokens": 7537,
+                    "replayed_tokens": 0,
+                    "reuse_class": "cold",
+                    "reused_tokens": 0,
+                    "session_id": "8fd39229-e876-48be-ab8a-0b5e8a90b177"
+                  },
+                  "transcript_sha256": "a1686befaaf77a0e13461bfad47838e56295fd9965b81bbfb2b0682c0e66fe34"
+                },
+                "receipt_verification": {
+                  "returncode": 0,
+                  "stdout": "response receipt bfaf8c3a-f3cb-4ffc-a718-05422cd04616 claim and signature agree\nembedded signer: 5fe8ae99b38fe08976e49b8fb15d352f587f0951b4ee5a70a5e88ae0642bd53c\nmodel: 0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9\ntranscript: a1686befaaf77a0e13461bfad47838e56295fd9965b81bbfb2b0682c0e66fe34",
+                  "stderr": ""
+                }
+              }
+            ],
+            "prompt_tokens": 7537,
+            "wall_s": 1.3625713149958756,
+            "ttft_s": 1.360356926015811
+          },
+          {
+            "sent_utc": "2026-10-17T15:03:14.580569Z",
+            "sent_monotonic": 166083.921466679,
+            "first_token_monotonic": 166086.630088249,
+            "status": 200,
+            "done": true,
+            "error": null,
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "67fb4b7889ad4f314e4b022d61ea73a1f509ecd053f4a6ac76a646fbe9035c63",
+            "usage": {
+              "completion_tokens": 1,
+              "prompt_tokens": 15002,
+              "total_tokens": 15003
+            },
+            "end_monotonic": 166086.630644774,
+            "finished_utc": "2026-10-17T15:03:17.289761Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": 1,
+                "finish_reason": "length",
+                "logprob_tokens": 0,
+                "server_telemetry": {
+                  "decode_quanta": 1,
+                  "phase_trace": [
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "decode"
+                  ],
+                  "prefill_chunks": 4,
+                  "prefill_tokens": 15002
+                },
+                "text_sha256": "b344d80e24a3679999fa964450b34bc24d1578a35509f934c1418b0a20d21a67",
+                "receipt_file": "leone-2815ab2894524fee86652a0d03b46d6a-receipts/calibration-1026d2b29c614ef2a52ed1a5291d4f87-choice-0.json",
+                "receipt_claim": {
+                  "cancelled": false,
+                  "created_utc": "2026-10-17T15:03:17.289433526Z",
+                  "engine_version": "0.4.0",
+                  "finish_reason": "length",
+                  "generated_tokens": 1,
+                  "model_sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+                  "prompt_tokens": 15002,
+                  "prompt_tokens_sha256": "40d2fa017589464c0727b73ff1eac8c69725232ced1f1b51eff2a9dbd1c27d3b",
+                  "receipt_id": "c04485c0-1b81-4180-9db5-e8d1286a4fac",
+                  "request_sha256": "16398dbfe07cb6c7d79c72cf74abb384dbfbf4b844af847ab4575dcf56ca6654",
+                  "response_tokens_sha256": "e5bcde96cf2cce2eb93b9605fdb4fc36009909a539c662b054633672d66b13ca",
+                  "schema_version": 1,
+                  "seed": 0,
+                  "session": {
+                    "cached_tokens": 0,
+                    "computed_tokens": 15002,
+                    "replayed_tokens": 0,
+                    "reuse_class": "cold",
+                    "reused_tokens": 0,
+                    "session_id": "a6557170-a474-46ff-b78c-06da6e6dd8a5"
+                  },
+                  "transcript_sha256": "4c823cea71e5aa4a8f608bb9f470b50268115446c11484c0042db90aa580f9ff"
+                },
+                "receipt_verification": {
+                  "returncode": 0,
+                  "stdout": "response receipt c04485c0-1b81-4180-9db5-e8d1286a4fac claim and signature agree\nembedded signer: 5fe8ae99b38fe08976e49b8fb15d352f587f0951b4ee5a70a5e88ae0642bd53c\nmodel: 0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9\ntranscript: 4c823cea71e5aa4a8f608bb9f470b50268115446c11484c0042db90aa580f9ff",
+                  "stderr": ""
+                }
+              }
+            ],
+            "prompt_tokens": 15002,
+            "wall_s": 2.7091780950140674,
+            "ttft_s": 2.708621569996467
+          },
+          {
+            "sent_utc": "2026-10-17T15:03:17.319763Z",
+            "sent_monotonic": 166086.660659957,
+            "first_token_monotonic": 166092.206248313,
+            "status": 200,
+            "done": true,
+            "error": null,
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "e825a7f5d1977ae70d35ba3cd0125ce26fc44f96f27b4240a55bf16b153fe120",
+            "usage": {
+              "completion_tokens": 1,
+              "prompt_tokens": 29934,
+              "total_tokens": 29935
+            },
+            "end_monotonic": 166092.207900007,
+            "finished_utc": "2026-10-17T15:03:22.867016Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": 1,
+                "finish_reason": "length",
+                "logprob_tokens": 0,
+                "server_telemetry": {
+                  "decode_quanta": 1,
+                  "phase_trace": [
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "decode"
+                  ],
+                  "prefill_chunks": 8,
+                  "prefill_tokens": 29934
+                },
+                "text_sha256": "334359b90efed75da5f0ada1d5e6b256f4a6bd0aee7eb39c0f90182a021ffc8b",
+                "receipt_file": "leone-2815ab2894524fee86652a0d03b46d6a-receipts/calibration-f571c0dc37eb49288df9dd8d1898d862-choice-0.json",
+                "receipt_claim": {
+                  "cancelled": false,
+                  "created_utc": "2026-10-17T15:03:22.866554729Z",
+                  "engine_version": "0.4.0",
+                  "finish_reason": "length",
+                  "generated_tokens": 1,
+                  "model_sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+                  "prompt_tokens": 29934,
+                  "prompt_tokens_sha256": "a3eb8588ff6fb4c0c254773ec2cc0fcd28b35e7a24886e5208449189926d214b",
+                  "receipt_id": "63d4771c-7035-4e7b-99d2-2243d54e95dc",
+                  "request_sha256": "bdc086c06ef8c699b2f40478bada56cdeb977fb61ece246496737ed8fe3fc637",
+                  "response_tokens_sha256": "26b25d457597a7b0463f9620f666dd10aa2c4373a505967c7c8d70922a2d6ece",
+                  "schema_version": 1,
+                  "seed": 0,
+                  "session": {
+                    "cached_tokens": 0,
+                    "computed_tokens": 29934,
+                    "replayed_tokens": 0,
+                    "reuse_class": "cold",
+                    "reused_tokens": 0,
+                    "session_id": "8c1b5891-1b00-4c96-8f4e-d4e9ea969db9"
+                  },
+                  "transcript_sha256": "36887e8294854b7c753cb83a36e952f330659982be4f27b77ae73f7031b797b9"
+                },
+                "receipt_verification": {
+                  "returncode": 0,
+                  "stdout": "response receipt 63d4771c-7035-4e7b-99d2-2243d54e95dc claim and signature agree\nembedded signer: 5fe8ae99b38fe08976e49b8fb15d352f587f0951b4ee5a70a5e88ae0642bd53c\nmodel: 0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9\ntranscript: 36887e8294854b7c753cb83a36e952f330659982be4f27b77ae73f7031b797b9",
+                  "stderr": ""
+                }
+              }
+            ],
+            "prompt_tokens": 29934,
+            "wall_s": 5.547240049985703,
+            "ttft_s": 5.545588356006192
+          },
+          {
+            "sent_utc": "2026-10-17T15:03:22.898247Z",
+            "sent_monotonic": 166092.239144728,
+            "first_token_monotonic": 166098.261803402,
+            "status": 200,
+            "done": true,
+            "error": null,
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "9bc93341284096bf038d1bd4ac4c75f8c5dd2e75ba9da97f5b5f74eb5d581739",
+            "usage": {
+              "completion_tokens": 1,
+              "prompt_tokens": 32732,
+              "total_tokens": 32733
+            },
+            "end_monotonic": 166098.263071938,
+            "finished_utc": "2026-10-17T15:03:28.922188Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": 1,
+                "finish_reason": "length",
+                "logprob_tokens": 0,
+                "server_telemetry": {
+                  "decode_quanta": 1,
+                  "phase_trace": [
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "decode"
+                  ],
+                  "prefill_chunks": 8,
+                  "prefill_tokens": 32732
+                },
+                "text_sha256": "334359b90efed75da5f0ada1d5e6b256f4a6bd0aee7eb39c0f90182a021ffc8b",
+                "receipt_file": "leone-2815ab2894524fee86652a0d03b46d6a-receipts/calibration-9ff2151bede5475ca956f406162227ba-choice-0.json",
+                "receipt_claim": {
+                  "cancelled": false,
+                  "created_utc": "2026-10-17T15:03:28.921636328Z",
+                  "engine_version": "0.4.0",
+                  "finish_reason": "length",
+                  "generated_tokens": 1,
+                  "model_sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+                  "prompt_tokens": 32732,
+                  "prompt_tokens_sha256": "b05ee71f52a2e01820123c2c53a2695cfe104677379b86fff1eabbe937cf9df6",
+                  "receipt_id": "30a21580-abce-42e8-bd81-ecf259be5d7c",
+                  "request_sha256": "3d96fc0e22e015aa74e52539237c76be6b3d4a05d0bf45c0e743edca262356bd",
+                  "response_tokens_sha256": "26b25d457597a7b0463f9620f666dd10aa2c4373a505967c7c8d70922a2d6ece",
+                  "schema_version": 1,
+                  "seed": 0,
+                  "session": {
+                    "cached_tokens": 0,
+                    "computed_tokens": 32732,
+                    "replayed_tokens": 0,
+                    "reuse_class": "cold",
+                    "reused_tokens": 0,
+                    "session_id": "59c3bec0-bcd8-46f2-823c-3490d96cea2f"
+                  },
+                  "transcript_sha256": "162df0b743fdfd16a6e6a2a584aeeec5192ce6096c6d74b1a699b327c3dfaabe"
+                },
+                "receipt_verification": {
+                  "returncode": 0,
+                  "stdout": "response receipt 30a21580-abce-42e8-bd81-ecf259be5d7c claim and signature agree\nembedded signer: 5fe8ae99b38fe08976e49b8fb15d352f587f0951b4ee5a70a5e88ae0642bd53c\nmodel: 0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9\ntranscript: 162df0b743fdfd16a6e6a2a584aeeec5192ce6096c6d74b1a699b327c3dfaabe",
+                  "stderr": ""
+                }
+              }
+            ],
+            "prompt_tokens": 32732,
+            "wall_s": 6.023927210015245,
+            "ttft_s": 6.022658674017293
+          },
+          {
+            "sent_utc": "2026-10-17T15:03:28.964595Z",
+            "sent_monotonic": 166098.305495986,
+            "first_token_monotonic": 166104.366949201,
+            "status": 200,
+            "done": true,
+            "error": null,
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "02662d4791ee14cee9994e26191c8d97742cc4ce0a8bad0a6c38f5408a1837b6",
+            "usage": {
+              "completion_tokens": 1,
+              "prompt_tokens": 32767,
+              "total_tokens": 32768
+            },
+            "end_monotonic": 166104.378394214,
+            "finished_utc": "2026-10-17T15:03:35.037510Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": 1,
+                "finish_reason": "length",
+                "logprob_tokens": 0,
+                "server_telemetry": {
+                  "decode_quanta": 1,
+                  "phase_trace": [
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "decode"
+                  ],
+                  "prefill_chunks": 8,
+                  "prefill_tokens": 32767
+                },
+                "text_sha256": "334359b90efed75da5f0ada1d5e6b256f4a6bd0aee7eb39c0f90182a021ffc8b",
+                "receipt_file": "leone-2815ab2894524fee86652a0d03b46d6a-receipts/calibration-b9c07c0bc18b4a98b83342767ed63094-choice-0.json",
+                "receipt_claim": {
+                  "cancelled": false,
+                  "created_utc": "2026-10-17T15:03:35.026203408Z",
+                  "engine_version": "0.4.0",
+                  "finish_reason": "length",
+                  "generated_tokens": 1,
+                  "model_sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+                  "prompt_tokens": 32767,
+                  "prompt_tokens_sha256": "8c93f4bd93f7ad87abb25fa59e6041dc42dc68a9451969022615271af4f0cc93",
+                  "receipt_id": "8bbad4d9-e049-4cc4-be97-b7299e1a6edb",
+                  "request_sha256": "2c9b9e7ca5c1a4c56ec65b9f1cbce12f42d76e2eb140c9431dfcbbb748e43400",
+                  "response_tokens_sha256": "26b25d457597a7b0463f9620f666dd10aa2c4373a505967c7c8d70922a2d6ece",
+                  "schema_version": 1,
+                  "seed": 0,
+                  "session": {
+                    "cached_tokens": 0,
+                    "computed_tokens": 32767,
+                    "replayed_tokens": 0,
+                    "reuse_class": "cold",
+                    "reused_tokens": 0,
+                    "session_id": "fd467c81-fe61-44bf-bf61-d13259e5cedb"
+                  },
+                  "transcript_sha256": "a4e126c8f0be421fbcc820198ba38cfb49bf6cab032b8e7eb806f882b9f5e45d"
+                },
+                "receipt_verification": {
+                  "returncode": 0,
+                  "stdout": "response receipt 8bbad4d9-e049-4cc4-be97-b7299e1a6edb claim and signature agree\nembedded signer: 5fe8ae99b38fe08976e49b8fb15d352f587f0951b4ee5a70a5e88ae0642bd53c\nmodel: 0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9\ntranscript: a4e126c8f0be421fbcc820198ba38cfb49bf6cab032b8e7eb806f882b9f5e45d",
+                  "stderr": ""
+                }
+              }
+            ],
+            "prompt_tokens": 32767,
+            "wall_s": 6.072898228012491,
+            "ttft_s": 6.061453215021174
+          },
+          {
+            "sent_utc": "2026-10-17T15:03:35.068299Z",
+            "sent_monotonic": 166104.409196974,
+            "first_token_monotonic": 166110.427826868,
+            "status": 200,
+            "done": true,
+            "error": null,
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "ba965d412e9e507899feee9bc42e5c8d7d8a9847e383f2e515dd4d3696841816",
+            "usage": {
+              "completion_tokens": 1,
+              "prompt_tokens": 32768,
+              "total_tokens": 32769
+            },
+            "end_monotonic": 166110.48868781,
+            "finished_utc": "2026-10-17T15:03:41.147804Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": 1,
+                "finish_reason": "length",
+                "logprob_tokens": 0,
+                "server_telemetry": {
+                  "decode_quanta": 1,
+                  "phase_trace": [
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "prefill",
+                    "decode"
+                  ],
+                  "prefill_chunks": 8,
+                  "prefill_tokens": 32768
+                },
+                "text_sha256": "334359b90efed75da5f0ada1d5e6b256f4a6bd0aee7eb39c0f90182a021ffc8b",
+                "receipt_file": "leone-2815ab2894524fee86652a0d03b46d6a-receipts/calibration-df9f10f6cec147cab0ed26ef147b648c-choice-0.json",
+                "receipt_claim": {
+                  "cancelled": false,
+                  "created_utc": "2026-10-17T15:03:41.089732492Z",
+                  "engine_version": "0.4.0",
+                  "finish_reason": "length",
+                  "generated_tokens": 1,
+                  "model_sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+                  "prompt_tokens": 32768,
+                  "prompt_tokens_sha256": "bc627a1fa7dbd67908587cecd32a026061a7119d1fc4b6ff97f866ca5ff45258",
+                  "receipt_id": "150a880e-cdf7-4a0f-9732-ae08961d95d9",
+                  "request_sha256": "edcd08034922383d6a35d2339befc50eed672ae5031480e14ca37885aded15b4",
+                  "response_tokens_sha256": "26b25d457597a7b0463f9620f666dd10aa2c4373a505967c7c8d70922a2d6ece",
+                  "schema_version": 1,
+                  "seed": 0,
+                  "session": {
+                    "cached_tokens": 0,
+                    "computed_tokens": 32768,
+                    "replayed_tokens": 0,
+                    "reuse_class": "cold",
+                    "reused_tokens": 0,
+                    "session_id": "be46f2e3-07e4-4810-af53-936e9b214af9"
+                  },
+                  "transcript_sha256": "7fabdbfa174cf834f417ddc2c7d01518aed79103c71b6285b1e4cc8ebc269a2c"
+                },
+                "receipt_verification": {
+                  "returncode": 0,
+                  "stdout": "response receipt 150a880e-cdf7-4a0f-9732-ae08961d95d9 claim and signature agree\nembedded signer: 5fe8ae99b38fe08976e49b8fb15d352f587f0951b4ee5a70a5e88ae0642bd53c\nmodel: 0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9\ntranscript: 7fabdbfa174cf834f417ddc2c7d01518aed79103c71b6285b1e4cc8ebc269a2c",
+                  "stderr": ""
+                }
+              }
+            ],
+            "prompt_tokens": 32768,
+            "wall_s": 6.079490835982142,
+            "ttft_s": 6.0186298939806875
+          }
+        ],
+        "empty_prompt_tokens": 70
+      },
+      "rows": [
+        {
+          "id": "ctx-32768-rep-0-cold",
+          "target_prompt_tokens": 32768,
+          "mode": "cold",
+          "rep": 0,
+          "valid": false,
+          "error": "prompt_tokens=None, target=32768, tolerance=8; request failed: {\"message\": \"memory allocation of 8388640 bytes exceeds budget 14034689638; 14031143292 bytes are owned and 0 bytes are reserved\", \"type\": \"server_error\"}; choice 0: completion_tokens=None; choice 0: missing finish reason; choice 0: receipt verification failed; choice 1: completion_tokens=None; choice 1: missing finish reason; choice 1: receipt verification failed; choice 2: completion_tokens=None; choice 2: missing finish reason; choice 2: receipt verification failed; choice 3: completion_tokens=None; choice 3: missing finish reason; choice 3: receipt verification failed; choice 4: completion_tokens=None; choice 4: missing finish reason; choice 4: receipt verification failed",
+          "wall_s": 6.156106624985114,
+          "requests": [
+            {
+              "sent_utc": "2026-10-17T15:03:41.179569Z",
+              "sent_monotonic": 166110.520460405,
+              "first_token_monotonic": null,
+              "status": 200,
+              "done": true,
+              "error": "{\"message\": \"memory allocation of 8388640 bytes exceeds budget 14034689638; 14031143292 bytes are owned and 0 bytes are reserved\", \"type\": \"server_error\"}",
+              "seed": 0,
+              "n": 5,
+              "max_tokens": 1024,
+              "messages_sha256": "513992b8e0e3adbc9f535980cdd503195ddc97a510b671056a00a695bc2f9966",
+              "end_monotonic": 166116.67656703,
+              "finished_utc": "2026-10-17T15:03:47.335684Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": null,
+                  "finish_reason": null,
+                  "logprob_tokens": 0,
+                  "server_telemetry": null,
+                  "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "receipt_verification": {
+                    "returncode": null,
+                    "error": "missing leone_receipt"
+                  }
+                },
+                {
+                  "index": 1,
+                  "completion_tokens": null,
+                  "finish_reason": null,
+                  "logprob_tokens": 0,
+                  "server_telemetry": null,
+                  "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "receipt_verification": {
+                    "returncode": null,
+                    "error": "missing leone_receipt"
+                  }
+                },
+                {
+                  "index": 2,
+                  "completion_tokens": null,
+                  "finish_reason": null,
+                  "logprob_tokens": 0,
+                  "server_telemetry": null,
+                  "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "receipt_verification": {
+                    "returncode": null,
+                    "error": "missing leone_receipt"
+                  }
+                },
+                {
+                  "index": 3,
+                  "completion_tokens": null,
+                  "finish_reason": null,
+                  "logprob_tokens": 0,
+                  "server_telemetry": null,
+                  "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "receipt_verification": {
+                    "returncode": null,
+                    "error": "missing leone_receipt"
+                  }
+                },
+                {
+                  "index": 4,
+                  "completion_tokens": null,
+                  "finish_reason": null,
+                  "logprob_tokens": 0,
+                  "server_telemetry": null,
+                  "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "receipt_verification": {
+                    "returncode": null,
+                    "error": "missing leone_receipt"
+                  }
+                }
+              ],
+              "prompt_tokens": null,
+              "wall_s": 6.156106624985114,
+              "ttft_s": null
+            }
+          ],
+          "measured_prompt_tokens": [
+            null
+          ],
+          "completion_tokens": [
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "gpu_samples": [
+            {
+              "utc": "2026-10-17T15:03:41.179309Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 13183, 2685, 424.59",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 12856",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:41.604516Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 360.53",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:42.033140Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 358.63",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:42.462924Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 419.96",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:42.893370Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 419.96",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:43.320625Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 421.23",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:43.748265Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 421.47",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:44.175619Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 421.09",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:44.603661Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 421.81",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:45.030945Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 423.42",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:45.458514Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 423.42",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:45.887529Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 422.90",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:46.314126Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 422.65",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:46.739946Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 423.10",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:47.167653Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 424.85",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            }
+          ],
+          "quality": {
+            "status": "unverified",
+            "reason": "no served-output audit integration was supplied"
+          },
+          "messages_sha256": "1db5e636f5e5076a5e66f046199a952434d4f99bcc9f2eff2e0d8da07d558ae8"
+        },
+        {
+          "id": "ctx-32768-rep-0-warm",
+          "target_prompt_tokens": 32768,
+          "mode": "warm",
+          "rep": 0,
+          "valid": false,
+          "error": "warmup failed: prompt_tokens=None, target=32768, tolerance=8; request failed: {\"message\": \"memory allocation of 8388640 bytes exceeds budget 14034689638; 14031163804 bytes are owned and 0 bytes are reserved\", \"type\": \"server_error\"}; choice 0: completion_tokens=None; choice 0: missing finish reason; choice 0: receipt verification failed",
+          "wall_s": null,
+          "requests": [],
+          "measured_prompt_tokens": [],
+          "completion_tokens": [],
+          "gpu_samples": [],
+          "quality": {
+            "status": "unverified",
+            "reason": "no served-output audit integration was supplied"
+          },
+          "messages_sha256": "a9006a43e06c2b93e8cd5fcd6fccb7a992c68f5bfab4ae4cbacf287ca3c97f74",
+          "warmup": {
+            "sent_utc": "2026-10-17T15:03:47.336272Z",
+            "sent_monotonic": 166116.677161824,
+            "first_token_monotonic": null,
+            "status": 200,
+            "done": true,
+            "error": "{\"message\": \"memory allocation of 8388640 bytes exceeds budget 14034689638; 14031163804 bytes are owned and 0 bytes are reserved\", \"type\": \"server_error\"}",
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "b5bd51ef7b4271e447ad74716bb0b9c6fe33640206acf3b8de8c381d0bbfe19f",
+            "end_monotonic": 166122.827833189,
+            "finished_utc": "2026-10-17T15:03:53.486950Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": null,
+                "finish_reason": null,
+                "logprob_tokens": 0,
+                "server_telemetry": null,
+                "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "receipt_verification": {
+                  "returncode": null,
+                  "error": "missing leone_receipt"
+                }
+              }
+            ],
+            "prompt_tokens": null,
+            "wall_s": 6.150671365001472,
+            "ttft_s": null
+          }
+        },
+        {
+          "id": "ctx-32768-rep-1-cold",
+          "target_prompt_tokens": 32768,
+          "mode": "cold",
+          "rep": 1,
+          "valid": false,
+          "error": "prompt_tokens=None, target=32768, tolerance=8; request failed: {\"message\": \"memory allocation of 8388640 bytes exceeds budget 14034689638; 14031180172 bytes are owned and 0 bytes are reserved\", \"type\": \"server_error\"}; choice 0: completion_tokens=None; choice 0: missing finish reason; choice 0: receipt verification failed; choice 1: completion_tokens=None; choice 1: missing finish reason; choice 1: receipt verification failed; choice 2: completion_tokens=None; choice 2: missing finish reason; choice 2: receipt verification failed; choice 3: completion_tokens=None; choice 3: missing finish reason; choice 3: receipt verification failed; choice 4: completion_tokens=None; choice 4: missing finish reason; choice 4: receipt verification failed",
+          "wall_s": 6.147404808027204,
+          "requests": [
+            {
+              "sent_utc": "2026-10-17T15:03:53.487586Z",
+              "sent_monotonic": 166122.828476251,
+              "first_token_monotonic": null,
+              "status": 200,
+              "done": true,
+              "error": "{\"message\": \"memory allocation of 8388640 bytes exceeds budget 14034689638; 14031180172 bytes are owned and 0 bytes are reserved\", \"type\": \"server_error\"}",
+              "seed": 0,
+              "n": 5,
+              "max_tokens": 1024,
+              "messages_sha256": "d46bed5478cd99efc1841f2ebfa535627891066c34daced1622f3db1a8c80df5",
+              "end_monotonic": 166128.975881059,
+              "finished_utc": "2026-10-17T15:03:59.634998Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": null,
+                  "finish_reason": null,
+                  "logprob_tokens": 0,
+                  "server_telemetry": null,
+                  "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "receipt_verification": {
+                    "returncode": null,
+                    "error": "missing leone_receipt"
+                  }
+                },
+                {
+                  "index": 1,
+                  "completion_tokens": null,
+                  "finish_reason": null,
+                  "logprob_tokens": 0,
+                  "server_telemetry": null,
+                  "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "receipt_verification": {
+                    "returncode": null,
+                    "error": "missing leone_receipt"
+                  }
+                },
+                {
+                  "index": 2,
+                  "completion_tokens": null,
+                  "finish_reason": null,
+                  "logprob_tokens": 0,
+                  "server_telemetry": null,
+                  "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "receipt_verification": {
+                    "returncode": null,
+                    "error": "missing leone_receipt"
+                  }
+                },
+                {
+                  "index": 3,
+                  "completion_tokens": null,
+                  "finish_reason": null,
+                  "logprob_tokens": 0,
+                  "server_telemetry": null,
+                  "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "receipt_verification": {
+                    "returncode": null,
+                    "error": "missing leone_receipt"
+                  }
+                },
+                {
+                  "index": 4,
+                  "completion_tokens": null,
+                  "finish_reason": null,
+                  "logprob_tokens": 0,
+                  "server_telemetry": null,
+                  "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "receipt_verification": {
+                    "returncode": null,
+                    "error": "missing leone_receipt"
+                  }
+                }
+              ],
+              "prompt_tokens": null,
+              "wall_s": 6.147404808027204,
+              "ttft_s": null
+            }
+          ],
+          "measured_prompt_tokens": [
+            null
+          ],
+          "completion_tokens": [
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "gpu_samples": [
+            {
+              "utc": "2026-10-17T15:03:53.487328Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 13295, 2685, 409.83",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 12968",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:53.913267Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 409.83",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:54.340925Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 366.55",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:54.768632Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 366.97",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:55.196315Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 422.36",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:55.623968Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 421.23",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:56.053091Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 422.10",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:56.479781Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 422.56",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:56.907363Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 422.56",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:57.334133Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 424.04",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:57.763203Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 425.06",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:58.192556Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 425.86",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:58.623626Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 424.83",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:59.054528Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 425.63",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:03:59.484392Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 425.90",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            }
+          ],
+          "quality": {
+            "status": "unverified",
+            "reason": "no served-output audit integration was supplied"
+          },
+          "messages_sha256": "803e5604aa48a6c75c7e9bc68d081c810a5b16809d64faf82724a5cd528b1178"
+        },
+        {
+          "id": "ctx-32768-rep-1-warm",
+          "target_prompt_tokens": 32768,
+          "mode": "warm",
+          "rep": 1,
+          "valid": false,
+          "error": "warmup failed: prompt_tokens=None, target=32768, tolerance=8; request failed: {\"message\": \"memory allocation of 8388640 bytes exceeds budget 14034689638; 14031098236 bytes are owned and 0 bytes are reserved\", \"type\": \"server_error\"}; choice 0: completion_tokens=None; choice 0: missing finish reason; choice 0: receipt verification failed",
+          "wall_s": null,
+          "requests": [],
+          "measured_prompt_tokens": [],
+          "completion_tokens": [],
+          "gpu_samples": [],
+          "quality": {
+            "status": "unverified",
+            "reason": "no served-output audit integration was supplied"
+          },
+          "messages_sha256": "a233ef78c8a297ff5ee8d242205b9b9cfacd5b27a8fa30bd449a65998959f618",
+          "warmup": {
+            "sent_utc": "2026-10-17T15:03:59.635597Z",
+            "sent_monotonic": 166128.976488304,
+            "first_token_monotonic": null,
+            "status": 200,
+            "done": true,
+            "error": "{\"message\": \"memory allocation of 8388640 bytes exceeds budget 14034689638; 14031098236 bytes are owned and 0 bytes are reserved\", \"type\": \"server_error\"}",
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "5eb0cdf399d32810e336f16c0c28e29b7f792fcdb6d7240fcf1253aa790bab4f",
+            "end_monotonic": 166134.995682404,
+            "finished_utc": "2026-10-17T15:04:05.654799Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": null,
+                "finish_reason": null,
+                "logprob_tokens": 0,
+                "server_telemetry": null,
+                "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "receipt_verification": {
+                  "returncode": null,
+                  "error": "missing leone_receipt"
+                }
+              }
+            ],
+            "prompt_tokens": null,
+            "wall_s": 6.019194099993911,
+            "ttft_s": null
+          }
+        },
+        {
+          "id": "ctx-32768-rep-2-cold",
+          "target_prompt_tokens": 32768,
+          "mode": "cold",
+          "rep": 2,
+          "valid": false,
+          "error": "prompt_tokens=None, target=32768, tolerance=8; request failed: {\"message\": \"memory allocation of 8388640 bytes exceeds budget 14034689638; 14031217052 bytes are owned and 0 bytes are reserved\", \"type\": \"server_error\"}; choice 0: completion_tokens=None; choice 0: missing finish reason; choice 0: receipt verification failed; choice 1: completion_tokens=None; choice 1: missing finish reason; choice 1: receipt verification failed; choice 2: completion_tokens=None; choice 2: missing finish reason; choice 2: receipt verification failed; choice 3: completion_tokens=None; choice 3: missing finish reason; choice 3: receipt verification failed; choice 4: completion_tokens=None; choice 4: missing finish reason; choice 4: receipt verification failed",
+          "wall_s": 6.1493517410126515,
+          "requests": [
+            {
+              "sent_utc": "2026-10-17T15:04:05.655478Z",
+              "sent_monotonic": 166134.996369756,
+              "first_token_monotonic": null,
+              "status": 200,
+              "done": true,
+              "error": "{\"message\": \"memory allocation of 8388640 bytes exceeds budget 14034689638; 14031217052 bytes are owned and 0 bytes are reserved\", \"type\": \"server_error\"}",
+              "seed": 0,
+              "n": 5,
+              "max_tokens": 1024,
+              "messages_sha256": "03725d2e1a765f8b6dc5f31cc7d451952e2110f7d996f72155668d937644a855",
+              "end_monotonic": 166141.145721497,
+              "finished_utc": "2026-10-17T15:04:11.804838Z",
+              "choices": [
+                {
+                  "index": 0,
+                  "completion_tokens": null,
+                  "finish_reason": null,
+                  "logprob_tokens": 0,
+                  "server_telemetry": null,
+                  "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "receipt_verification": {
+                    "returncode": null,
+                    "error": "missing leone_receipt"
+                  }
+                },
+                {
+                  "index": 1,
+                  "completion_tokens": null,
+                  "finish_reason": null,
+                  "logprob_tokens": 0,
+                  "server_telemetry": null,
+                  "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "receipt_verification": {
+                    "returncode": null,
+                    "error": "missing leone_receipt"
+                  }
+                },
+                {
+                  "index": 2,
+                  "completion_tokens": null,
+                  "finish_reason": null,
+                  "logprob_tokens": 0,
+                  "server_telemetry": null,
+                  "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "receipt_verification": {
+                    "returncode": null,
+                    "error": "missing leone_receipt"
+                  }
+                },
+                {
+                  "index": 3,
+                  "completion_tokens": null,
+                  "finish_reason": null,
+                  "logprob_tokens": 0,
+                  "server_telemetry": null,
+                  "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "receipt_verification": {
+                    "returncode": null,
+                    "error": "missing leone_receipt"
+                  }
+                },
+                {
+                  "index": 4,
+                  "completion_tokens": null,
+                  "finish_reason": null,
+                  "logprob_tokens": 0,
+                  "server_telemetry": null,
+                  "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                  "receipt_verification": {
+                    "returncode": null,
+                    "error": "missing leone_receipt"
+                  }
+                }
+              ],
+              "prompt_tokens": null,
+              "wall_s": 6.1493517410126515,
+              "ttft_s": null
+            }
+          ],
+          "measured_prompt_tokens": [
+            null
+          ],
+          "completion_tokens": [
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "gpu_samples": [
+            {
+              "utc": "2026-10-17T15:04:05.655179Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 13295, 2685, 423.73",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 12968",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:04:06.081514Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 383.40",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:04:06.509510Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 380.39",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:04:06.936339Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 380.39",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:04:07.364131Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 420.64",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:04:07.791491Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 422.07",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:04:08.218444Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 423.70",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:04:08.646140Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 423.78",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:04:09.073447Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 425.38",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:04:09.500141Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 425.69",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:04:09.926861Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 425.69",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:04:10.356139Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 424.12",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:04:10.784389Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 425.62",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:04:11.212323Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 426.49",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            },
+            {
+              "utc": "2026-10-17T15:04:11.639660Z",
+              "server_pid": 2821016,
+              "gpu": {
+                "returncode": 0,
+                "stdout": "0, 16327, 2685, 425.49",
+                "stderr": ""
+              },
+              "processes": {
+                "returncode": 0,
+                "stdout": "2821016, 16000",
+                "stderr": ""
+              }
+            }
+          ],
+          "quality": {
+            "status": "unverified",
+            "reason": "no served-output audit integration was supplied"
+          },
+          "messages_sha256": "e2b291089fcdda42e7e5335442b607c2cb6da45be7484c2724402744f0ba57cd"
+        },
+        {
+          "id": "ctx-32768-rep-2-warm",
+          "target_prompt_tokens": 32768,
+          "mode": "warm",
+          "rep": 2,
+          "valid": false,
+          "error": "warmup failed: prompt_tokens=None, target=32768, tolerance=8; request failed: {\"message\": \"memory allocation of 8388640 bytes exceeds budget 14034689638; 14031167900 bytes are owned and 0 bytes are reserved\", \"type\": \"server_error\"}; choice 0: completion_tokens=None; choice 0: missing finish reason; choice 0: receipt verification failed",
+          "wall_s": null,
+          "requests": [],
+          "measured_prompt_tokens": [],
+          "completion_tokens": [],
+          "gpu_samples": [],
+          "quality": {
+            "status": "unverified",
+            "reason": "no served-output audit integration was supplied"
+          },
+          "messages_sha256": "4e8f94ba03e90fa048fdc48fed8663a0a2e15f2a454f730f468a2fa881477fea",
+          "warmup": {
+            "sent_utc": "2026-10-17T15:04:11.805385Z",
+            "sent_monotonic": 166141.146276203,
+            "first_token_monotonic": null,
+            "status": 200,
+            "done": true,
+            "error": "{\"message\": \"memory allocation of 8388640 bytes exceeds budget 14034689638; 14031167900 bytes are owned and 0 bytes are reserved\", \"type\": \"server_error\"}",
+            "seed": 0,
+            "n": 1,
+            "max_tokens": 1,
+            "messages_sha256": "16a85361076ee14664a4160770ab7c8e8d54395caa4c6bbe403119b86119ef6b",
+            "end_monotonic": 166147.295276888,
+            "finished_utc": "2026-10-17T15:04:17.954394Z",
+            "choices": [
+              {
+                "index": 0,
+                "completion_tokens": null,
+                "finish_reason": null,
+                "logprob_tokens": 0,
+                "server_telemetry": null,
+                "text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "receipt_verification": {
+                  "returncode": null,
+                  "error": "missing leone_receipt"
+                }
+              }
+            ],
+            "prompt_tokens": null,
+            "wall_s": 6.149000684992643,
+            "ttft_s": null
+          }
+        }
+      ],
+      "body_sha256": "c157eb769da03c9dc7755abb015051150f4c9ad8ee09ba3111423eb19a18ae5f",
+      "body_characters": 143366,
+      "timing": {
+        "cold": null,
+        "warm": null
+      },
+      "aggregation": "per mode: median over valid repetitions; range is maximum minus minimum; compare selects the warm median",
+      "valid": false
+    }
+  ],
+  "gpu_idle_wait_s": 0.013289803988300264,
+  "server_log_tail": "Leone serves http:127.0.0.1:18183\nOpenAI base URL: http:127.0.0.1:18183/v1\nexecution: scheduled\n"
+}

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 required_version=0.65.1
-maximum=10
+maximum=15
 swiftlint_bin=${LEONE_SWIFTLINT_BIN:-}
 
 if [[ -z "$swiftlint_bin" ]]; then

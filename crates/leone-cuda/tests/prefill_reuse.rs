@@ -1,3 +1,4 @@
+mod support;
 use half::f16;
 use leone::backend::{MemoryClass, MemoryError};
 use leone::{
@@ -7,6 +8,7 @@ use leone::{
 use leone_cuda::{CudaBackend, CudaBuffer, QuantizedMatrixShape};
 use leone_gguf::ref_dequant;
 use std::error::Error;
+use support::f32_bytes;
 
 type TestResult<T = ()> = Result<T, Box<dyn Error>>;
 
@@ -23,6 +25,62 @@ fn prefill_reuse_recovers_under_finite_budget_and_preserves_session_data() -> Te
     let observed_sentinel = backend.download_buffer(&fixture.sentinel_buffer)?;
     assert_eq!(observed_sentinel, fixture.sentinel);
     Ok(())
+}
+
+#[test]
+#[ignore = "requires an SM89 CUDA GPU"]
+fn reserved_prefill_workspace_matches_its_bound_and_rejects_plans_outside_it() -> TestResult {
+    let bound_plan = family_plan(64, 9_000)?;
+    let mut backend = CudaBackend::new(0)?;
+    let bound = backend.prefill_workspace_bound(bound_plan)?;
+    assert_eq!(backend.reserve_prefill_workspace(bound_plan)?, bound);
+    assert_eq!(prefill_scratch_bytes(&backend), bound.total_bytes);
+    for (chunk_tokens, context_tokens) in [(64, 64), (64, 4_096), (17, 8_999), (1, 1), (64, 9_000)]
+    {
+        backend.prepare_prefill(family_plan(chunk_tokens, context_tokens)?)?;
+        assert_eq!(prefill_scratch_bytes(&backend), bound.total_bytes);
+    }
+    assert_rejects_plans_outside_reservation(&mut backend, bound.total_bytes)?;
+    backend.prepare_prefill(bound_plan)?;
+    Ok(())
+}
+
+fn assert_rejects_plans_outside_reservation(backend: &mut CudaBackend, bytes: u64) -> TestResult {
+    let outside = [
+        family_plan(65, 9_000)?,
+        family_plan(64, 9_001)?,
+        PrefillPlan::new(64, 64, 512, 8, 2, 256, 256, 8)?,
+    ];
+    for plan in outside {
+        let error = backend.prepare_prefill(plan).unwrap_err().to_string();
+        assert!(
+            error.contains("exceeds the reserved prefill workspace"),
+            "{error}"
+        );
+        assert_eq!(prefill_scratch_bytes(backend), bytes);
+    }
+    Ok(())
+}
+
+/// Returns a plan of the reservation family. 1,024 heads make the score budget bind inside it.
+fn family_plan(chunk_tokens: usize, context_tokens: usize) -> TestResult<PrefillPlan> {
+    Ok(PrefillPlan::new(
+        chunk_tokens,
+        context_tokens,
+        1_024,
+        8,
+        2,
+        256,
+        256,
+        8,
+    )?)
+}
+
+fn prefill_scratch_bytes(backend: &CudaBackend) -> u64 {
+    backend
+        .memory_accounting()
+        .class(MemoryClass::PrefillScratch)
+        .live_bytes
 }
 
 struct ReuseFixture {
@@ -203,13 +261,6 @@ fn test_input(elements: usize) -> Vec<f32> {
         .collect()
 }
 
-fn f32_bytes(values: &[f32]) -> Vec<u8> {
-    values
-        .iter()
-        .flat_map(|value| value.to_bits().to_le_bytes())
-        .collect()
-}
-
 fn prefill_cpu_oracle(
     weights: &[u8],
     input: &[f32],
@@ -250,4 +301,49 @@ fn assert_close(actual: &[f32], expected: &[f64], absolute: f64, relative: f64) 
 
 fn set_half(block: &mut [u8], offset: usize, value: f32) {
     block[offset..offset + 2].copy_from_slice(&f16::from_f32(value).to_bits().to_le_bytes());
+}
+
+fn run_one_large_input(
+    backend: &mut CudaBackend,
+    fixture: &GemmFixture,
+    large: f32,
+) -> TestResult<Vec<f32>> {
+    let tokens = 2;
+    let mut input = test_input(tokens * fixture.matrix.columns());
+    input[17] = large;
+    let device_input = backend.upload(BufferLayout::f32(input.len())?, &f32_bytes(&input))?;
+    let mut device_output = backend.allocate(BufferLayout::f32(tokens * fixture.matrix.rows())?)?;
+    backend.prefill_gemm(
+        &fixture.device_weights,
+        &device_input,
+        &mut device_output,
+        fixture.matrix,
+        tokens,
+    )?;
+    read_f32_output(backend, &device_output, tokens * fixture.matrix.rows())
+}
+
+/// An F16 input conversion past 65504 yields a non-finite output row, not a clamped one.
+///
+/// 65519 rounds to 65504 and stays finite. 65520 rounds to infinity. Only the
+/// token that holds the value is affected.
+#[test]
+#[ignore = "requires an SM89 CUDA GPU"]
+fn prefill_gemm_input_beyond_f16_range_is_non_finite() -> TestResult {
+    let mut backend = CudaBackend::new(0)?;
+    backend.prepare_prefill(prefill_plan(2, 64, 4))?;
+    let fixture = prepare_gemm_fixture(&mut backend)?;
+    let rows = fixture.matrix.rows();
+    let below = run_one_large_input(&mut backend, &fixture, 65519.0)?;
+    assert!(below.iter().all(|value| value.is_finite()), "{below:?}");
+    let above = run_one_large_input(&mut backend, &fixture, 65520.0)?;
+    assert!(
+        above[..rows].iter().all(|value| !value.is_finite()),
+        "{above:?}"
+    );
+    assert!(
+        above[rows..].iter().all(|value| value.is_finite()),
+        "{above:?}"
+    );
+    Ok(())
 }

@@ -295,9 +295,20 @@ pub struct AdaptiveObservation {
 }
 
 #[derive(Debug, Clone, Copy, Default)]
-struct WidthMeasurement {
-    rounds: u64,
-    nanoseconds_per_token: f64,
+pub(crate) struct RoundMeasurement {
+    pub(crate) rounds: u64,
+    pub(crate) nanoseconds_per_token: f64,
+}
+
+impl RoundMeasurement {
+    pub(crate) fn update(&mut self, value: f64, weight: f64) {
+        self.nanoseconds_per_token = if self.rounds == 0 {
+            value
+        } else {
+            weight * value + (1.0 - weight) * self.nanoseconds_per_token
+        };
+        self.rounds += 1;
+    }
 }
 
 /// Aggregate controller counters for receipts and diagnostics.
@@ -325,8 +336,8 @@ pub struct AdaptiveControllerStats {
 #[derive(Debug, Clone)]
 pub struct AdaptiveController {
     config: AdaptiveControllerConfig,
-    plain: WidthMeasurement,
-    widths: [WidthMeasurement; WIDTH_SLOTS],
+    plain: RoundMeasurement,
+    widths: [RoundMeasurement; WIDTH_SLOTS],
     cumulative_speculative_ns: f64,
     cumulative_plain_equivalent_ns: f64,
     regret_limited: bool,
@@ -338,8 +349,8 @@ impl AdaptiveController {
     pub fn new(config: AdaptiveControllerConfig) -> Self {
         Self {
             config,
-            plain: WidthMeasurement::default(),
-            widths: [WidthMeasurement::default(); WIDTH_SLOTS],
+            plain: RoundMeasurement::default(),
+            widths: [RoundMeasurement::default(); WIDTH_SLOTS],
             cumulative_speculative_ns: 0.0,
             cumulative_plain_equivalent_ns: 0.0,
             regret_limited: false,
@@ -423,7 +434,7 @@ impl AdaptiveController {
             .ok_or(AdaptiveError::CountOverflow)?;
 
         if width == 1 {
-            Self::update_measurement(&mut self.plain, ns_per_token, self.config.ewma_weight);
+            self.plain.update(ns_per_token, self.config.ewma_weight);
             self.stats.plain_rounds = self
                 .stats
                 .plain_rounds
@@ -432,11 +443,7 @@ impl AdaptiveController {
             return Ok(());
         }
 
-        Self::update_measurement(
-            &mut self.widths[width],
-            ns_per_token,
-            self.config.ewma_weight,
-        );
+        self.widths[width].update(ns_per_token, self.config.ewma_weight);
         self.stats.speculative_rounds = self
             .stats
             .speculative_rounds
@@ -474,14 +481,5 @@ impl AdaptiveController {
     /// Returns receipt counters accumulated by this controller.
     pub fn stats(&self) -> AdaptiveControllerStats {
         self.stats
-    }
-
-    fn update_measurement(measurement: &mut WidthMeasurement, value: f64, weight: f64) {
-        measurement.nanoseconds_per_token = if measurement.rounds == 0 {
-            value
-        } else {
-            weight * value + (1.0 - weight) * measurement.nanoseconds_per_token
-        };
-        measurement.rounds += 1;
     }
 }

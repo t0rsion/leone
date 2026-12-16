@@ -1,0 +1,61 @@
+{
+ "meta": {
+  "label": "vllm",
+  "base_url": "http://127.0.0.1:18020",
+  "per_category": 0,
+  "max_tokens": 256,
+  "config": {},
+  "started_utc": "2026-10-11T03:27:39.875619+00:00"
+ },
+ "summary": {
+  "mt_bench": {
+   "n": 80,
+   "decode_tps": 190.75424799474328,
+   "tokens_per_step": null,
+   "mean_prompt": 80.65,
+   "mean_out": 219.0375
+  },
+  "translation": {
+   "n": 80,
+   "decode_tps": 197.89513500515426,
+   "tokens_per_step": null,
+   "mean_prompt": 47.375,
+   "mean_out": 25.7375
+  },
+  "summarization": {
+   "n": 80,
+   "decode_tps": 172.91869896056684,
+   "tokens_per_step": null,
+   "mean_prompt": 739.125,
+   "mean_out": 212.6875
+  },
+  "qa": {
+   "n": 80,
+   "decode_tps": 158.80709242788575,
+   "tokens_per_step": null,
+   "mean_prompt": 23.4375,
+   "mean_out": 201.5
+  },
+  "math_reasoning": {
+   "n": 80,
+   "decode_tps": 279.54930522913946,
+   "tokens_per_step": null,
+   "mean_prompt": 71.1,
+   "mean_out": 231.4875
+  },
+  "rag": {
+   "n": 80,
+   "decode_tps": 206.74287702279912,
+   "tokens_per_step": null,
+   "mean_prompt": 730.025,
+   "mean_out": 139.6875
+  },
+  "overall": {
+   "n": 480,
+   "decode_tps": 195.0704709623667,
+   "tokens_per_step": null,
+   "mean_prompt": 281.95208333333335,
+   "mean_out": 171.68958333333333
+  }
+ }
+}

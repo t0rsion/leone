@@ -1,0 +1,14 @@
+{
+  "schema_version": "leone.qwen35-source-metadata.v1",
+  "repository": "Qwen/Qwen3.5-9B",
+  "revision": "c202236235762e1c871ad0ccb60c8ee5ba337b9a",
+  "files": [
+    {"name": "config.json", "bytes": 3126, "sha256": "d0883072e01861ed0b2d47be3c16c36a8e81c224c7ffaa310c6558fb3f932b05", "publisher_etag": "273ce437e01baf96a07cd9eb3d5f48bac8d7c657"},
+    {"name": "tokenizer.json", "bytes": 12807982, "sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42", "publisher_etag": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"},
+    {"name": "model.safetensors.index.json", "bytes": 79657, "sha256": "26d3539b516be613f39563617cb9d33b3f83d401298125be392c80cefb8f7fe5", "publisher_etag": "e4c1cb7dba5096b43b9d92bc781aba5e3aa8acd8"},
+    {"name": "tokenizer_config.json", "bytes": 16710, "sha256": "316230d6a809701f4db5ea8f8fc862bc3a6f3229c937c174e674ff3ca0a64ac8", "publisher_etag": "eda48d3e75a8e59a8479ee4ec8b37f76e711d9c1"},
+    {"name": "merges.txt", "bytes": 3353259, "sha256": "a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d", "publisher_etag": "a494e019ca1502219fd0128658b979e5f05ae8e8"},
+    {"name": "vocab.json", "bytes": 6722759, "sha256": "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003", "publisher_etag": "0aa0ce0658d60ac4a5d609f4eadb0e8e43514176"},
+    {"name": "chat_template.jinja", "bytes": 7756, "sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715", "publisher_etag": "a585dec894e63da457d9440ec6aa7caa16d20860"}
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "schema_version": 5,
+  "captured_utc": "2026-10-11T00:16:05.554964980Z",
+  "raw_json_sha256": "230e71c2a038aabb7bf14be505c0877b0bfc216bbf9000a1a29d07cfdb458a8c",
+  "model_path": "models/Qwen3-8B-Q4_K_M.gguf",
+  "model_sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
+  "model_sha256_before": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
+  "model_file_bytes": 5027783488,
+  "model_file_bytes_before": 5027783488,
+  "backend": "cuda",
+  "raw_cpu_info": "13th Gen Intel(R) Core(TM) i9-13900KS",
+  "raw_gpu_info": "NVIDIA GeForce RTX 4090",
+  "raw_backends": "CUDA",
+  "raw_n_gpu_layers": 99,
+  "raw_n_cpu_moe": 0,
+  "raw_fit_target": 0,
+  "raw_fit_min_ctx": 0,
+  "raw_embeddings": 0,
+  "raw_type_k": "f16",
+  "raw_type_v": "f16",
+  "raw_devices": "auto",
+  "raw_n_batch": 2048,
+  "raw_n_ubatch": 512,
+  "raw_no_op_offload": 0,
+  "raw_no_kv_offload": 0,
+  "raw_tensor_buft_overrides": "none",
+  "machine": {
+    "hostname": "redacted",
+    "gpu_name": "NVIDIA GeForce RTX 4090",
+    "gpu_vram_mib": 24141,
+    "compute_cap": "8.9",
+    "driver": "13.4",
+    "cuda": "13.4",
+    "cpu_model": "13th Gen Intel(R) Core(TM) i9-13900KS",
+    "ram_gib": 188,
+    "active_compute": {
+      "backend": "cuda",
+      "device": "NVIDIA GeForce RTX 4090",
+      "vram_mib": {
+        "status": "measured",
+        "value": 24141
+      },
+      "compute_cap": "8.9",
+      "driver": "13.4",
+      "cuda": "13.4",
+      "clocks_mhz": {
+        "status": "unavailable",
+        "reason": "CUDA runtime metadata does not expose current clocks"
+      },
+      "power_limit_w": {
+        "status": "unavailable",
+        "reason": "CUDA runtime metadata does not expose the power limit"
+      }
+    }
+  },
+  "engine": {
+    "name": "llama.cpp",
+    "git_commit": "d7fa69b",
+    "build_flags": [
+      "capture=llama-bench"
+    ]
+  }
+}

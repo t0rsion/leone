@@ -3,7 +3,9 @@ mod warm_prefill_support;
 
 use leone::{AttentionShape, Backend, BufferLayout, KvReadSpan, KvReadView, Position};
 use leone_metal::{MetalBackend, MetalBuffer};
-use oracle_support::{assert_close, f32_bytes, metal_backend, read_f16, read_f32, upload_f32};
+use oracle_support::{
+    assert_close, bits_equal, f32_bytes, metal_backend, read_f16, read_f32, upload_f32,
+};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -77,7 +79,7 @@ fn decode_equivalent_attention_prefill_matches_repeated_decode_contiguous() {
     };
     let artifacts = AttentionArtifactWriter::from_env();
     assert!(metal.decode_equivalent_prefill_supported());
-    let shape = AttentionShape::new(2, 1, 32, 16).expect("contiguous attention shape");
+    let shape = AttentionShape::new(2, 1, 256, 16).expect("contiguous attention shape");
     let start_position = 4;
     let tokens = 3;
     let projected = shape
@@ -160,7 +162,7 @@ fn decode_equivalent_attention_prefill_matches_decode_across_direct_and_gathered
     assert!(metal.decode_equivalent_prefill_supported());
     let capacities = [3, 4, 5, 6];
     let total_tokens = capacities.iter().sum();
-    let shape = AttentionShape::new(2, 1, 32, total_tokens).expect("span shape");
+    let shape = AttentionShape::new(2, 1, 256, total_tokens).expect("span shape");
     let projected = shape.projected_kv_elements().expect("span projected KV");
     let key_values = attention_values(total_tokens * projected, 0x4b45_5900);
     let value_values = attention_values(total_tokens * projected, 0x5641_4c00);
@@ -224,7 +226,7 @@ fn tiled_attention_prefill_matches_independent_oracle_across_reduction_ranges() 
 }
 
 #[test]
-fn tiled_span_attention_prefill_matches_independent_oracle_with_padding() {
+fn span_attention_prefill_matches_independent_oracle_with_padding() {
     let Some(mut metal) = metal_backend() else {
         return;
     };
@@ -258,6 +260,27 @@ fn tiled_span_attention_prefill_matches_independent_oracle_with_padding() {
         0x5a00_0002,
         "span_oracle_gathered_head_dim_128_context_981",
         &artifacts,
+    );
+    let direct_scalar = run_span_oracle_case(
+        &mut metal,
+        257,
+        &[(127, 131), (89, 97), (173, 181), (123, 137)],
+        0x5a00_0003,
+        "span_oracle_direct_head_dim_257_context_512",
+        &artifacts,
+    );
+    let gathered_scalar = run_span_oracle_case(
+        &mut metal,
+        257,
+        &[(73, 79), (211, 223), (101, 113), (67, 71), (60, 67)],
+        0x5a00_0003,
+        "span_oracle_gathered_head_dim_257_context_512",
+        &artifacts,
+    );
+    assert_eq!(
+        f32_bits(&direct_scalar),
+        f32_bits(&gathered_scalar),
+        "direct and gathered scalar span attention differ"
     );
 }
 
@@ -307,7 +330,7 @@ fn run_contiguous_oracle_case(
     let mut output = metal
         .allocate(BufferLayout::f32(tokens * query_elements).expect("oracle output layout"))
         .expect("oracle output");
-    if head_dim <= 128 && head_dim.is_multiple_of(2) {
+    if head_dim <= 256 && head_dim.is_multiple_of(2) {
         prepare_decode_equivalent(
             metal,
             tokens,
@@ -413,17 +436,31 @@ fn run_span_oracle_case(
     let mut output = metal
         .allocate(BufferLayout::f32(tokens * query_elements).expect("span oracle output layout"))
         .expect("span oracle output");
-    prepare_decode_equivalent(
-        metal,
-        tokens,
-        shape.max_context(),
-        shape.n_head(),
-        shape.n_head_kv(),
-        shape.head_dim(),
-        query_elements,
-        query_elements,
-        query_elements,
-    );
+    if head_dim <= 256 && head_dim.is_multiple_of(2) {
+        prepare_decode_equivalent(
+            metal,
+            tokens,
+            shape.max_context(),
+            shape.n_head(),
+            shape.n_head_kv(),
+            shape.head_dim(),
+            query_elements,
+            query_elements,
+            query_elements,
+        );
+    } else {
+        prepare_backend_preferred(
+            metal,
+            tokens,
+            shape.max_context(),
+            shape.n_head(),
+            shape.n_head_kv(),
+            shape.head_dim(),
+            query_elements,
+            query_elements,
+            query_elements,
+        );
+    }
     let actual = {
         let view = KvReadView::new(&spans).expect("span oracle view");
         metal
@@ -559,7 +596,13 @@ fn run_span_case(
     let mut caches = Vec::with_capacity(capacities.len());
     let mut logical_start = 0;
     for &capacity in capacities {
-        let physical_shape = AttentionShape::new(2, 1, 32, capacity).expect("physical span shape");
+        let physical_shape = AttentionShape::new(
+            shape.n_head(),
+            shape.n_head_kv(),
+            shape.head_dim(),
+            capacity,
+        )
+        .expect("physical span shape");
         let start = logical_start * projected;
         let end = (logical_start + capacity) * projected;
         let key = upload_f32(metal, &key_values[start..end]);
@@ -588,10 +631,11 @@ fn run_span_case(
         .collect::<Vec<_>>();
     let view = KvReadView::new(&spans).expect("span view");
     let query_values = attention_values(tokens * query_elements, 0x5152_5900);
-    let query = upload_f32(metal, &query_values);
-    let mut batched = metal
-        .allocate(BufferLayout::f32(tokens * query_elements).expect("span prefill layout"))
-        .expect("span prefill output");
+    let sentinel = f32::from_bits(0x7fc0_2345);
+    let mut capacity_query_values = query_values.clone();
+    capacity_query_values.extend(std::iter::repeat_n(sentinel, 2 * query_elements));
+    let query = upload_f32(metal, &capacity_query_values);
+    let mut batched = upload_f32(metal, &vec![sentinel; (tokens + 2) * query_elements]);
     prepare_decode_equivalent(
         metal,
         tokens,
@@ -606,7 +650,31 @@ fn run_span_case(
     metal
         .attention_prefill_spans(&query, view, &mut batched, shape, start_position, tokens)
         .expect("span prefill attention");
-    let actual = read_f32(metal, &batched, tokens * query_elements);
+    let mut actual = read_f32(metal, &batched, (tokens + 2) * query_elements);
+    assert!(actual[tokens * query_elements..]
+        .iter()
+        .all(|value| value.to_bits() == sentinel.to_bits()));
+    actual.truncate(tokens * query_elements);
+    let exact_query = upload_f32(metal, &query_values);
+    let mut exact_output = upload_f32(metal, &vec![sentinel; tokens * query_elements]);
+    metal
+        .attention_prefill_spans(
+            &exact_query,
+            KvReadView::new(&spans).unwrap(),
+            &mut exact_output,
+            shape,
+            start_position,
+            tokens,
+        )
+        .unwrap();
+    bits_equal(
+        &actual,
+        &read_f32(metal, &exact_output, tokens * query_elements),
+    );
+    bits_equal(
+        &read_f32(metal, &query, capacity_query_values.len()),
+        &capacity_query_values,
+    );
     let mut repeated = Vec::with_capacity(actual.len());
     for token in 0..tokens {
         let token_query = upload_f32(

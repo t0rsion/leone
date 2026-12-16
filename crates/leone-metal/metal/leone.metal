@@ -1,11 +1,11 @@
 #include <metal_stdlib>
 using namespace metal;
 
-#define LEONE_PREFILL_TOKEN_TILE 4
-#define PREFILL_MATRIX_TILE_TOKENS 16
-#define PREFILL_MATRIX_TILE_ROWS 32
+#pragma METAL fp contract(off)
+// Every supported quantized row contains a whole number of 32-column tiles.
 #define PREFILL_MATRIX_K_TILE 32
 #define PREFILL_MATRIX_DIM 8
+#define PREFILL_MATRIX_THREADS 128
 
 struct DispatchArgs {
     uint op;
@@ -33,7 +33,25 @@ struct DispatchArgs {
     uint threadgroup_bytes;
     uint prefill_tile_rows;
     uint prefill_k_tile;
+    uint hybrid_rotary_dim;
+    uint hybrid_sections[3];
+    float hybrid_position[3];
+    uint hybrid_device_position;
+    uint draft_span_start[2];
+    uint draft_span_rows[2];
+    uint draft_span_offset[2];
+    uint draft_window;
+    uint draft_causal;
+    uint residual;
+    uint recurrent_first_row;
+    uint recurrent_matrix_offset;
+    uint recurrent_window_offset;
+    uint recurrent_width;
+    uint attention_span_count;
+    uint attention_spans[12];
 };
+
+static_assert(sizeof(DispatchArgs) == 236, "Metal dispatch layout mismatch");
 
 inline float f16_value(device const uchar *bytes, uint offset) {
     ushort bits = ushort(bytes[offset]) | (ushort(bytes[offset + 1]) << 8);
@@ -97,8 +115,25 @@ inline float q6_value(device const uchar *weights, uint index) {
     return float(as_type<half>(d_bits)) * float(scale) * float(quant);
 }
 
+inline float q8_zero_value(device const uchar *weights, uint index) {
+    uint block = index / 32;
+    uint local = index & 31;
+    device const uchar *source = weights + ulong(block) * 34;
+    int quant = int(source[2 + local]);
+    if (quant >= 128) {
+        quant -= 256;
+    }
+    return f16_value(source, 0) * float(quant);
+}
+
 inline float weight_value(device const uchar *weights, uint index, uint format) {
-    return format == 0 ? q4_value(weights, index) : q6_value(weights, index);
+    if (format == 0) {
+        return q4_value(weights, index);
+    }
+    if (format == 1) {
+        return q6_value(weights, index);
+    }
+    return q8_zero_value(weights, index);
 }
 
 inline float inverse_frequency(constant DispatchArgs &args, device const float *frequencies, uint pair) {
@@ -160,193 +195,325 @@ inline float rms_residual_inverse(
     return rsqrt(sum / float(columns) + epsilon);
 }
 
-inline void op_gemv(
-    device const uchar *bytes0,
-    device const float *f0,
-    device float *f1,
-    constant DispatchArgs &args,
-    threadgroup float *partial,
-    uint lane,
-    uint row
-) {
-    float sum = 0.0f;
-    for (uint column = lane; column < args.columns; column += 256) {
-        sum += weight_value(bytes0, row * args.columns + column, args.format) * f0[column];
-    }
-    partial[lane] = sum;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (uint stride = 128; stride > 0; stride >>= 1) {
-        if (lane < stride) {
-            partial[lane] += partial[lane + stride];
-        }
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-    }
-    if (lane == 0) {
-        f1[row] = partial[0];
-    }
+struct GemvValues {
+    float4 low;
+    float4 high;
+};
+
+inline uint load_packed_word(device const uchar *source) {
+    // Q6_K and Q8_0 blocks have only two-byte alignment.
+    device const ushort *halves = reinterpret_cast<device const ushort *>(source);
+    return uint(halves[0]) | (uint(halves[1]) << 16);
 }
 
-inline void op_gemv_residual(
-    device const uchar *bytes0,
-    device const float *f0,
-    device float *f1,
-    device const float *f2,
-    constant DispatchArgs &args,
-    threadgroup float *partial,
-    uint lane,
-    uint row
-) {
-    float sum = 0.0f;
-    for (uint column = lane; column < args.columns; column += 256) {
-        sum += weight_value(bytes0, row * args.columns + column, args.format) * f0[column];
-    }
-    partial[lane] = sum;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (uint stride = 128; stride > 0; stride >>= 1) {
-        if (lane < stride) {
-            partial[lane] += partial[lane + stride];
-        }
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-    }
-    if (lane == 0) {
-        f1[row] = partial[0] + f2[row];
-    }
+inline GemvValues q4_weights(device const uchar *block, uint lane) {
+    device const uint *words = reinterpret_cast<device const uint *>(block);
+    uint chunk = lane / 8;
+    uint quant_offset = 4 * (lane % 8);
+    float2 scales = float2(as_type<half2>(words[0]));
+    uint scale_low = words[1];
+    uint minimum_low = words[2];
+    uint packed_high = words[3];
+    uint scale_word = chunk < 2 ? (scale_low & 0x3f3f3f3fu)
+        : ((packed_high & 0x0f0f0f0fu) | ((scale_low & 0xc0c0c0c0u) >> 2));
+    uint minimum_word = chunk < 2 ? (minimum_low & 0x3f3f3f3fu)
+        : (((packed_high >> 4) & 0x0f0f0f0fu) | ((minimum_low & 0xc0c0c0c0u) >> 2));
+    uint shift = (chunk % 2) * 16;
+    float low_scale = scales.x * float((scale_word >> shift) & 255u);
+    float high_scale = scales.x * float((scale_word >> (shift + 8)) & 255u);
+    float low_minimum = scales.y * float((minimum_word >> shift) & 255u);
+    float high_minimum = scales.y * float((minimum_word >> (shift + 8)) & 255u);
+    uint quants = words[4 + 8 * chunk + quant_offset / 4];
+    float4 low = float4(as_type<uchar4>(quants & 0x0f0f0f0fu));
+    float4 high = float4(as_type<uchar4>((quants >> 4) & 0x0f0f0f0fu));
+    return {low_scale * low - low_minimum, high_scale * high - high_minimum};
 }
 
-inline void op_prefill_gemm(
-    device const uchar *bytes0,
-    device const float *f0,
-    device float *f1,
-    constant DispatchArgs &args,
-    threadgroup float *partial,
-    uint lane,
-    uint output
-) {
-    uint row = output % args.rows;
-    uint token = output / args.rows;
-    float sum = 0.0f;
-    for (uint column = lane; column < args.columns; column += 256) {
-        sum += weight_value(bytes0, row * args.columns + column, args.format)
-            * f0[token * args.columns + column];
-    }
-    partial[lane] = sum;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (uint stride = 128; stride > 0; stride >>= 1) {
-        if (lane < stride) {
-            partial[lane] += partial[lane + stride];
-        }
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-    }
-    if (lane == 0) {
-        f1[output] = partial[0];
-    }
+inline GemvValues q6_weights(device const uchar *block, uint lane) {
+    uint half_index = lane / 16;
+    uint quant_offset = 4 * (lane % 16);
+    uint within = quant_offset % 32;
+    uint group = quant_offset / 32;
+    uint low_bits = load_packed_word(block + ulong(64 * half_index + quant_offset));
+    uint high_bits = load_packed_word(block + ulong(128 + 32 * half_index + within));
+    float scale = float(as_type<half>(*reinterpret_cast<device const ushort *>(block + 208ul)));
+    device const char *scales = reinterpret_cast<device const char *>(
+        block + ulong(192 + 8 * half_index + within / 16));
+    float low_scale = scale * float(scales[2 * group]);
+    float high_scale = scale * float(scales[2 * group + 4]);
+    uint shift = 2 * group;
+    uint low_high_bits = ((high_bits >> shift) & 0x03030303u) << 4;
+    uint high_high_bits = ((high_bits >> (shift + 4)) & 0x03030303u) << 4;
+    float4 low = float4(as_type<uchar4>((low_bits & 0x0f0f0f0fu) | low_high_bits)) - 32.0f;
+    float4 high = float4(as_type<uchar4>(((low_bits >> 4) & 0x0f0f0f0fu) | high_high_bits)) - 32.0f;
+    return {low_scale * low, high_scale * high};
 }
 
-inline void prefill_token_tile_accumulate(
-    device const uchar *bytes0,
-    device const float *f0,
+inline GemvValues q8_weights(device const uchar *block, uint lane) {
+    float scale = float(as_type<half>(*reinterpret_cast<device const ushort *>(block)));
+    device const uchar *quants = block + ulong(2 + 8 * (lane % 4));
+    float4 low = float4(as_type<char4>(load_packed_word(quants)));
+    float4 high = float4(as_type<char4>(load_packed_word(quants + 4ul)));
+    return {low * scale, high * scale};
+}
+
+inline uint q4_column(uint lane, uint accumulator) {
+    uint chunk = lane / 8;
+    uint quant_offset = 4 * (lane % 8);
+    return 64 * chunk + quant_offset + accumulator % 4 + (accumulator / 4) * 32;
+}
+
+inline uint q6_column(uint lane, uint accumulator) {
+    uint half_index = lane / 16;
+    uint quant_offset = 4 * (lane % 16);
+    uint within = quant_offset % 32;
+    uint group = quant_offset / 32;
+    return 128 * half_index + 32 * group + within + accumulator % 4 + (accumulator / 4) * 64;
+}
+
+template <uint FORMAT>
+inline uint2 gemv_columns(uint lane) {
+    if (FORMAT == 0) {
+        return uint2(q4_column(lane, 0), q4_column(lane, 4));
+    }
+    if (FORMAT == 1) {
+        return uint2(q6_column(lane, 0), q6_column(lane, 4));
+    }
+    uint column = 32 * (lane / 4) + 8 * (lane % 4);
+    return uint2(column, column + 4);
+}
+
+template <uint FORMAT>
+inline GemvValues gemv_weights(device const uchar *block, uint lane) {
+    if (FORMAT == 0) {
+        return q4_weights(block, lane);
+    }
+    if (FORMAT == 1) {
+        return q6_weights(block, lane);
+    }
+    return q8_weights(block, lane);
+}
+
+template <uint VECTORS, uint ROWS>
+inline void gemv_store(
+    thread const GemvValues *accumulators,
+    device float *output,
+    device const float *residual,
     constant DispatchArgs &args,
-    uint row,
-    uint token_start,
-    uint lane,
-    thread float *sums
+    uint row_start,
+    ulong vector_start,
+    ushort lane
 ) {
-    constexpr uint TILE_TOKENS = LEONE_PREFILL_TOKEN_TILE;
-    for (uint column = lane; column < args.columns; column += 256) {
-        float weight = weight_value(bytes0, row * args.columns + column, args.format);
-        for (uint token_offset = 0; token_offset < TILE_TOKENS; ++token_offset) {
-            uint token = token_start + token_offset;
-            if (token < args.tokens) {
-                sums[token_offset] += weight * f0[token * args.columns + column];
+    _Pragma("unroll") for (uint vector = 0; vector < VECTORS; ++vector) {
+        _Pragma("unroll") for (uint row = 0; row < ROWS; ++row) {
+            // Eight lane accumulators fold before the fixed 32-lane shuffle tree.
+            GemvValues accumulator = accumulators[vector * ROWS + row];
+            float4 folded = accumulator.low + accumulator.high;
+            float2 pair = folded.xy + folded.zw;
+            float sum = pair.x + pair.y;
+            for (ushort offset = 16; offset > 0; offset >>= 1) {
+                sum += simd_shuffle_down(sum, offset);
+            }
+            if (lane == 0 && row_start + row < args.rows && vector_start + vector < args.tokens) {
+                ulong index = (vector_start + vector) * ulong(args.rows) + ulong(row_start + row);
+                if (args.residual != 0) {
+                    sum += residual[index];
+                }
+                output[index] = sum;
             }
         }
     }
 }
 
-inline void prefill_token_tile_store(
-    threadgroup float *partial,
-    thread const float *sums,
-    uint lane
-) {
-    constexpr uint TILE_TOKENS = LEONE_PREFILL_TOKEN_TILE;
-    for (uint token_offset = 0; token_offset < TILE_TOKENS; ++token_offset) {
-        partial[token_offset * 256 + lane] = sums[token_offset];
-    }
-}
+template <uint VECTORS, uint ROWS>
+struct GemvSources {
+    device const uchar *rows[ROWS];
+    device const float *inputs[VECTORS];
+};
 
-inline void prefill_token_tile_reduce(threadgroup float *partial, uint lane) {
-    constexpr uint TILE_TOKENS = LEONE_PREFILL_TOKEN_TILE;
-    // Each token keeps the scalar path's lane order and reduction tree.
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (uint stride = 128; stride > 0; stride >>= 1) {
-        if (lane < stride) {
-            for (uint token_offset = 0; token_offset < TILE_TOKENS; ++token_offset) {
-                uint offset = token_offset * 256;
-                partial[offset + lane] += partial[offset + lane + stride];
-            }
+template <uint FORMAT, uint VECTORS, uint ROWS>
+inline void gemv_accumulate(
+    thread const GemvSources<VECTORS, ROWS> &sources,
+    thread GemvValues *accumulators,
+    uint column_count,
+    uint2 columns,
+    ushort lane
+) {
+    constexpr uint step_bytes = FORMAT == 0 ? 144 : (FORMAT == 1 ? 210 : 8 * 34);
+    uint steps = (column_count - 1) / 256 + 1;
+    for (uint step = 0; step < steps; ++step) {
+        uint base = step * 256;
+        // Missing Q8_0 blocks perform no FMA, including no zero product.
+        if (FORMAT == 2 && base + columns.x >= column_count) {
+            continue;
         }
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-    }
-}
-
-inline void prefill_token_tile_write(
-    device float *f1,
-    constant DispatchArgs &args,
-    threadgroup float *partial,
-    uint row,
-    uint token_start,
-    uint lane
-) {
-    constexpr uint TILE_TOKENS = LEONE_PREFILL_TOKEN_TILE;
-    if (lane == 0) {
-        for (uint token_offset = 0; token_offset < TILE_TOKENS; ++token_offset) {
-            uint token = token_start + token_offset;
-            if (token < args.tokens) {
-                f1[token * args.rows + row] = partial[token_offset * 256];
+        GemvValues inputs[VECTORS];
+        _Pragma("unroll") for (uint vector = 0; vector < VECTORS; ++vector) {
+            device const float *source = sources.inputs[vector] + ulong(base);
+            inputs[vector] = {
+                *reinterpret_cast<device const float4 *>(source + ulong(columns.x)),
+                *reinterpret_cast<device const float4 *>(source + ulong(columns.y))
+            };
+        }
+        _Pragma("unroll") for (uint row = 0; row < ROWS; ++row) {
+            device const uchar *block = sources.rows[row] + ulong(step) * ulong(step_bytes);
+            GemvValues values = gemv_weights<FORMAT>(block, lane);
+            _Pragma("unroll") for (uint vector = 0; vector < VECTORS; ++vector) {
+                uint index = vector * ROWS + row;
+                accumulators[index].low = fma(values.low, inputs[vector].low, accumulators[index].low);
+                accumulators[index].high = fma(values.high, inputs[vector].high, accumulators[index].high);
             }
         }
     }
 }
 
-inline void op_prefill_gemm_token_tile(
+template <uint FORMAT, uint VECTORS, uint ROWS>
+kernel void gemv_rows(
+    device const uchar *weights [[buffer(0)]],
+    device const float *input [[buffer(1)]],
+    device float *output [[buffer(2)]],
+    device const float *residual [[buffer(3)]],
+    constant DispatchArgs &args [[buffer(12)]],
+    uint thread_index [[thread_position_in_grid]],
+    ushort lane [[thread_index_in_simdgroup]]
+) {
+    uint simd_group = thread_index / 32;
+    // Adjacent SIMD-groups share rows, so vector groups reuse cached weight blocks.
+    uint vector_groups = (args.tokens - 1) / VECTORS + 1;
+    uint row_start = (simd_group / vector_groups) * ROWS;
+    ulong vector_start = ulong(simd_group % vector_groups) * VECTORS;
+    constexpr uint block_elements = FORMAT == 2 ? 32 : 256;
+    constexpr uint block_bytes = FORMAT == 0 ? 144 : (FORMAT == 1 ? 210 : 34);
+    ulong row_bytes = ulong(args.columns / block_elements) * ulong(block_bytes);
+    uint2 columns = gemv_columns<FORMAT>(lane);
+    ulong lane_offset = FORMAT == 2 ? ulong(lane / 4) * 34ul : 0ul;
+    GemvValues accumulators[VECTORS * ROWS];
+    _Pragma("unroll") for (uint index = 0; index < VECTORS * ROWS; ++index) {
+        accumulators[index] = {float4(0.0f), float4(0.0f)};
+    }
+    GemvSources<VECTORS, ROWS> sources;
+    _Pragma("unroll") for (uint row = 0; row < ROWS; ++row) {
+        sources.rows[row] = weights + ulong(min(row_start + row, args.rows - 1)) * row_bytes + lane_offset;
+    }
+    _Pragma("unroll") for (uint vector = 0; vector < VECTORS; ++vector) {
+        ulong token = min(vector_start + ulong(vector), ulong(args.tokens - 1));
+        sources.inputs[vector] = input + token * ulong(args.columns);
+    }
+    gemv_accumulate<FORMAT, VECTORS, ROWS>(sources, accumulators, args.columns, columns, lane);
+    gemv_store<VECTORS, ROWS>(accumulators, output, residual, args, row_start, vector_start, lane);
+}
+
+template [[host_name("leone_gemv_q4_1")]] kernel void gemv_rows<0, 1, 2>(device const uchar *, device const float *, device float *, device const float *, constant DispatchArgs &, uint, ushort);
+template [[host_name("leone_gemv_q4_2")]] kernel void gemv_rows<0, 2, 2>(device const uchar *, device const float *, device float *, device const float *, constant DispatchArgs &, uint, ushort);
+template [[host_name("leone_gemv_q6_1")]] kernel void gemv_rows<1, 1, 2>(device const uchar *, device const float *, device float *, device const float *, constant DispatchArgs &, uint, ushort);
+template [[host_name("leone_gemv_q6_2")]] kernel void gemv_rows<1, 2, 2>(device const uchar *, device const float *, device float *, device const float *, constant DispatchArgs &, uint, ushort);
+template [[host_name("leone_gemv_q8_1")]] kernel void gemv_rows<2, 1, 2>(device const uchar *, device const float *, device float *, device const float *, constant DispatchArgs &, uint, ushort);
+template [[host_name("leone_gemv_q8_2")]] kernel void gemv_rows<2, 2, 2>(device const uchar *, device const float *, device float *, device const float *, constant DispatchArgs &, uint, ushort);
+
+// Each value keeps the scalar decoder's rounding order: (d * scale) * q - (dmin * min).
+template <uint SPAN>
+inline void stage_q4_span(device const uchar *block, uint local, threadgroup float4 *tile) {
+    float d = f16_value(block, 0);
+    float dmin = f16_value(block, 2);
+    uint chunk = local / 64;
+    uint scale_index = chunk * 2 + ((local & 32) != 0 ? 1 : 0);
+    uint scale;
+    uint minimum;
+    if (scale_index < 4) {
+        scale = block[4 + scale_index] & 63;
+        minimum = block[8 + scale_index] & 63;
+    } else {
+        scale = (block[8 + scale_index] & 15) | ((block[4 + scale_index - 4] >> 6) << 4);
+        minimum = (block[8 + scale_index] >> 4) | ((block[4 + scale_index] >> 6) << 4);
+    }
+    float scaled = d * float(scale);
+    float offset = dmin * float(minimum);
+    device const uint *packed = reinterpret_cast<device const uint *>(block + 16 + chunk * 32 + (local & 31));
+    for (uint quad = 0; quad < SPAN / 4; ++quad) {
+        uint word = packed[quad];
+        uint quants = (local & 32) == 0 ? (word & 0x0f0f0f0fu) : ((word >> 4) & 0x0f0f0f0fu);
+        tile[quad] = scaled * float4(as_type<uchar4>(quants)) - offset;
+    }
+}
+
+// Each value keeps the scalar decoder's rounding order: (d * scale) * (q - 32).
+template <uint SPAN>
+inline void stage_q6_span(device const uchar *block, uint local, threadgroup float4 *tile) {
+    uint half_index = local / 128;
+    uint group = (local & 127) / 32;
+    uint lane = local & 31;
+    uint scale_index = half_index * 8 + group * 2 + (lane >= 16 ? 1 : 0);
+    float d = float(as_type<half>(*reinterpret_cast<device const ushort *>(block + 208)));
+    float scaled = d * float(as_type<char>(block[192 + scale_index]));
+    uint shift = group * 2;
+    for (uint quad = 0; quad < SPAN / 4; ++quad) {
+        uint low = load_packed_word(block + half_index * 64 + (group & 1) * 32 + lane + quad * 4);
+        uint high = load_packed_word(block + 128 + half_index * 32 + lane + quad * 4);
+        uint low_bits = group < 2 ? (low & 0x0f0f0f0fu) : ((low >> 4) & 0x0f0f0f0fu);
+        uint quants = low_bits | (((high >> shift) & 0x03030303u) << 4);
+        tile[quad] = scaled * (float4(as_type<uchar4>(quants)) - 32.0f);
+    }
+}
+
+template <uint SPAN>
+inline void stage_q8_span(device const uchar *block, uint local, threadgroup float4 *tile) {
+    float d = f16_value(block, 0);
+    for (uint quad = 0; quad < SPAN / 4; ++quad) {
+        float4 quants = float4(as_type<char4>(load_packed_word(block + 2 + local + quad * 4)));
+        tile[quad] = d * quants;
+    }
+}
+
+template <uint SPAN>
+inline void stage_weight_span(
     device const uchar *bytes0,
-    device const float *f0,
-    device float *f1,
     constant DispatchArgs &args,
-    threadgroup float *partial,
-    uint lane,
-    uint group_id
+    threadgroup float4 *weights_tile,
+    uint global_row,
+    uint global_column
 ) {
-    constexpr uint TILE_TOKENS = LEONE_PREFILL_TOKEN_TILE;
-    uint row = group_id % args.rows;
-    uint token_start = (group_id / args.rows) * TILE_TOKENS;
-    float sums[TILE_TOKENS] = {0.0f, 0.0f, 0.0f, 0.0f};
-    prefill_token_tile_accumulate(bytes0, f0, args, row, token_start, lane, sums);
-    prefill_token_tile_store(partial, sums, lane);
-    prefill_token_tile_reduce(partial, lane);
-    prefill_token_tile_write(f1, args, partial, row, token_start, lane);
+    uint block_elements = args.format == 2 ? 32 : 256;
+    uint block_bytes = args.format == 0 ? 144 : (args.format == 1 ? 210 : 34);
+    device const uchar *block = bytes0
+        + (ulong(global_row) * ulong(args.columns / block_elements) + ulong(global_column / block_elements))
+            * block_bytes;
+    uint local = global_column % block_elements;
+    if (args.format == 0) {
+        stage_q4_span<SPAN>(block, local, weights_tile);
+    } else if (args.format == 1) {
+        stage_q6_span<SPAN>(block, local, weights_tile);
+    } else {
+        stage_q8_span<SPAN>(block, local, weights_tile);
+    }
 }
 
+template <uint ROWS, uint THREADS>
 inline void prefill_matrix_stage_weights(
     device const uchar *bytes0,
     constant DispatchArgs &args,
-    threadgroup float *weights_tile,
+    threadgroup float4 *weights_tile,
     uint row_start,
     uint k_base,
     uint lane
 ) {
-    for (uint index = lane;
-         index < PREFILL_MATRIX_TILE_ROWS * PREFILL_MATRIX_K_TILE;
-         index += 256) {
-        uint row = index / PREFILL_MATRIX_K_TILE;
-        uint column = index % PREFILL_MATRIX_K_TILE;
-        uint global_row = row_start + row;
-        weights_tile[index] = global_row < args.rows
-            ? weight_value(bytes0, global_row * args.columns + k_base + column, args.format)
-            : 0.0f;
+    constexpr uint span = ROWS * PREFILL_MATRIX_K_TILE / THREADS;
+    // A span that starts on a multiple of itself shares one Q4_K scale, one
+    // Q6_K scale (16 values), and one Q8_0 block.
+    static_assert(span % 4 == 0 && span <= 16, "weight span must stay inside one scale group");
+    uint offset = lane * span;
+    uint global_row = row_start + offset / PREFILL_MATRIX_K_TILE;
+    uint global_column = k_base + offset % PREFILL_MATRIX_K_TILE;
+    threadgroup float4 *destination = weights_tile + offset / 4;
+    if (global_row < args.rows) {
+        stage_weight_span<span>(bytes0, args, destination, global_row, global_column);
+        return;
+    }
+    for (uint quad = 0; quad < span / 4; ++quad) {
+        destination[quad] = float4(0.0f);
     }
 }
 
+template <uint TOKENS, uint THREADS>
 inline void prefill_matrix_stage_activation(
     device const float *f0,
     constant DispatchArgs &args,
@@ -355,120 +522,77 @@ inline void prefill_matrix_stage_activation(
     uint k_base,
     uint lane
 ) {
-    for (uint index = lane;
-         index < PREFILL_MATRIX_TILE_TOKENS * PREFILL_MATRIX_K_TILE;
-         index += 256) {
-        uint token = index / args.prefill_k_tile;
-        uint column = index % args.prefill_k_tile;
+    constexpr uint quads = PREFILL_MATRIX_K_TILE / 4;
+    for (uint index = lane; index < TOKENS * quads; index += THREADS) {
+        uint token = index / quads;
+        uint column = (index % quads) * 4;
         uint global_token = token_start + token;
-        activation_tile[index] = global_token < args.tokens
-            ? f0[global_token * args.columns + k_base + column]
-            : 0.0f;
-    }
-}
-
-inline void prefill_matrix_accumulate(
-    threadgroup float *weights_tile,
-    threadgroup float *activation_tile,
-    constant DispatchArgs &args,
-    thread simdgroup_float8x8 &accumulator,
-    ushort simdgroup
-) {
-    uint token_group = simdgroup / 4;
-    uint row_group = simdgroup & 3;
-    threadgroup const float *activation_matrix =
-        activation_tile + token_group * PREFILL_MATRIX_DIM * PREFILL_MATRIX_K_TILE;
-    threadgroup const float *weight_matrix =
-        weights_tile + row_group * PREFILL_MATRIX_DIM * PREFILL_MATRIX_K_TILE;
-    for (uint k_step = 0; k_step < args.prefill_k_tile; k_step += PREFILL_MATRIX_DIM) {
-        simdgroup_float8x8 activation;
-        simdgroup_float8x8 weights;
-        simdgroup_barrier(mem_flags::mem_none);
-        simdgroup_load(
-            activation,
-            activation_matrix + k_step,
-            PREFILL_MATRIX_K_TILE,
-            0,
-            false
-        );
-        simdgroup_barrier(mem_flags::mem_none);
-        simdgroup_load(weights, weight_matrix + k_step, PREFILL_MATRIX_K_TILE, 0, true);
-        simdgroup_barrier(mem_flags::mem_none);
-        simdgroup_multiply_accumulate(accumulator, activation, weights, accumulator);
-    }
-}
-
-inline void prefill_matrix_store(
-    device float *f1,
-    constant DispatchArgs &args,
-    threadgroup float *result_tile,
-    thread simdgroup_float8x8 &accumulator,
-    uint row_start,
-    uint token_start,
-    uint lane,
-    ushort simdgroup
-) {
-    uint token_group = simdgroup / 4;
-    uint row_group = simdgroup & 3;
-    simdgroup_store(
-        accumulator,
-        result_tile + token_group * PREFILL_MATRIX_DIM * PREFILL_MATRIX_TILE_ROWS
-            + row_group * PREFILL_MATRIX_DIM,
-        PREFILL_MATRIX_TILE_ROWS,
-        0,
-        false
-    );
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (uint index = lane;
-         index < PREFILL_MATRIX_TILE_TOKENS * PREFILL_MATRIX_TILE_ROWS;
-         index += 256) {
-        uint token = index / PREFILL_MATRIX_TILE_ROWS;
-        uint row = index % PREFILL_MATRIX_TILE_ROWS;
-        uint global_token = token_start + token;
-        uint global_row = row_start + row;
-        if (global_token < args.tokens && global_row < args.rows) {
-            f1[global_token * args.rows + global_row] = result_tile[index];
+        float4 value = float4(0.0f);
+        if (global_token < args.tokens) {
+            value = *reinterpret_cast<device const float4 *>(
+                f0 + ulong(global_token) * args.columns + k_base + column
+            );
         }
+        *reinterpret_cast<threadgroup float4 *>(activation_tile + token * PREFILL_MATRIX_K_TILE + column) = value;
     }
 }
 
+template <uint TOKENS, uint ROWS>
 inline void op_prefill_gemm_simdgroup_matrix(
     device const uchar *bytes0,
     device const float *f0,
     device float *f1,
     constant DispatchArgs &args,
-    threadgroup float *weights_tile,
+    threadgroup float4 *weights_tile,
     threadgroup float *activation_tile,
-    threadgroup float *result_tile,
     uint lane,
     ushort simdgroup,
     uint group_id
 ) {
-    uint row_tiles = (args.rows - 1) / args.prefill_tile_rows + 1;
-    uint row_start = (group_id % row_tiles) * PREFILL_MATRIX_TILE_ROWS;
-    uint token_start = (group_id / row_tiles) * args.tile_tokens;
-    simdgroup_float8x8 accumulator =
-        make_filled_simdgroup_matrix<float, PREFILL_MATRIX_DIM>(0.0f);
-
-    // Host QuantMatrix validation makes columns a multiple of 256.
-    // The 32-element K tile divides 256.
-    for (uint k_base = 0; k_base < args.columns; k_base += args.prefill_k_tile) {
-        prefill_matrix_stage_weights(bytes0, args, weights_tile, row_start, k_base, lane);
-        prefill_matrix_stage_activation(f0, args, activation_tile, token_start, k_base, lane);
+    constexpr uint token_blocks = TOKENS / PREFILL_MATRIX_DIM;
+    constexpr uint threads = PREFILL_MATRIX_THREADS;
+    static_assert(ROWS == threads / 32 * PREFILL_MATRIX_DIM, "each SIMD group owns eight rows");
+    uint row_tiles = (args.rows - 1) / ROWS + 1;
+    uint row_start = (group_id % row_tiles) * ROWS;
+    uint token_start = (group_id / row_tiles) * TOKENS;
+    uint row = simdgroup * PREFILL_MATRIX_DIM;
+    threadgroup const float *weight_matrix = reinterpret_cast<threadgroup const float *>(weights_tile)
+        + row * PREFILL_MATRIX_K_TILE;
+    simdgroup_float8x8 accumulators[token_blocks];
+    _Pragma("unroll") for (uint block = 0; block < token_blocks; ++block) {
+        accumulators[block] = make_filled_simdgroup_matrix<float, PREFILL_MATRIX_DIM>(0.0f);
+    }
+    for (uint k_base = 0; k_base < args.columns; k_base += PREFILL_MATRIX_K_TILE) {
+        prefill_matrix_stage_weights<ROWS, threads>(bytes0, args, weights_tile, row_start, k_base, lane);
+        prefill_matrix_stage_activation<TOKENS, threads>(f0, args, activation_tile, token_start, k_base, lane);
         threadgroup_barrier(mem_flags::mem_threadgroup);
-        prefill_matrix_accumulate(weights_tile, activation_tile, args, accumulator, simdgroup);
+        // Reuse each weight block across tokens without changing the ascending K order.
+        for (uint k = 0; k < PREFILL_MATRIX_K_TILE; k += PREFILL_MATRIX_DIM) {
+            simdgroup_float8x8 weights;
+            simdgroup_load(weights, weight_matrix + k, PREFILL_MATRIX_K_TILE, 0, true);
+            _Pragma("unroll") for (uint block = 0; block < token_blocks; ++block) {
+                simdgroup_float8x8 activation;
+                uint offset = block * PREFILL_MATRIX_DIM * PREFILL_MATRIX_K_TILE + k;
+                simdgroup_load(activation, activation_tile + offset, PREFILL_MATRIX_K_TILE, 0, false);
+                simdgroup_multiply_accumulate(accumulators[block], activation, weights, accumulators[block]);
+            }
+        }
         threadgroup_barrier(mem_flags::mem_threadgroup);
     }
-    prefill_matrix_store(
-        f1,
-        args,
-        result_tile,
-        accumulator,
-        row_start,
-        token_start,
-        lane,
-        simdgroup
-    );
+    // The last K barrier releases the activation tile for masked output stores.
+    static_assert(ROWS <= PREFILL_MATRIX_K_TILE, "results must fit in the activation tile");
+    _Pragma("unroll") for (uint block = 0; block < token_blocks; ++block) {
+        uint offset = block * PREFILL_MATRIX_DIM * ROWS + row;
+        simdgroup_store(accumulators[block], activation_tile + offset, ROWS, 0, false);
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    for (uint index = lane; index < TOKENS * ROWS; index += threads) {
+        uint global_token = token_start + index / ROWS;
+        uint global_row = row_start + index % ROWS;
+        if (global_token < args.tokens && global_row < args.rows) {
+            f1[global_token * args.rows + global_row] = activation_tile[index];
+        }
+    }
 }
 
 inline void op_rms_norm(
@@ -661,9 +785,10 @@ inline void op_kv_append(
     uint head_element = gid % elements_per_token;
     uint head = head_element / args.head_dim;
     uint column = head_element % args.head_dim;
+    uint source = args.row * elements_per_token + head_element;
     uint destination = (head * args.max_context + args.start_position) * args.head_dim + column;
-    h1[destination] = half(f0[head_element]);
-    h2[destination] = half(f2[head_element]);
+    h1[destination] = half(f0[source]);
+    h2[destination] = half(f2[source]);
 }
 
 inline void op_kv_append_chunk(
@@ -727,7 +852,88 @@ inline float reduce_attention_dot(
     return partial[0];
 }
 
-inline float attention_dot_contiguous(
+struct AttentionKvPosition {
+    device const half *key;
+    device const half *value;
+    uint base;
+};
+
+struct AttentionContiguousKv {
+    device const half *key;
+    device const half *value;
+    uint max_context;
+    uint head_dim;
+};
+
+struct AttentionSpanKv {
+    device const uint *descriptors;
+    device const half *key0;
+    device const half *key1;
+    device const half *key2;
+    device const half *key3;
+    device const half *value0;
+    device const half *value1;
+    device const half *value2;
+    device const half *value3;
+    uint span_count;
+    uint head_dim;
+};
+
+inline uint span_for_position(
+    device const uint *descriptors,
+    uint span_count,
+    uint position
+) {
+    for (uint span = 0; span < span_count; ++span) {
+        uint start = descriptors[span * 3];
+        uint tokens = descriptors[span * 3 + 1];
+        if (position >= start && position - start < tokens) {
+            return span;
+        }
+    }
+    return 0xffffffff;
+}
+
+inline AttentionKvPosition attention_kv_position(
+    thread const AttentionContiguousKv &kv,
+    uint position,
+    uint kv_head
+) {
+    AttentionKvPosition result;
+    result.key = kv.key;
+    result.value = kv.value;
+    result.base = (kv_head * kv.max_context + position) * kv.head_dim;
+    return result;
+}
+
+inline AttentionKvPosition attention_kv_position(
+    thread const AttentionSpanKv &kv,
+    uint position,
+    uint kv_head
+) {
+    uint span = span_for_position(kv.descriptors, kv.span_count, position);
+    uint local = position - kv.descriptors[span * 3];
+    uint capacity = kv.descriptors[span * 3 + 2];
+    device const half *key = kv.key3;
+    device const half *value = kv.value3;
+    if (span == 0) {
+        key = kv.key0;
+        value = kv.value0;
+    } else if (span == 1) {
+        key = kv.key1;
+        value = kv.value1;
+    } else if (span == 2) {
+        key = kv.key2;
+        value = kv.value2;
+    }
+    AttentionKvPosition result;
+    result.key = key;
+    result.value = value;
+    result.base = (kv_head * capacity + local) * kv.head_dim;
+    return result;
+}
+
+inline float attention_dot(
     device const float *query,
     device const half *key,
     uint query_base,
@@ -753,17 +959,15 @@ inline float attention_dot_contiguous(
     );
 }
 
-inline void attention_tiled_contiguous(
+template <typename Kv>
+inline void attention_tiled(
     device const float *query,
     device float *output,
-    device const half *key,
-    device const half *value,
+    thread const Kv &kv,
     uint query_base,
     uint output_base,
     uint context,
     uint kv_head,
-    uint max_context,
-    uint head_dim,
     threadgroup float *partial,
     threadgroup float *state,
     uint lane,
@@ -771,18 +975,19 @@ inline void attention_tiled_contiguous(
     uint simdgroup,
     uint threads_per_simdgroup
 ) {
+    uint head_dim = kv.head_dim;
     float scale = rsqrt(float(head_dim));
     if (lane == 0) {
         state[0] = -INFINITY;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
     for (uint key_position = 0; key_position < context; ++key_position) {
-        uint key_base = (kv_head * max_context + key_position) * head_dim;
-        float score = attention_dot_contiguous(
+        AttentionKvPosition position = attention_kv_position(kv, key_position, kv_head);
+        float score = attention_dot(
             query,
-            key,
+            position.key,
             query_base,
-            key_base,
+            position.base,
             head_dim,
             lane,
             simd_lane,
@@ -799,12 +1004,12 @@ inline void attention_tiled_contiguous(
     float result = 0.0f;
     float denominator = 0.0f;
     for (uint key_position = 0; key_position < context; ++key_position) {
-        uint key_base = (kv_head * max_context + key_position) * head_dim;
-        float score = attention_dot_contiguous(
+        AttentionKvPosition position = attention_kv_position(kv, key_position, kv_head);
+        float score = attention_dot(
             query,
-            key,
+            position.key,
             query_base,
-            key_base,
+            position.base,
             head_dim,
             lane,
             simd_lane,
@@ -819,7 +1024,7 @@ inline void attention_tiled_contiguous(
         threadgroup_barrier(mem_flags::mem_threadgroup);
         float probability = partial[0];
         if (lane < head_dim) {
-            result += probability * float(value[key_base + lane]);
+            result += probability * float(position.value[position.base + lane]);
         }
         threadgroup_barrier(mem_flags::mem_threadgroup);
     }
@@ -832,581 +1037,91 @@ inline void attention_tiled_contiguous(
     }
 }
 
-inline void attention_decode_tiled(
-    device const float *query,
-    device float *output,
-    device const half *key,
-    device const half *value,
-    constant DispatchArgs &args,
-    threadgroup float *partial,
-    threadgroup float *state,
-    uint lane,
-    uint head,
-    uint simd_lane,
-    uint simdgroup,
-    uint threads_per_simdgroup
-) {
-    uint head_base = head * args.head_dim;
-    uint group_size = args.n_head / args.n_head_kv;
-    uint kv_head = head / group_size;
-    attention_tiled_contiguous(
-        query,
-        output,
-        key,
-        value,
-        head_base,
-        head_base,
-        args.position + 1,
-        kv_head,
-        args.max_context,
-        args.head_dim,
-        partial,
-        state,
-        lane,
-        simd_lane,
-        simdgroup,
-        threads_per_simdgroup
-    );
-}
-
-inline void attention_prefill_tiled(
-    device const float *query,
-    device float *output,
-    device const half *key,
-    device const half *value,
-    constant DispatchArgs &args,
-    threadgroup float *partial,
-    threadgroup float *state,
-    uint lane,
-    uint group,
-    uint simd_lane,
-    uint simdgroup,
-    uint threads_per_simdgroup
-) {
-    uint token = group / args.n_head;
-    uint head = group % args.n_head;
-    uint head_base = head * args.head_dim;
-    uint elements_per_query = args.n_head * args.head_dim;
-    uint query_base = token * elements_per_query + head_base;
-    uint position = args.start_position + token;
-    uint group_size = args.n_head / args.n_head_kv;
-    uint kv_head = head / group_size;
-    attention_tiled_contiguous(
-        query,
-        output,
-        key,
-        value,
-        query_base,
-        query_base,
-        position + 1,
-        kv_head,
-        args.max_context,
-        args.head_dim,
-        partial,
-        state,
-        lane,
-        simd_lane,
-        simdgroup,
-        threads_per_simdgroup
-    );
-}
-
-inline void attention_decode_scalar(
+template <typename Kv>
+inline void attention_scalar(
     device const float *f0,
     device float *f1,
-    device const half *h0,
-    device const half *h1,
-    constant DispatchArgs &args,
-    uint gid
+    thread const Kv &kv,
+    uint query_base,
+    uint column,
+    uint context,
+    uint kv_head
 ) {
-    uint head_element = gid % (args.n_head * args.head_dim);
-    uint head = head_element / args.head_dim;
-    uint column = head_element % args.head_dim;
-    uint kv_head = head / (args.n_head / args.n_head_kv);
-    float scale = rsqrt(float(args.head_dim));
-    float maximum = -INFINITY;
-    for (uint key_position = 0; key_position <= args.position; ++key_position) {
-        float score = 0.0f;
-        for (uint index = 0; index < args.head_dim; ++index) {
-            uint query_index = head_element - column + index;
-            uint key_index = (kv_head * args.max_context + key_position) * args.head_dim + index;
-            score += f0[query_index] * float(h0[key_index]);
-        }
-        maximum = max(maximum, score * scale);
-    }
-    float denominator = 0.0f;
-    float result = 0.0f;
-    for (uint key_position = 0; key_position <= args.position; ++key_position) {
-        float score = 0.0f;
-        for (uint index = 0; index < args.head_dim; ++index) {
-            uint query_index = head_element - column + index;
-            uint key_index = (kv_head * args.max_context + key_position) * args.head_dim + index;
-            score += f0[query_index] * float(h0[key_index]);
-        }
-        float probability = exp(score * scale - maximum);
-        denominator += probability;
-        uint value_index = (kv_head * args.max_context + key_position) * args.head_dim + column;
-        result += probability * float(h1[value_index]);
-    }
-    f1[head_element] = result / denominator;
-}
-
-inline void attention_prefill(
-    device const float *f0,
-    device float *f1,
-    device const half *h0,
-    device const half *h1,
-    constant DispatchArgs &args,
-    uint gid
-) {
-    uint elements_per_query = args.n_head * args.head_dim;
-    uint token = gid / elements_per_query;
-    uint head_element = gid % elements_per_query;
-    uint head = head_element / args.head_dim;
-    uint column = head_element % args.head_dim;
-    uint query_offset = token * elements_per_query + head_element;
-    uint position = args.start_position + token;
-    uint context = position + 1;
-    uint kv_head = head / (args.n_head / args.n_head_kv);
-    float scale = rsqrt(float(args.head_dim));
+    float scale = rsqrt(float(kv.head_dim));
     float maximum = -INFINITY;
     for (uint key_position = 0; key_position < context; ++key_position) {
+        AttentionKvPosition position = attention_kv_position(kv, key_position, kv_head);
         float score = 0.0f;
-        for (uint index = 0; index < args.head_dim; ++index) {
-            uint query_index = query_offset - column + index;
-            uint key_index = (kv_head * args.max_context + key_position) * args.head_dim + index;
-            score += f0[query_index] * float(h0[key_index]);
+        for (uint index = 0; index < kv.head_dim; ++index) {
+            score += f0[query_base + index]
+                * float(position.key[position.base + index]);
         }
         maximum = max(maximum, score * scale);
     }
     float denominator = 0.0f;
     float result = 0.0f;
     for (uint key_position = 0; key_position < context; ++key_position) {
+        AttentionKvPosition position = attention_kv_position(kv, key_position, kv_head);
         float score = 0.0f;
-        for (uint index = 0; index < args.head_dim; ++index) {
-            uint query_index = query_offset - column + index;
-            uint key_index = (kv_head * args.max_context + key_position) * args.head_dim + index;
-            score += f0[query_index] * float(h0[key_index]);
+        for (uint index = 0; index < kv.head_dim; ++index) {
+            score += f0[query_base + index]
+                * float(position.key[position.base + index]);
         }
         float probability = exp(score * scale - maximum);
         denominator += probability;
-        uint value_index = (kv_head * args.max_context + key_position) * args.head_dim + column;
-        result += probability * float(h1[value_index]);
+        result += probability * float(position.value[position.base + column]);
     }
-    f1[query_offset] = result / denominator;
+    f1[query_base + column] = result / denominator;
 }
 
-inline uint span_for_position(
-    device const uint *descriptors,
-    uint span_count,
-    uint position
-) {
-    for (uint span = 0; span < span_count; ++span) {
-        uint start = descriptors[span * 3];
-        uint tokens = descriptors[span * 3 + 1];
-        if (position >= start && position - start < tokens) {
-            return span;
-        }
-    }
-    return 0xffffffff;
-}
-
-inline float span_key_value(
-    device const half *key0,
-    device const half *key1,
-    device const half *key2,
-    device const half *key3,
-    uint span,
-    uint offset
-) {
-    if (span == 0) {
-        return float(key0[offset]);
-    }
-    if (span == 1) {
-        return float(key1[offset]);
-    }
-    if (span == 2) {
-        return float(key2[offset]);
-    }
-    return float(key3[offset]);
-}
-
-inline float span_value_value(
-    device const half *value0,
-    device const half *value1,
-    device const half *value2,
-    device const half *value3,
-    uint span,
-    uint offset
-) {
-    if (span == 0) {
-        return float(value0[offset]);
-    }
-    if (span == 1) {
-        return float(value1[offset]);
-    }
-    if (span == 2) {
-        return float(value2[offset]);
-    }
-    return float(value3[offset]);
-}
-
-inline float attention_dot_span(
+template <bool PREFILL, typename Kv>
+inline void attention_dispatch(
     device const float *query,
-    device const uint *descriptors,
-    device const half *key0,
-    device const half *key1,
-    device const half *key2,
-    device const half *key3,
-    uint span_count,
-    uint position,
-    uint kv_head,
-    uint head_dim,
+    device float *output,
+    thread const Kv &kv,
+    constant DispatchArgs &args,
+    threadgroup float *partial,
+    threadgroup float *state,
     uint lane,
     uint simd_lane,
     uint simdgroup,
     uint threads_per_simdgroup,
-    threadgroup float *partial
+    uint gid,
+    uint group
 ) {
-    uint span = span_for_position(descriptors, span_count, position);
-    uint local = position - descriptors[span * 3];
-    uint capacity = descriptors[span * 3 + 2];
-    uint key_base = (kv_head * capacity + local) * head_dim;
-    float sum = 0.0f;
-    for (uint index = lane; index < head_dim; index += 256) {
-        sum += query[index] * span_key_value(key0, key1, key2, key3, span, key_base + index);
-    }
-    partial[lane] = sum;
-    return reduce_attention_dot(
-        partial,
-        lane,
-        simd_lane,
-        simdgroup,
-        threads_per_simdgroup
-    );
-}
-
-inline void attention_tiled_spans(
-    device const float *query,
-    device float *output,
-    device const uint *descriptors,
-    device const half *key0,
-    device const half *key1,
-    device const half *key2,
-    device const half *key3,
-    device const half *value0,
-    device const half *value1,
-    device const half *value2,
-    device const half *value3,
-    uint span_count,
-    uint query_base,
-    uint output_base,
-    uint context,
-    uint kv_head,
-    uint head_dim,
-    threadgroup float *partial,
-    threadgroup float *state,
-    uint lane,
-    uint simd_lane,
-    uint simdgroup,
-    uint threads_per_simdgroup
-) {
-    float scale = rsqrt(float(head_dim));
-    if (lane == 0) {
-        state[0] = -INFINITY;
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    for (uint key_position = 0; key_position < context; ++key_position) {
-        float score = attention_dot_span(
-            query + query_base,
-            descriptors,
-            key0,
-            key1,
-            key2,
-            key3,
-            span_count,
-            key_position,
+    uint head_index = args.pairing == 1 ? group : gid / args.head_dim;
+    uint head = head_index % args.n_head;
+    uint token = PREFILL ? head_index / args.n_head : 0;
+    uint query_base = (token * args.n_head + head) * args.head_dim;
+    uint context = (PREFILL ? args.start_position + token : args.position) + 1;
+    uint kv_head = head / (args.n_head / args.n_head_kv);
+    if (args.pairing == 1) {
+        attention_tiled(
+            query,
+            output,
+            kv,
+            query_base,
+            query_base,
+            context,
             kv_head,
-            head_dim,
+            partial,
+            state,
             lane,
             simd_lane,
             simdgroup,
-            threads_per_simdgroup,
-            partial
+            threads_per_simdgroup
         );
-        if (lane == 0) {
-            state[0] = max(state[0], score * scale);
-        }
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-    }
-    float maximum = state[0];
-    float result = 0.0f;
-    float denominator = 0.0f;
-    for (uint key_position = 0; key_position < context; ++key_position) {
-        float score = attention_dot_span(
-            query + query_base,
-            descriptors,
-            key0,
-            key1,
-            key2,
-            key3,
-            span_count,
-            key_position,
-            kv_head,
-            head_dim,
-            lane,
-            simd_lane,
-            simdgroup,
-            threads_per_simdgroup,
-            partial
+    } else {
+        attention_scalar(
+            query,
+            output,
+            kv,
+            query_base,
+            gid % args.head_dim,
+            context,
+            kv_head
         );
-        if (lane == 0) {
-            partial[0] = exp(score * scale - maximum);
-            denominator += partial[0];
-        }
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-        float probability = partial[0];
-        uint span = span_for_position(descriptors, span_count, key_position);
-        uint local = key_position - descriptors[span * 3];
-        uint capacity = descriptors[span * 3 + 2];
-        if (lane < head_dim) {
-            uint value_base = (kv_head * capacity + local) * head_dim;
-            result += probability
-                * span_value_value(value0, value1, value2, value3, span, value_base + lane);
-        }
-        threadgroup_barrier(mem_flags::mem_threadgroup);
     }
-    if (lane == 0) {
-        state[0] = denominator;
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (lane < head_dim) {
-        output[output_base + lane] = result / state[0];
-    }
-}
-
-inline void attention_decode_spans_tiled(
-    device const float *query,
-    device float *output,
-    device const uint *descriptors,
-    device const half *key0,
-    device const half *key1,
-    device const half *key2,
-    device const half *key3,
-    device const half *value0,
-    device const half *value1,
-    device const half *value2,
-    device const half *value3,
-    constant DispatchArgs &args,
-    threadgroup float *partial,
-    threadgroup float *state,
-    uint lane,
-    uint head,
-    uint simd_lane,
-    uint simdgroup,
-    uint threads_per_simdgroup
-) {
-    uint head_base = head * args.head_dim;
-    uint group_size = args.n_head / args.n_head_kv;
-    uint kv_head = head / group_size;
-    attention_tiled_spans(
-        query,
-        output,
-        descriptors,
-        key0,
-        key1,
-        key2,
-        key3,
-        value0,
-        value1,
-        value2,
-        value3,
-        args.row,
-        head_base,
-        head_base,
-        args.position + 1,
-        kv_head,
-        args.head_dim,
-        partial,
-        state,
-        lane,
-        simd_lane,
-        simdgroup,
-        threads_per_simdgroup
-    );
-}
-
-inline void attention_prefill_spans_tiled(
-    device const float *query,
-    device float *output,
-    device const uint *descriptors,
-    device const half *key0,
-    device const half *key1,
-    device const half *key2,
-    device const half *key3,
-    device const half *value0,
-    device const half *value1,
-    device const half *value2,
-    device const half *value3,
-    constant DispatchArgs &args,
-    threadgroup float *partial,
-    threadgroup float *state,
-    uint lane,
-    uint group,
-    uint simd_lane,
-    uint simdgroup,
-    uint threads_per_simdgroup
-) {
-    uint token = group / args.n_head;
-    uint head = group % args.n_head;
-    uint head_base = head * args.head_dim;
-    uint elements_per_query = args.n_head * args.head_dim;
-    uint query_base = token * elements_per_query + head_base;
-    uint position = args.start_position + token;
-    uint group_size = args.n_head / args.n_head_kv;
-    uint kv_head = head / group_size;
-    attention_tiled_spans(
-        query,
-        output,
-        descriptors,
-        key0,
-        key1,
-        key2,
-        key3,
-        value0,
-        value1,
-        value2,
-        value3,
-        args.row,
-        query_base,
-        query_base,
-        position + 1,
-        kv_head,
-        args.head_dim,
-        partial,
-        state,
-        lane,
-        simd_lane,
-        simdgroup,
-        threads_per_simdgroup
-    );
-}
-
-inline void attention_decode_spans_scalar(
-    device const float *f0,
-    device float *f1,
-    device const uint *descriptors,
-    device const half *key0,
-    device const half *key1,
-    device const half *key2,
-    device const half *key3,
-    device const half *value0,
-    device const half *value1,
-    device const half *value2,
-    device const half *value3,
-    constant DispatchArgs &args,
-    uint gid
-) {
-    uint head_element = gid % (args.n_head * args.head_dim);
-    uint head = head_element / args.head_dim;
-    uint column = head_element % args.head_dim;
-    uint kv_head = head / (args.n_head / args.n_head_kv);
-    float scale = rsqrt(float(args.head_dim));
-    float maximum = -INFINITY;
-    for (uint key_position = 0; key_position <= args.position; ++key_position) {
-        uint span = span_for_position(descriptors, args.row, key_position);
-        uint local = key_position - descriptors[span * 3];
-        uint capacity = descriptors[span * 3 + 2];
-        float score = 0.0f;
-        for (uint index = 0; index < args.head_dim; ++index) {
-            uint query_index = head_element - column + index;
-            uint key_index = (kv_head * capacity + local) * args.head_dim + index;
-            score += f0[query_index]
-                * span_key_value(key0, key1, key2, key3, span, key_index);
-        }
-        maximum = max(maximum, score * scale);
-    }
-    float denominator = 0.0f;
-    float result = 0.0f;
-    for (uint key_position = 0; key_position <= args.position; ++key_position) {
-        uint span = span_for_position(descriptors, args.row, key_position);
-        uint local = key_position - descriptors[span * 3];
-        uint capacity = descriptors[span * 3 + 2];
-        float score = 0.0f;
-        for (uint index = 0; index < args.head_dim; ++index) {
-            uint query_index = head_element - column + index;
-            uint key_index = (kv_head * capacity + local) * args.head_dim + index;
-            score += f0[query_index]
-                * span_key_value(key0, key1, key2, key3, span, key_index);
-        }
-        float probability = exp(score * scale - maximum);
-        denominator += probability;
-        uint value_index = (kv_head * capacity + local) * args.head_dim + column;
-        result += probability
-            * span_value_value(value0, value1, value2, value3, span, value_index);
-    }
-    f1[head_element] = result / denominator;
-}
-
-inline void attention_prefill_spans_scalar(
-    device const float *f0,
-    device float *f1,
-    device const uint *descriptors,
-    device const half *key0,
-    device const half *key1,
-    device const half *key2,
-    device const half *key3,
-    device const half *value0,
-    device const half *value1,
-    device const half *value2,
-    device const half *value3,
-    constant DispatchArgs &args,
-    uint gid
-) {
-    uint elements_per_query = args.n_head * args.head_dim;
-    uint token = gid / elements_per_query;
-    uint head_element = gid % elements_per_query;
-    uint head = head_element / args.head_dim;
-    uint column = head_element % args.head_dim;
-    uint query_offset = token * elements_per_query + head_element;
-    uint position = args.start_position + token;
-    uint context = position + 1;
-    uint kv_head = head / (args.n_head / args.n_head_kv);
-    float scale = rsqrt(float(args.head_dim));
-    float maximum = -INFINITY;
-    for (uint key_position = 0; key_position < context; ++key_position) {
-        uint span = span_for_position(descriptors, args.row, key_position);
-        uint local = key_position - descriptors[span * 3];
-        uint capacity = descriptors[span * 3 + 2];
-        float score = 0.0f;
-        for (uint index = 0; index < args.head_dim; ++index) {
-            uint query_index = query_offset - column + index;
-            uint key_index = (kv_head * capacity + local) * args.head_dim + index;
-            score += f0[query_index]
-                * span_key_value(key0, key1, key2, key3, span, key_index);
-        }
-        maximum = max(maximum, score * scale);
-    }
-    float denominator = 0.0f;
-    float result = 0.0f;
-    for (uint key_position = 0; key_position < context; ++key_position) {
-        uint span = span_for_position(descriptors, args.row, key_position);
-        uint local = key_position - descriptors[span * 3];
-        uint capacity = descriptors[span * 3 + 2];
-        float score = 0.0f;
-        for (uint index = 0; index < args.head_dim; ++index) {
-            uint query_index = query_offset - column + index;
-            uint key_index = (kv_head * capacity + local) * args.head_dim + index;
-            score += f0[query_index]
-                * span_key_value(key0, key1, key2, key3, span, key_index);
-        }
-        float probability = exp(score * scale - maximum);
-        denominator += probability;
-        uint value_index = (kv_head * capacity + local) * args.head_dim + column;
-        result += probability
-            * span_value_value(value0, value1, value2, value3, span, value_index);
-    }
-    f1[query_offset] = result / denominator;
 }
 
 struct PrefixTile {
@@ -1750,7 +1465,7 @@ inline bool argmax_candidate_wins(
     float best_value,
     uint best_index
 ) {
-    return !isnan(candidate_value) && (isnan(best_value) || candidate_value > best_value
+    return isfinite(candidate_value) && (best_index == UINT_MAX || candidate_value > best_value
         || (candidate_value == best_value && candidate_index < best_index));
 }
 
@@ -1762,8 +1477,8 @@ inline void op_argmax(
     threadgroup uint *partial_indices,
     uint lane
 ) {
-    uint best = 0;
-    float best_value = f0[0];
+    uint best = UINT_MAX;
+    float best_value = -INFINITY;
     for (uint index = lane; index < args.columns;) {
         float value = f0[index];
         if (argmax_candidate_wins(value, index, best_value, best)) {
@@ -1806,61 +1521,22 @@ inline void op_increment(device uint *u0) {
 
 #define LEONE_SPAN_KERNEL_ARGS     device const float *f0 [[buffer(1)]],     device float *f1 [[buffer(2)]],     device const uint *u0 [[buffer(3)]],     device const half *h0 [[buffer(5)]],     device const half *h1 [[buffer(6)]],     device const half *h2 [[buffer(7)]],     device const half *h3 [[buffer(8)]],     device const half *h4 [[buffer(9)]],     device const half *h5 [[buffer(10)]],     device const half *h6 [[buffer(11)]],     device const half *h7 [[buffer(12)]],     constant DispatchArgs &args [[buffer(13)]],     uint3 gid [[thread_position_in_grid]],     uint3 group [[threadgroup_position_in_grid]]
 
-kernel void leone_gemv(
-    LEONE_REDUCTION_KERNEL_ARGS
-) {
-    threadgroup float partial[256];
-    op_gemv(bytes0, f0, f1, args, partial, gid.x % 256, group.x);
-}
-
-kernel void leone_gemv_residual(
-    LEONE_REDUCTION_KERNEL_ARGS
-) {
-    threadgroup float partial[256];
-    op_gemv_residual(bytes0, f0, f1, f2, args, partial, gid.x % 256, group.x);
-}
-
-kernel void leone_prefill_gemm(
-    LEONE_REDUCTION_KERNEL_ARGS
-) {
-    if (args.tile_tokens == PREFILL_MATRIX_TILE_TOKENS) {
-        threadgroup float weights_tile[
-            PREFILL_MATRIX_TILE_ROWS * PREFILL_MATRIX_K_TILE
-        ];
-        threadgroup float activation_tile[
-            PREFILL_MATRIX_TILE_TOKENS * PREFILL_MATRIX_K_TILE
-        ];
-        threadgroup float result_tile[
-            PREFILL_MATRIX_TILE_TOKENS * PREFILL_MATRIX_TILE_ROWS
-        ];
-        op_prefill_gemm_simdgroup_matrix(
-            bytes0,
-            f0,
-            f1,
-            args,
-            weights_tile,
-            activation_tile,
-            result_tile,
-            gid.x % 256,
-            ushort((gid.x % 256) / 32),
-            group.x
-        );
-    } else if (args.tile_tokens == LEONE_PREFILL_TOKEN_TILE) {
-        threadgroup float partial[LEONE_PREFILL_TOKEN_TILE * 256];
-        op_prefill_gemm_token_tile(
-            bytes0,
-            f0,
-            f1,
-            args,
-            partial,
-            gid.x % 256,
-            group.x
-        );
-    } else {
-        threadgroup float partial[256];
-        op_prefill_gemm(bytes0, f0, f1, args, partial, gid.x % 256, group.x);
+#define LEONE_PREFILL_GEMM_KERNEL(NAME, TOKENS, ROWS)                                       \
+    [[max_total_threads_per_threadgroup(PREFILL_MATRIX_THREADS)]]                           \
+    kernel void NAME(LEONE_REDUCTION_KERNEL_ARGS) {                                         \
+        constexpr uint threads = PREFILL_MATRIX_THREADS;                                    \
+        threadgroup float4 weights_tile[ROWS * PREFILL_MATRIX_K_TILE / 4];                  \
+        threadgroup float activation_tile[TOKENS * PREFILL_MATRIX_K_TILE];                  \
+        if (args.tile_tokens == TOKENS && args.prefill_tile_rows == ROWS                    \
+            && args.prefill_k_tile == PREFILL_MATRIX_K_TILE) {                              \
+            op_prefill_gemm_simdgroup_matrix<TOKENS, ROWS>(                                 \
+                bytes0, f0, f1, args, weights_tile, activation_tile,                        \
+                gid.x % threads, ushort((gid.x % threads) / 32), group.x);                  \
+        }                                                                                   \
     }
-}
+
+LEONE_PREFILL_GEMM_KERNEL(leone_prefill_gemm_t8, 8, 32)
+LEONE_PREFILL_GEMM_KERNEL(leone_prefill_gemm_t32, 32, 32)
 
 kernel void leone_rms_norm(LEONE_REDUCTION_KERNEL_ARGS) {
     threadgroup float partial[256];
@@ -1912,24 +1588,26 @@ kernel void leone_attention_decode(
     threadgroup float partial[256];
     threadgroup float state[1];
     uint lane = gid.x % 256;
-    if (args.pairing == 1) {
-        attention_decode_tiled(
-            f0,
-            f1,
-            h0,
-            h1,
-            args,
-            partial,
-            state,
-            lane,
-            group.x,
-            simd_lane,
-            simdgroup,
-            threads_per_simdgroup
-        );
-    } else {
-        attention_decode_scalar(f0, f1, h0, h1, args, gid.x);
-    }
+    AttentionContiguousKv kv = {
+        h0,
+        h1,
+        args.max_context,
+        args.head_dim
+    };
+    attention_dispatch<false>(
+        f0,
+        f1,
+        kv,
+        args,
+        partial,
+        state,
+        lane,
+        simd_lane,
+        simdgroup,
+        threads_per_simdgroup,
+        gid.x,
+        group.x
+    );
 }
 
 kernel void leone_attention_prefill(
@@ -1941,24 +1619,26 @@ kernel void leone_attention_prefill(
     threadgroup float partial[256];
     threadgroup float state[1];
     uint lane = gid.x % 256;
-    if (args.pairing == 1) {
-        attention_prefill_tiled(
-            f0,
-            f1,
-            h0,
-            h1,
-            args,
-            partial,
-            state,
-            lane,
-            group.x,
-            simd_lane,
-            simdgroup,
-            threads_per_simdgroup
-        );
-    } else {
-        attention_prefill(f0, f1, h0, h1, args, gid.x);
-    }
+    AttentionContiguousKv kv = {
+        h0,
+        h1,
+        args.max_context,
+        args.head_dim
+    };
+    attention_dispatch<true>(
+        f0,
+        f1,
+        kv,
+        args,
+        partial,
+        state,
+        lane,
+        simd_lane,
+        simdgroup,
+        threads_per_simdgroup,
+        gid.x,
+        group.x
+    );
 }
 
 kernel void leone_attention_decode_spans(
@@ -1970,45 +1650,33 @@ kernel void leone_attention_decode_spans(
     threadgroup float partial[256];
     threadgroup float state[1];
     uint lane = gid.x % 256;
-    if (args.pairing == 1) {
-        attention_decode_spans_tiled(
-            f0,
-            f1,
-            u0,
-            h0,
-            h2,
-            h4,
-            h6,
-            h1,
-            h3,
-            h5,
-            h7,
-            args,
-            partial,
-            state,
-            lane,
-            group.x,
-            simd_lane,
-            simdgroup,
-            threads_per_simdgroup
-        );
-    } else {
-        attention_decode_spans_scalar(
-            f0,
-            f1,
-            u0,
-            h0,
-            h2,
-            h4,
-            h6,
-            h1,
-            h3,
-            h5,
-            h7,
-            args,
-            gid.x
-        );
-    }
+    AttentionSpanKv kv = {
+        u0,
+        h0,
+        h2,
+        h4,
+        h6,
+        h1,
+        h3,
+        h5,
+        h7,
+        args.row,
+        args.head_dim
+    };
+    attention_dispatch<false>(
+        f0,
+        f1,
+        kv,
+        args,
+        partial,
+        state,
+        lane,
+        simd_lane,
+        simdgroup,
+        threads_per_simdgroup,
+        gid.x,
+        group.x
+    );
 }
 
 kernel void leone_attention_prefill_spans(
@@ -2020,45 +1688,33 @@ kernel void leone_attention_prefill_spans(
     threadgroup float partial[256];
     threadgroup float state[1];
     uint lane = gid.x % 256;
-    if (args.pairing == 1) {
-        attention_prefill_spans_tiled(
-            f0,
-            f1,
-            u0,
-            h0,
-            h2,
-            h4,
-            h6,
-            h1,
-            h3,
-            h5,
-            h7,
-            args,
-            partial,
-            state,
-            lane,
-            group.x,
-            simd_lane,
-            simdgroup,
-            threads_per_simdgroup
-        );
-    } else {
-        attention_prefill_spans_scalar(
-            f0,
-            f1,
-            u0,
-            h0,
-            h2,
-            h4,
-            h6,
-            h1,
-            h3,
-            h5,
-            h7,
-            args,
-            gid.x
-        );
-    }
+    AttentionSpanKv kv = {
+        u0,
+        h0,
+        h2,
+        h4,
+        h6,
+        h1,
+        h3,
+        h5,
+        h7,
+        args.row,
+        args.head_dim
+    };
+    attention_dispatch<true>(
+        f0,
+        f1,
+        kv,
+        args,
+        partial,
+        state,
+        lane,
+        simd_lane,
+        simdgroup,
+        threads_per_simdgroup,
+        gid.x,
+        group.x
+    );
 }
 
 inline void op_kv_copy_span(

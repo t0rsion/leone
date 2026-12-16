@@ -1,0 +1,210 @@
+{
+  "backend": "cuda",
+  "bounds": {
+    "absolute_mean_kld_nats_max": 0.1,
+    "quality_matched_peer_mean_kld_gap_nats_max": 0.005,
+    "same_artifact_leone_excess_mean_kld_nats_max": 0.001
+  },
+  "contract": "short",
+  "corpus_path": "corpus/quality-v03.txt",
+  "corpus_sha256": "5ffe6a5add1432254f5a2a4da6596941177af7a94fa8c8b432b4a48ac2fcdad3",
+  "evaluation": {
+    "available_rows": 2399,
+    "first_row": 0,
+    "last_row": 2398,
+    "scored_rows": 2399,
+    "stride_tokens": 511,
+    "token_count": 2400,
+    "window_tokens": 512
+  },
+  "excess_mean_kld_nats": -0.01628196399093041,
+  "family": "qwen3.5-9b",
+  "leone_binary_sha256": "ea09938f4af7a57e7938716312870730e7ef0666bc2f57789e138643681fc50b",
+  "leone_commit": "222d0cefd181914ee6aced19927dd140f575598a",
+  "llama_build": {
+    "cmake_cache_sha256": "ecda3e7265dded86760d00612729e62f9d77972a502ec7630dc48e4989c1d0b2",
+    "directory": "external/llama.cpp/build",
+    "executable_sha256": "b934f9653dfb43bd1b328c9f0def2c585bdef011ea0727baddc131f709f87390",
+    "linked_libraries_sha256": "8185076a540e2fcfcf925dff832921a933ab3799a798f85a90697514b2272d98",
+    "profile": "release",
+    "source_commit": "d7fa69b7de2186b16c1024572273130d631038d7",
+    "source_tree_dirty": false
+  },
+  "llama_commit": "d7fa69b7de2186b16c1024572273130d631038d7",
+  "logits": {
+    "leone": {
+      "bytes": 2382878720,
+      "path": "target/model-quality/qwen35-short/subject-cuda-222d0ce.f32",
+      "sha256": "a49ce8744d87bc9c61e03c3b08cae5dac78d4e85f13de2e8b0ffc2c14c270c32"
+    },
+    "llama_cpp": {
+      "bytes": 2382878720,
+      "path": "target/model-quality/qwen35-short/llama-q4-cuda-full.f32",
+      "sha256": "e78f0d4eb6a32225261d1511e01b8dbe7039212921607a2b4175e2349023b2f1"
+    },
+    "oracle": {
+      "bytes": 2382878720,
+      "path": "target/model-quality/qwen35-short/oracle.f32",
+      "sha256": "3b52fe3d5c972be3f8152d26d0cbaa6ff2a7807bc396975003f6f66bb0e231c8"
+    }
+  },
+  "offline_scope": "full logits require local regeneration for full numeric replay",
+  "oracle_model_path": "models/Qwen3.5-9B-official-c2022362-BF16.gguf",
+  "oracle_model_sha256": "ced2454ea7b9caa94921cf95baa5ef0a61b4e2c1f0017bf393d1e81b68d0a7ec",
+  "peer_gap": {
+    "status": "unassessed"
+  },
+  "receipts": {
+    "leone": {
+      "bytes": 1732,
+      "path": "leone_receipt.json",
+      "sha256": "a75b2356b2050ae0b78b10b3b4eb12131edb92f517ff5cdd8bc7801281bfe329"
+    },
+    "llama_cpp": {
+      "bytes": 1737,
+      "path": "llama_cpp_receipt.json",
+      "sha256": "e333fc41691a3457bc21b79dcfabe8ec3a3e628df27a37778278c12c754548d5"
+    }
+  },
+  "samples": {
+    "artifacts": {
+      "leone": {
+        "file": {
+          "bytes": 7946240,
+          "path": "samples/leone.f32",
+          "sha256": "6c73603fe848dfe1eb880995f8d05634a6800129561ff35eadbe93bff438e63b"
+        },
+        "row_sha256": [
+          "3796ed7f1ccf4ebe823b55190d9ecef5f66f0895f85c74a8cb33cde7416f21a8",
+          "fbdc0f42ae0d61f80aa936bb5e3dca7aa38d19c936b677cf1bd24063b1cdc5cf",
+          "061d4fd349e2912f143e43bb761da084ad32281d406abef4567ee2322330a334",
+          "efbbce27447821bcfbf69912e92f58411a33147a76c2692c583eab78609bf40e",
+          "663cb1ab6d8f183eb88ef4eb93135e7eb3d1d58ac916a98753776c608bcb6660",
+          "634d2e8641ceb9427c0bcfbf0a3da87625e277da8cc11d355a392141987026bf",
+          "7abb741110a457dd3183cd2892f1d826896f472b1563c088136c22e9d95ecdb0",
+          "2bc737489cef074a88dd4c8c8373d824efc58996e0f6d41b831250a4d491beee"
+        ]
+      },
+      "llama_cpp": {
+        "file": {
+          "bytes": 7946240,
+          "path": "samples/llama_cpp.f32",
+          "sha256": "1db208dc269f47ad663a0aeeb695a4160473321d87befd2c6097df9c4a9f80d5"
+        },
+        "row_sha256": [
+          "cdbd8c35221015d2c413d2a241635ed00f561f1fa2dac10b2fa325ad8a276e4d",
+          "7df1079322b6cf4ae72778d41c7a39800aca7b01855567429ea7968235505803",
+          "0ad2db836df0d0e18d14aa5af73e7768e9a4d7bb75b8d8750da46543ca01aacd",
+          "b68fc9605c2d39d1ced7adfb31e6b1ad9015a649e95359eb10d9199897bd527f",
+          "bb4546ec336215bb198fa3fb5fb015f6c3e78fdf946211039d8399304a237a48",
+          "1a10d08dbc5d9b9ca624589654cdcd5f625b9b824291ddf118b016a96b986a0c",
+          "c701c219dec54629b6df487cd51218ec196cf1f1f48d534ae0fbb1fad0c92a5f",
+          "ccdd0cea9e37c3067ffd1e5578a6bf5cc89afbb71f8031133ae3d2a15d3ee9ef"
+        ]
+      },
+      "oracle": {
+        "file": {
+          "bytes": 7946240,
+          "path": "samples/oracle.f32",
+          "sha256": "c4720aa4ae3e2d97b0758c493160696138b7eb2e1e136b7578e3e168e37e1c71"
+        },
+        "row_sha256": [
+          "209fa11ff4d38cc634abadc4135dff8863400db8fccba5fd6677fe9430c450f1",
+          "cde23e5513269a94f91ccefe012aeadb965aaf23f56e7e4400a65240259345df",
+          "18d1b7793c9669267c89f8c3c9a68ebed5cd2237cd4bae198d2a6a3e0a587e15",
+          "ad8af2d24f628f41693db674cb9bfa81cf5b63f685dd9593ada0f2e964cdb968",
+          "a11ae60f1aaa6611ccf4790b54196920126808c8a99ed75a0aebcc6feb224b2c",
+          "aef343774c185ca536dc2007fb84f6a22040b242c0109f332138d6aba0be86fe",
+          "cd7e86746a6c4d625bbe293a0df99cf0898652863bece92ee2150850df34f5a6",
+          "f9cfa5da3ea095d7f73648dea04843dacfd8129978f679e5b0d20bbf7f69fa34"
+        ]
+      }
+    },
+    "count": 8,
+    "indices": [
+      0,
+      342,
+      685,
+      1027,
+      1370,
+      1712,
+      2055,
+      2398
+    ]
+  },
+  "schema_version": "leone.model-quality-pair.v1",
+  "sidecars": {
+    "corpus_bytes": {
+      "bytes": 10904,
+      "path": "corpus.txt",
+      "sha256": "5ffe6a5add1432254f5a2a4da6596941177af7a94fa8c8b432b4a48ac2fcdad3"
+    },
+    "derived_model": {
+      "bytes": 5850,
+      "path": "derived_model.json",
+      "sha256": "cc9f0edfce143c7518e96d02359ce656c1a2cc1b1281db652e715c8379bfcc83"
+    },
+    "leone_producer": {
+      "bytes": 3928,
+      "path": "leone_producer.json",
+      "sha256": "1fdc9187629ed0849875e3a95fb71dd1cac3b47127678c25ac1f7d0966ac3c63"
+    },
+    "leone_receipt": {
+      "bytes": 1732,
+      "path": "leone_receipt.json",
+      "sha256": "a75b2356b2050ae0b78b10b3b4eb12131edb92f517ff5cdd8bc7801281bfe329"
+    },
+    "llama_cpp_producer": {
+      "bytes": 5149,
+      "path": "llama_cpp_producer.json",
+      "sha256": "76b94cdd2e5d12eefcebebdabaa42e72876ba33a8c349c747f7a366ec48e4f8f"
+    },
+    "llama_cpp_receipt": {
+      "bytes": 1737,
+      "path": "llama_cpp_receipt.json",
+      "sha256": "e333fc41691a3457bc21b79dcfabe8ec3a3e628df27a37778278c12c754548d5"
+    },
+    "model_policy": {
+      "bytes": 4734,
+      "path": "model_policy.json",
+      "sha256": "b0d920f8d5a030c8bf64f7e5ec297fca42e0e6b34a6f30f2ce3a330747932f90"
+    },
+    "oracle_producer": {
+      "bytes": 3675,
+      "path": "oracle_producer.json",
+      "sha256": "8fc6ceadc63e1bd846604d8a051dcf5f1eb059048539c6ffafc082ab6e3b6705"
+    },
+    "oracle_stage": {
+      "bytes": 6612,
+      "path": "oracle_stage.json",
+      "sha256": "69160d1c82cc968b04a69bd4ea8480ff7ea457f79fbdb32810a68c33936ccd17"
+    },
+    "per_position": {
+      "bytes": 189896,
+      "path": "per_position.json",
+      "sha256": "c3cf2fb8afa12db052e938d43a432478c42bfcdf0665ebcf54e16884e61aeef6"
+    },
+    "policy": {
+      "bytes": 4734,
+      "path": "policy.json",
+      "sha256": "b0d920f8d5a030c8bf64f7e5ec297fca42e0e6b34a6f30f2ce3a330747932f90"
+    },
+    "token_bytes": {
+      "bytes": 9600,
+      "path": "tokens.u32le",
+      "sha256": "cc4229c8fc8b8dbb8e2196203775c2bd5367f412774a3c9dacb1e8f02e5c789c"
+    },
+    "tokenization": {
+      "bytes": 3420,
+      "path": "tokenization.json",
+      "sha256": "e6d1f9b9a8aedce522c9b2008c472774d8111649b7ce994b5c068bf3d68204c3"
+    }
+  },
+  "stage_path": "target/model-quality/qwen35-short/stage-checked",
+  "subject_model_path": "models/Qwen3.5-9B-official-c2022362-Q4_K_M.gguf",
+  "subject_model_sha256": "0683820a742ba2d7178cd2676204cd2dd36e3def8f014784638384b191e955b9",
+  "token_dir": "target/model-quality/qwen35-short",
+  "token_path": "target/model-quality/qwen35-short/tokens.u32le",
+  "token_sha256": "cc4229c8fc8b8dbb8e2196203775c2bd5367f412774a3c9dacb1e8f02e5c789c",
+  "vocab_size": 248320
+}

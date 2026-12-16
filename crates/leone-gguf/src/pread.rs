@@ -45,6 +45,21 @@ impl ReadOnlyFile {
         self.file.read_exact_at(&mut bytes, offset)?;
         Ok(bytes)
     }
+
+    pub(crate) fn read_into(&self, offset: u64, bytes: &mut [u8]) -> Result<()> {
+        let end = offset
+            .checked_add(bytes.len() as u64)
+            .ok_or(Error::IntegerOverflow("verified file range"))?;
+        if end > self.len {
+            return Err(Error::ChangedDuringVerifiedRead);
+        }
+        self.file.read_exact_at(bytes, offset)?;
+        Ok(())
+    }
+
+    pub(crate) fn still_same_length(&self) -> Result<bool> {
+        Ok(self.file.metadata()?.len() == self.len)
+    }
 }
 
 fn allocate_bytes(len: usize, what: &'static str) -> Result<Vec<u8>> {

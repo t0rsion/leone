@@ -1,3 +1,5 @@
+mod support;
+
 use leone::backend::{MemoryAccounting, MemoryClass};
 use leone::{
     Backend, BatchSession, DecodeExecution, GenerateOptions, GenerationSession,
@@ -8,7 +10,8 @@ use leone_cuda::CudaBackend;
 use std::cell::Cell;
 use std::error::Error;
 use std::num::NonZeroUsize;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use support::{llama_model_path, model_path};
 
 type TestResult<T = ()> = Result<T, Box<dyn Error>>;
 
@@ -1120,22 +1123,6 @@ fn lifecycle_prompt() -> &'static str {
 fn long_prompt() -> &'static str {
     "A bounded prefill processes this prompt in several fixed chunks before decode starts. \
      The cancellation point must occur after one chunk and before the next chunk."
-}
-
-fn model_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(|path| path.parent())
-        .expect("crate is under workspace/crates")
-        .join("models/Qwen3-8B-Q4_K_M.gguf")
-}
-
-fn llama_model_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(|path| path.parent())
-        .expect("crate is under workspace/crates")
-        .join("models/Llama-3.2-1B-Instruct-Q4_K_M.gguf")
 }
 
 #[derive(Debug, Clone, Copy)]
