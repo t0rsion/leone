@@ -103,7 +103,7 @@ class BuildProvenanceTests(unittest.TestCase):
     def build(self, root=None, features=None):
         """Build and run the fixture; return its identity and whether Cargo recompiled it."""
         root = root or self.root
-        command = ["cargo", "+1.92", "build", "--offline", "--manifest-path",
+        command = ["cargo", "+1.92", "build", "--offline", "--message-format=json", "--manifest-path",
                    str(root / "crates/app/Cargo.toml")]
         if features:
             command.extend(["--features", ",".join(features)])
@@ -111,7 +111,10 @@ class BuildProvenanceTests(unittest.TestCase):
         completed = subprocess.run(command, cwd=root, env=environment, check=True, capture_output=True,
                                    text=True)
         output = subprocess.check_output([str(self.target / "debug" / "fixture-app")], text=True)
-        return json.loads(output), "Compiling fixture-app" in completed.stderr
+        messages = map(json.loads, completed.stdout.splitlines())
+        artifact, = (m for m in messages if m["reason"] == "compiler-artifact"
+                     and m["target"]["name"] == "fixture-app")
+        return json.loads(output), not artifact["fresh"]
 
     def edit(self, root=None):
         source = (root or self.root) / "crates" / "app" / "src" / "main.rs"
