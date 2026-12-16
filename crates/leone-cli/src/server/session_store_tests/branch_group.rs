@@ -150,7 +150,14 @@ pub(super) fn admit_group_plan<B: Backend>(
     service: &mut ChatService<B>,
     plan: ChatPlan,
 ) -> QueuedChat {
-    let (transport, client, incoming) = test_server_incoming();
+    admit_group_plan_with_transport(service, plan, test_server_incoming())
+}
+
+pub(super) fn admit_group_plan_with_transport<B: Backend>(
+    service: &mut ChatService<B>,
+    plan: ChatPlan,
+    (transport, client, incoming): (Transport<HttpRequest>, TcpStream, Incoming<HttpRequest>),
+) -> QueuedChat {
     let request_id = RequestId(incoming.request_id);
     let spec = scheduled_chat_spec(
         &service.executor().server,
@@ -178,7 +185,7 @@ fn admit_group(service: &mut ChatService<CpuBackend>, stream: bool) -> QueuedCha
     admit_group_plan(service, group_plan(3, stream, "parent", &[1, 2, 3, 4]))
 }
 
-fn parsed_response(wire: &str) -> Value {
+pub(super) fn parsed_response(wire: &str) -> Value {
     serde_json::from_str(wire.split_once("\r\n\r\n").unwrap().1).unwrap()
 }
 

@@ -605,7 +605,7 @@ fn cuda_qwen3_serve_requests_at_the_context_limit_stay_within_their_promises() {
         ServiceBudgetArgs::default(),
     )
     .expect("service memory");
-    let mut service = serve_service(
+    let setup = cuda_serve_setup(
         backend,
         memory,
         &[
@@ -617,6 +617,7 @@ fn cuda_qwen3_serve_requests_at_the_context_limit_stay_within_their_promises() {
             "8192".to_owned(),
         ],
     );
+    let mut service = scheduled_service(setup);
     let page = usize::try_from(service.scheduler().policy().kv_page_tokens).expect("page");
     send_conversation(&mut service, 1, 8192 - 2 * page, 2 * page);
     // After the first request the ledger holds about 0.7 MB above the cached workspaces,
@@ -639,7 +640,7 @@ fn cuda_qwen3_serve_short_and_chunk_edge_requests_stay_within_their_promises() {
         ServiceBudgetArgs::default(),
     )
     .expect("service memory");
-    let mut service = serve_service(
+    let setup = cuda_serve_setup(
         backend,
         memory,
         &[
@@ -653,6 +654,7 @@ fn cuda_qwen3_serve_short_and_chunk_edge_requests_stay_within_their_promises() {
             CHUNK.to_string(),
         ],
     );
+    let mut service = scheduled_service(setup);
     let workspace = service.scheduler().policy().request_memory.workspace;
     assert!(workspace.bytes(4).unwrap() < workspace.bytes(CHUNK as u64).unwrap());
     let prompts = [1, 4, CHUNK - 1, CHUNK, CHUNK + 1, 2 * CHUNK - 1];
@@ -673,7 +675,7 @@ fn cuda_qwen3_serve_decodes_eight_concurrent_requests_in_one_graph() {
         ServiceBudgetArgs::default(),
     )
     .expect("service memory");
-    let mut service = serve_service(
+    let setup = cuda_serve_setup(
         backend,
         memory,
         &[
@@ -687,19 +689,33 @@ fn cuda_qwen3_serve_decodes_eight_concurrent_requests_in_one_graph() {
             "8192".to_owned(),
         ],
     );
+    let timeout = setup.request_timeout;
+    let output_bytes = setup.max_output_bytes;
+    let mut service = scheduled_service(setup);
     let mut chats: Vec<_> = (1..=8)
         .map(|first| {
             let prompt: Vec<_> = (0..200).map(|index| first + index % 5).collect();
             let plan = planned_chat(&service.executor().server, &prompt, 64);
-            branch_group::admit_group_plan(&mut service, plan)
+            let id = plan.completion_id.clone();
+            let transport = test_server_incoming_with(timeout, output_bytes);
+            let chat = branch_group::admit_group_plan_with_transport(&mut service, plan, transport);
+            (id, chat)
         })
         .collect();
     while service.has_runnable_requests() {
         service.tick_batch(scheduler_now_ns()).expect("tick");
     }
-    for (index, chat) in chats.iter_mut().enumerate() {
+    assert_eq!(service.scheduler().stats().max_batch_width, 8);
+    for (id, chat) in &mut chats {
         let wire = read_test_response(&mut chat.client);
-        assert!(wire.starts_with("HTTP/1.1 200"), "request {index}: {wire}");
+        assert!(wire.starts_with("HTTP/1.1 200"), "request {id}: {wire}");
+        let response = branch_group::parsed_response(&wire);
+        assert_eq!(response["id"], id.as_str());
+        assert_eq!(response["usage"]["prompt_tokens"], 200);
+        assert!(matches!(
+            response["usage"]["completion_tokens"].as_u64(),
+            Some(1..=64)
+        ));
     }
     assert_within_resolved_bound(&service);
 }
@@ -1092,15 +1108,14 @@ fn assert_within_resolved_bound<B: Backend>(service: &ChatService<B>) {
 }
 
 #[cfg(feature = "cuda")]
-fn serve_service<B: Backend>(
+fn cuda_serve_setup<B: Backend>(
     backend: B,
     memory: ServerMemory,
     arguments: &[String],
-) -> ChatService<B> {
+) -> ServeSetup<B> {
     let arguments = parse(arguments).expect("serve arguments");
     let binding = test_serve_binding(&arguments);
-    let setup = build_serve_setup(backend, arguments, binding, memory).expect("serve setup");
-    scheduled_service(setup)
+    build_serve_setup(backend, arguments, binding, memory).expect("serve setup")
 }
 
 fn scheduled_service<B: Backend>(setup: ServeSetup<B>) -> ChatService<B> {
@@ -1191,7 +1206,7 @@ impl GateTwoService {
             ServiceBudgetArgs::default(),
         )
         .expect("service memory");
-        let service = serve_service(
+        let setup = cuda_serve_setup(
             backend,
             memory,
             &[
@@ -1205,6 +1220,7 @@ impl GateTwoService {
                 root.join("receipts").display().to_string(),
             ],
         );
+        let service = scheduled_service(setup);
         Self { service, target }
     }
 
