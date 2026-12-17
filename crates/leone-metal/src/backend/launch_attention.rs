@@ -233,10 +233,13 @@ impl MetalBackend {
         shape: AttentionShape,
         position: usize,
     ) -> Result<(), BackendError> {
-        if cache.spans().len() > MAX_DIRECT_KV_SPANS {
-            return self.dispatch_gathered_decode(query, cache, output, shape, position);
-        }
-        self.dispatch_direct_decode(query, cache, output, shape, position)
+        self.with_span_scratch(|backend| {
+            if cache.spans().len() > MAX_DIRECT_KV_SPANS {
+                backend.dispatch_gathered_decode(query, cache, output, shape, position)
+            } else {
+                backend.dispatch_direct_decode(query, cache, output, shape, position)
+            }
+        })
     }
 
     fn dispatch_gathered_prefill(
@@ -306,17 +309,20 @@ impl MetalBackend {
         start_position: usize,
         tokens: usize,
     ) -> Result<(), BackendError> {
-        if cache.spans().len() > MAX_DIRECT_KV_SPANS {
-            return self.dispatch_gathered_prefill(
-                query,
-                cache,
-                output,
-                shape,
-                start_position,
-                tokens,
-            );
-        }
-        self.dispatch_direct_prefill(query, cache, output, shape, start_position, tokens)
+        self.with_span_scratch(|backend| {
+            if cache.spans().len() > MAX_DIRECT_KV_SPANS {
+                backend.dispatch_gathered_prefill(
+                    query,
+                    cache,
+                    output,
+                    shape,
+                    start_position,
+                    tokens,
+                )
+            } else {
+                backend.dispatch_direct_prefill(query, cache, output, shape, start_position, tokens)
+            }
+        })
     }
 
     fn attention_decode_args(

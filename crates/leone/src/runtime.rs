@@ -275,6 +275,16 @@ impl<B: Backend> Runtime<B> {
         .map_err(Into::into)
     }
 
+    fn attention_shape(&self, capacity: usize) -> Result<AttentionShape, RuntimeError> {
+        AttentionShape::new(
+            self.model.config.n_head,
+            self.model.config.n_head_kv,
+            self.model.config.head_dim,
+            capacity,
+        )
+        .map_err(Into::into)
+    }
+
     fn hybrid_sequence_limit(&self, attention: AttentionShape) -> usize {
         self.sequence_context_limit.min(attention.max_context())
     }

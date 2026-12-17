@@ -15,7 +15,7 @@ draft-fixtures = []
 
 [dependencies]
 half.workspace = true
-leone-gguf = { version = "0.5.0", path = "../leone-gguf" }
+leone-gguf = { version = "0.5.1", path = "../leone-gguf" }
 libm = { version = "=0.2.16", default-features = false, features = ["force-soft-floats"] }
 rayon.workspace = true
 serde.workspace = true

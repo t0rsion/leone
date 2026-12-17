@@ -194,6 +194,14 @@ impl<B: Backend> Runtime<B> {
         mut allocate: impl FnMut(&mut Self) -> Result<T, RuntimeError>,
     ) -> Result<RequestWorkspaceBound, RuntimeError> {
         drop(allocate(self)?);
+        // KV reads can reuse attention scratch from the first row workspace.
+        let capacity = if self.model.weights.hybrid_layers().is_some() {
+            self.sequence_context_limit
+        } else {
+            decode_graph_bucket(self.sequence_context_limit)?
+        };
+        self.backend
+            .reserve_kv_read_workspace(self.attention_shape(capacity)?)?;
         let cached = meter.snapshot().live;
         meter.reset_peak();
         drop(allocate(self)?);

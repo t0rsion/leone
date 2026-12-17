@@ -15,6 +15,14 @@ struct ChunkedEvalRows<'a, B: Backend> {
     scored: &'a mut usize,
 }
 
+/// Overlaps validated windows by one token so each next token is scored once.
+fn eval_windows(tokens: &[u32], width: usize) -> impl Iterator<Item = (usize, &[u32])> {
+    (0..tokens.len() - 1).step_by(width - 1).map(move |start| {
+        let remaining = &tokens[start..];
+        (start, &remaining[..width.min(remaining.len())])
+    })
+}
+
 impl<B: Backend> Runtime<B> {
     /// Evaluates one exact token stream and emits full-vocabulary logits.
     ///
@@ -31,16 +39,10 @@ impl<B: Backend> Runtime<B> {
         F: FnMut(usize, &[f32]) -> Result<(), RuntimeError>,
     {
         self.validate_eval_tokens(tokens, window_tokens)?;
-        let attention_shape = self.eval_attention_shape(window_tokens)?;
-        let stride = window_tokens - 1;
+        let attention_shape = self.attention_shape(decode_graph_bucket(window_tokens)?)?;
         let (mut logits, _host_logits) = staged_logit_rows(&self.staging, 1, self.vocab_size())?;
         let mut scored = 0_usize;
-        for start in (0..tokens.len() - 1).step_by(stride) {
-            let end = start
-                .checked_add(window_tokens)
-                .map(|end| end.min(tokens.len()))
-                .ok_or(RuntimeError::SizeOverflow)?;
-            let window = &tokens[start..end];
+        for (start, window) in eval_windows(tokens, window_tokens) {
             scored = scored
                 .checked_add(self.evaluate_logits_window(
                     window,
@@ -114,20 +116,9 @@ impl<B: Backend> Runtime<B> {
     {
         self.validate_chunked_eval_tokens(tokens, window_tokens, chunk_tokens)?;
         let attention_context = decode_graph_bucket(window_tokens)?;
-        let attention_shape = AttentionShape::new(
-            self.model.config.n_head,
-            self.model.config.n_head_kv,
-            self.model.config.head_dim,
-            attention_context,
-        )?;
-        let stride = window_tokens - 1;
+        let attention_shape = self.attention_shape(attention_context)?;
         let mut scored = 0_usize;
-        for start in (0..tokens.len() - 1).step_by(stride) {
-            let end = start
-                .checked_add(window_tokens)
-                .map(|end| end.min(tokens.len()))
-                .ok_or(RuntimeError::SizeOverflow)?;
-            let window = &tokens[start..end];
+        for (start, window) in eval_windows(tokens, window_tokens) {
             let block_tokens = chunk_tokens.min(window.len());
             let ChunkedEvalWindow {
                 mut state,
@@ -223,17 +214,6 @@ impl<B: Backend> Runtime<B> {
             }
         }
         Ok(())
-    }
-
-    fn eval_attention_shape(&self, window_tokens: usize) -> Result<AttentionShape, RuntimeError> {
-        let context = decode_graph_bucket(window_tokens)?;
-        AttentionShape::new(
-            self.model.config.n_head,
-            self.model.config.n_head_kv,
-            self.model.config.head_dim,
-            context,
-        )
-        .map_err(Into::into)
     }
 
     fn evaluate_logits_window<F>(

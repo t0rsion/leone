@@ -593,6 +593,78 @@ fn cpu_dense_serve_requests_of_every_prompt_length_stay_within_their_promises() 
     send_conversation(&mut service, 7, page, page);
 }
 
+#[cfg(feature = "metal")]
+fn metal_budget_setup(model: &str, flags: &[&str]) -> ServeSetup<leone_metal::MetalBackend> {
+    let path = std::env::var(model).expect("Metal test model");
+    let mut args = vec![
+        "-m",
+        &path,
+        "--backend",
+        "metal",
+        "--sessions",
+        "4",
+        "--batch-size",
+        "1",
+        "--prefill-chunk",
+        "128",
+    ];
+    args.extend_from_slice(flags);
+    let args = parse(&args.into_iter().map(str::to_owned).collect::<Vec<_>>()).unwrap();
+    let mut backend = leone_metal::MetalBackend::new().unwrap();
+    let memory = prepare_service_memory(
+        &mut backend,
+        args.backend,
+        ServiceBudgetArgs {
+            memory: args.memory_budget,
+            host: args.host_memory_budget,
+            kv_reservation: args.kv_reservation_budget,
+        },
+    )
+    .unwrap();
+    let binding = test_serve_binding(&args);
+    build_serve_setup(backend, args, binding, memory).unwrap()
+}
+
+#[cfg(feature = "metal")]
+#[test]
+#[ignore = "requires LEONE_METAL_MODEL and an idle Metal device"]
+fn metal_dense_serve_covers_the_largest_decode_bucket() {
+    let setup = metal_budget_setup("LEONE_METAL_MODEL", &["--context-limit", "3000"]);
+    let transport = test_server_incoming_with(setup.request_timeout, setup.max_output_bytes);
+    let mut service = scheduled_service(setup);
+    let plan = planned_chat(&service.executor().server, &[1; 2049], 1);
+    let mut chat = branch_group::admit_group_plan_with_transport(&mut service, plan, transport);
+    let wire = run_queued_chat(&mut service, &mut chat);
+    assert!(wire.starts_with("HTTP/1.1 200"), "{wire}");
+    assert_within_resolved_bound(&service);
+}
+
+#[cfg(feature = "metal")]
+#[test]
+#[ignore = "requires LEONE_METAL_QWEN35_MODEL and an idle Metal device"]
+fn metal_qwen35_serve_charges_kv_scratch_once_across_sessions() {
+    let setup = metal_budget_setup(
+        "LEONE_METAL_QWEN35_MODEL",
+        &[
+            "--memory-budget-bytes",
+            "9000000000",
+            "--kv-reservation-budget-bytes",
+            "1666366257",
+        ],
+    );
+    let mut service = scheduled_service(setup);
+    let server = &service.executor().server;
+    let cached = server.memory.request_workspace.cached_bytes;
+    assert_eq!(server.memory.session_memory.total_bytes(), cached);
+    for name in ["first", "second", "first"] {
+        let plan = session_chat(&service.executor().server, &[1; 29], 2, Some(name), None);
+        send_plan(&mut service, plan);
+    }
+    let server = &service.executor().server;
+    assert!(server.sessions.contains_key("first"));
+    assert!(server.sessions.contains_key("second") || server.hibernated.contains_key("second"));
+}
+
 #[cfg(feature = "cuda")]
 #[test]
 #[ignore = "requires models/Qwen3-8B-Q4_K_M.gguf and an idle CUDA device"]

@@ -415,7 +415,6 @@ fn prepare_attention_cache(
     // Explicit preparation reserves the scratch before execution. Direct
     // callers may omit preparation; their KV owners retain the same lease.
     prepare_span_attention(backend, shape)?;
-    backend.retain_span_scratch(cache);
     span_attention_workspace(backend, shape)?
         .ok_or_else(|| BackendError::operation("attention rows", "workspace is not prepared"))
 }
@@ -737,11 +736,17 @@ fn dispatch_attention_run(
     run: AttentionRun<'_>,
     shape: AttentionShape,
 ) -> Result<(), BackendError> {
-    let workspace = prepare_attention_cache(backend, run.cache, shape)?;
-    if run.cache.spans().len() > ATTENTION_ROWS_MAX_SPANS {
-        return dispatch_gathered_attention_run(backend, query, output, run, shape, &workspace);
-    }
-    dispatch_prepared_attention_run(backend, query, output, run, shape, &workspace)
+    let cache = run.cache;
+    backend.with_span_scratch(|backend| {
+        let workspace = prepare_attention_cache(backend, cache, shape)?;
+        if cache.spans().len() > ATTENTION_ROWS_MAX_SPANS {
+            dispatch_gathered_attention_run(backend, query, output, run, shape, &workspace)
+        } else {
+            dispatch_prepared_attention_run(backend, query, output, run, shape, &workspace)
+        }
+    })?;
+    backend.span_scratch_lease().retain(cache);
+    Ok(())
 }
 
 fn dispatch_prepared_attention_run(

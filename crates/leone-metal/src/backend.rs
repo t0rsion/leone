@@ -123,6 +123,7 @@ pub struct MetalBackend {
     prefill_numerics: PrefillNumerics,
     span_scratch: Rc<RefCell<SpanScratch>>,
     span_scratch_lease: Weak<SpanScratchLease>,
+    reserved_span_scratch: Option<Rc<SpanScratchLease>>,
     hybrid_status: Option<MetalBuffer>,
     row_workspace: Option<MetalBuffer>,
     position_ring: Option<position_ring::PositionRing>,
@@ -198,6 +199,7 @@ impl MetalBackend {
             prefill_numerics: PrefillNumerics::BackendPreferred,
             span_scratch: Rc::default(),
             span_scratch_lease: Weak::new(),
+            reserved_span_scratch: None,
             hybrid_status: None,
             row_workspace: None,
             position_ring: None,
@@ -1614,27 +1616,25 @@ impl Backend for MetalBackend {
         kv_rows::kv_append_rows(self, batch)
     }
 
+    fn reserve_kv_read_workspace(&mut self, shape: AttentionShape) -> Result<(), BackendError> {
+        // A view can have one span per token.
+        let capacity = shape.max_context();
+        self.reserved_span_scratch = Some(self.prepare_span_workspace(shape, capacity, capacity)?);
+        Ok(())
+    }
+
     fn prepare_kv_read_view(
         &mut self,
         cache: KvReadView<'_, Self::Buffer>,
         shape: AttentionShape,
     ) -> Result<(), BackendError> {
         self.check_span_cache(&cache, shape)?;
-        let native = rows::native_attention_shape(shape);
-        if native || cache.spans().len() > MAX_DIRECT_KV_SPANS {
-            // A prepared native view may gain spans and cross the direct limit.
-            // Reserve its context once, before any attention calls.
-            let capacity = if native {
-                shape.max_context()
-            } else {
-                cache.mapped_tokens()
-            };
-            self.prepare_span_gather(&cache, shape, cache.mapped_tokens(), capacity)?;
+        let count = cache.spans().len();
+        if rows::native_attention_shape(shape) || count > MAX_DIRECT_KV_SPANS {
+            Self::check_gather_span_inputs(&cache, shape, cache.mapped_tokens())?;
         }
-        let count = cache.spans().len().min(MAX_DIRECT_KV_SPANS);
-        self.ensure_span_descriptor_capacity(count * SPAN_DESCRIPTOR_WORDS)?;
-        rows::prepare_span_attention(self, shape)?;
-        self.retain_span_scratch(cache);
+        self.prepare_span_workspace(shape, count, cache.mapped_tokens())?
+            .retain(cache);
         Ok(())
     }
 

@@ -1685,6 +1685,14 @@ pub trait Backend {
         Ok(())
     }
 
+    /// Reserves shared scratch for KV reads through the context limit in `shape`.
+    ///
+    /// The active allocation context owns this scratch across requests. Backends
+    /// without shared KV read scratch need no reservation.
+    fn reserve_kv_read_workspace(&mut self, _shape: AttentionShape) -> Result<(), BackendError> {
+        Ok(())
+    }
+
     /// Prepares an immutable KV view for a later attention operation.
     ///
     /// The default implementation keeps no backend state. A backend may copy
