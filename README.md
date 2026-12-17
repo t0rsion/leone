@@ -15,6 +15,7 @@ newer. Choose the macOS arm64 archive for Apple silicon. Both archives are
 unsigned. See the [archive guide](packaging/README.md) for library paths
 and checksum limits.
 
+If upgrading from v0.5.0 on Metal, check the [server memory limits](CHANGELOG.md#upgrade-from-050).
 If upgrading from v0.4, keep the old binary, session store, and plans for
 rollback. Unset `LEONE_PLAN` and use a new store. See the
 [upgrade notes](CHANGELOG.md#upgrade-from-040).
@@ -96,6 +97,10 @@ unless `--allow-remote` is set. It has no authentication or TLS.
 leone run qwen3.5:9b-atomicchat --serve \
   --bind 127.0.0.1:8080 --sessions 8 --session-store .leone-sessions
 ```
+
+Metal reserves [shared KV scratch](docs/memory-accounting.md) at startup.
+If memory is tight and each session fits in 4096 tokens, add
+`--context-limit 4096` to the server command.
 
 ```sh
 curl http://127.0.0.1:8080/v1/chat/completions \

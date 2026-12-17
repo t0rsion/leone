@@ -65,7 +65,7 @@ impl<B: Backend> Runtime<B> {
         dtype: KvCacheDtype,
     ) -> Result<KvCapacityProbe, RuntimeError> {
         let allocated_context_tokens = self.validate_probe_context(context_tokens)?;
-        let shape = self.probe_attention_shape(allocated_context_tokens)?;
+        let shape = self.attention_shape(allocated_context_tokens)?;
         let layers = self
             .model
             .weights
@@ -102,19 +102,6 @@ impl<B: Backend> Runtime<B> {
             });
         }
         decode_graph_bucket(context_tokens).map_err(Into::into)
-    }
-
-    fn probe_attention_shape(
-        &self,
-        allocated_context_tokens: usize,
-    ) -> Result<AttentionShape, RuntimeError> {
-        AttentionShape::new(
-            self.model.config.n_head,
-            self.model.config.n_head_kv,
-            self.model.config.head_dim,
-            allocated_context_tokens,
-        )
-        .map_err(Into::into)
     }
 
     fn probe_cache_bytes(

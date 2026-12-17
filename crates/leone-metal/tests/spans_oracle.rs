@@ -859,6 +859,143 @@ fn failed_span_gather_replacement_restores_ledger_baseline() {
 }
 
 #[test]
+fn failed_decode_resize_preserves_a_prepared_gather() {
+    let Some(mut metal) = metal_backend() else {
+        return;
+    };
+    let shape = AttentionShape::new(1, 1, 1, 5).unwrap();
+    let caches = five_full_gather_segments(&mut metal, shape, 1, 1, 2);
+    let spans = five_full_span_view(&caches, 1);
+    let cache = KvReadView::new(&spans).unwrap();
+    let query = upload_f32(&mut metal, &[0.75]);
+    let mut output = metal.allocate(BufferLayout::f32(1).unwrap()).unwrap();
+    let larger = AttentionShape::new(1, 1, 2, 5).unwrap();
+    let other = five_full_gather_segments(&mut metal, larger, 1, 3, 4);
+    let other_spans = five_full_span_view(&other, 1);
+    let other_query = upload_f32(&mut metal, &[0.25, -0.5]);
+    let mut other_output = metal.allocate(BufferLayout::f32(2).unwrap()).unwrap();
+    metal.prepare_kv_read_view(cache, shape).unwrap();
+    let position = leone::Position::Host(4);
+    metal
+        .attention_decode_spans(&query, cache, &mut output, shape, position)
+        .unwrap();
+    let expected = read_f32(&mut metal, &output, 1);
+    let budget = MemoryBudget::limited(metal.memory_accounting().live_bytes).unwrap();
+    metal.set_memory_budget(budget).unwrap();
+    let error = metal
+        .attention_decode_spans(
+            &other_query,
+            KvReadView::new(&other_spans).unwrap(),
+            &mut other_output,
+            larger,
+            position,
+        )
+        .unwrap_err();
+    assert!(matches!(
+        error,
+        leone::BackendError::Memory(leone::MemoryError::BudgetExceeded { .. })
+    ));
+    let failed = metal.memory_accounting();
+    metal
+        .attention_decode_spans(&query, cache, &mut output, shape, position)
+        .unwrap();
+    assert_eq!(metal.memory_accounting().allocations, failed.allocations);
+    assert_eq!(expected, read_f32(&mut metal, &output, 1));
+}
+
+#[test]
+fn reserved_kv_workspace_survives_independent_caches_without_growth() {
+    let Some(mut metal) = metal_backend() else {
+        return;
+    };
+    let shape = AttentionShape::new(1, 1, 32, 5).unwrap();
+    metal.reserve_kv_read_workspace(shape).unwrap();
+    let reserved = metal.memory_accounting();
+    for seed in [1, 2] {
+        let caches = five_full_gather_segments(&mut metal, shape, 1, seed, seed + 2);
+        let spans = five_full_span_view(&caches, 1);
+        let before = metal.memory_accounting();
+        for count in [1, 4, 5] {
+            let view = KvReadView::new(&spans[..count]).unwrap();
+            metal.prepare_kv_read_view(view, shape).unwrap();
+        }
+        assert_eq!(metal.memory_accounting().allocations, before.allocations);
+        drop(caches);
+        metal.synchronize().unwrap();
+        assert_eq!(metal.memory_accounting().live_bytes, reserved.live_bytes);
+    }
+}
+
+#[test]
+fn failed_gather_growth_keeps_the_prepared_direct_view() {
+    let Some(mut metal) = metal_backend() else {
+        return;
+    };
+    let shape = AttentionShape::new(1, 1, 2, 5).unwrap();
+    let caches = five_full_gather_segments(&mut metal, shape, 1, 1, 2);
+    let spans = five_full_span_view(&caches, 1);
+    let direct = KvReadView::new(&spans[..1]).unwrap();
+    metal.prepare_kv_read_view(direct, shape).unwrap();
+    let baseline = metal.memory_accounting();
+    let pair = 2 * BufferLayout::f16(shape.cache_elements().unwrap())
+        .unwrap()
+        .bytes();
+    let budget = baseline.live_bytes + u64::try_from(pair).unwrap();
+    metal
+        .set_memory_budget(MemoryBudget::limited(budget).unwrap())
+        .unwrap();
+    let gathered = KvReadView::new(&spans).unwrap();
+    assert!(matches!(
+        metal.prepare_kv_read_view(gathered, shape),
+        Err(leone::BackendError::Memory(
+            leone::MemoryError::BudgetExceeded { .. }
+        ))
+    ));
+    let failed = metal.memory_accounting();
+    assert_eq!(failed.live_bytes, baseline.live_bytes);
+    assert_eq!(failed.reserved_bytes, baseline.reserved_bytes);
+    metal.prepare_kv_read_view(direct, shape).unwrap();
+    assert_eq!(metal.memory_accounting().allocations, failed.allocations);
+}
+
+#[test]
+fn failed_span_descriptor_reservation_releases_new_gather_pair() {
+    let Some(mut metal) = metal_backend() else {
+        return;
+    };
+    let shape = AttentionShape::new(1, 1, 32, 5).unwrap();
+    let empty = metal.memory_accounting();
+    let caches = five_full_gather_segments(&mut metal, shape, 1, 0x4b45_5933, 0x5641_4c33);
+    let baseline = metal.memory_accounting();
+    let pair_bytes = 2 * BufferLayout::f16(shape.cache_elements().unwrap())
+        .unwrap()
+        .bytes();
+    let budget = baseline.live_bytes + u64::try_from(pair_bytes).unwrap();
+    metal
+        .set_memory_budget(MemoryBudget::limited(budget).unwrap())
+        .unwrap();
+    let spans = five_full_span_view(&caches, 1);
+    let view = KvReadView::new(&spans).unwrap();
+    for _ in 0..2 {
+        assert!(matches!(
+            metal.prepare_kv_read_view(view, shape),
+            Err(leone::BackendError::Memory(
+                leone::MemoryError::BudgetExceeded { .. }
+            ))
+        ));
+        let failed = metal.memory_accounting();
+        assert_eq!(failed.live_bytes, baseline.live_bytes);
+        assert_eq!(failed.reserved_bytes, baseline.reserved_bytes);
+    }
+
+    metal.set_memory_budget(MemoryBudget::Unlimited).unwrap();
+    metal.prepare_kv_read_view(view, shape).unwrap();
+    assert!(metal.memory_accounting().live_bytes > budget);
+    drop(caches);
+    assert_eq!(metal.memory_accounting().live_bytes, empty.live_bytes);
+}
+
+#[test]
 fn odd_head_dim_spans_match_cpu_when_f16_copy_is_two_bytes() {
     let Some(mut metal) = metal_backend() else {
         return;

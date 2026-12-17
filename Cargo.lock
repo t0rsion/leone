@@ -453,7 +453,7 @@ dependencies = [
 
 [[package]]
 name = "leone"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "gmp-mpfr-sys",
  "half",
@@ -473,7 +473,7 @@ dependencies = [
 
 [[package]]
 name = "leone-cli"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "ctrlc",
  "ed25519-dalek",
@@ -494,7 +494,7 @@ dependencies = [
 
 [[package]]
 name = "leone-cuda"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "half",
  "leone",
@@ -507,7 +507,7 @@ dependencies = [
 
 [[package]]
 name = "leone-gguf"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "half",
  "proptest",
@@ -520,7 +520,7 @@ dependencies = [
 
 [[package]]
 name = "leone-metal"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "cc",
  "half",
@@ -533,7 +533,7 @@ dependencies = [
 
 [[package]]
 name = "leone-receipt"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "ed25519-dalek",
  "jiff",

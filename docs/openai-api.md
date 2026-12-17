@@ -241,7 +241,7 @@ can reuse its state only if all retained token IDs still match.
 
 Start the server with `--sessions 8 --context-limit 12288`. On slower
 hardware, add `--request-timeout-ms 600000` for long prompts. Run this example
-from the repository root with the [OpenAI Python client](../README.md#serve-chat-completions).
+from the repository root with the [OpenAI Python client](../README.md#run-a-local-server).
 
 ```python
 from pathlib import Path

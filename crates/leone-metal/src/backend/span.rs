@@ -9,8 +9,29 @@ pub(super) struct SpanScratch {
     gather_dimensions: Option<(usize, usize)>,
 }
 
+impl SpanScratch {
+    fn shared_handles(&self) -> Self {
+        Self {
+            descriptors: self.descriptors.as_ref().map(MetalBuffer::shared_handle),
+            attention: self.attention.as_ref().map(MetalBuffer::shared_handle),
+            gather_key: self.gather_key.as_ref().map(MetalBuffer::shared_handle),
+            gather_value: self.gather_value.as_ref().map(MetalBuffer::shared_handle),
+            gather_dimensions: self.gather_dimensions,
+        }
+    }
+}
+
 // Prepared KV allocations share this lease, including their prefix handles.
 pub(super) struct SpanScratchLease(Rc<RefCell<SpanScratch>>);
+
+impl SpanScratchLease {
+    pub(super) fn retain(self: &Rc<Self>, cache: KvReadView<'_, MetalBuffer>) {
+        for span in cache.spans() {
+            *span.key().span_scratch.borrow_mut() = Some(Rc::clone(self));
+            *span.value().span_scratch.borrow_mut() = Some(Rc::clone(self));
+        }
+    }
+}
 
 impl Drop for SpanScratchLease {
     fn drop(&mut self) {
@@ -203,7 +224,7 @@ impl MetalBackend {
         )
     }
 
-    fn check_gather_span_inputs(
+    pub(super) fn check_gather_span_inputs(
         cache: &KvReadView<'_, MetalBuffer>,
         shape: AttentionShape,
         visible_end: usize,
@@ -355,16 +376,51 @@ impl MetalBackend {
         Ok(gather_shape)
     }
 
-    pub(super) fn retain_span_scratch(&mut self, cache: KvReadView<'_, MetalBuffer>) {
-        let lease = self
-            .span_scratch_lease
-            .upgrade()
-            .unwrap_or_else(|| Rc::new(SpanScratchLease(Rc::clone(&self.span_scratch))));
-        for span in cache.spans() {
-            *span.key().span_scratch.borrow_mut() = Some(Rc::clone(&lease));
-            *span.value().span_scratch.borrow_mut() = Some(Rc::clone(&lease));
+    /// Keeps leased buffers usable if preparation or a direct dispatch fails.
+    pub(super) fn with_span_scratch(
+        &mut self,
+        operation: impl FnOnce(&mut Self) -> Result<(), BackendError>,
+    ) -> Result<(), BackendError> {
+        // Unleased scratch can be freed before a replacement to fit a tight budget.
+        let previous = if self.span_scratch_lease.strong_count() == 0 {
+            SpanScratch::default()
+        } else {
+            self.span_scratch.borrow().shared_handles()
+        };
+        let result = operation(self);
+        if result.is_err() {
+            *self.span_scratch.borrow_mut() = previous;
         }
+        result
+    }
+
+    pub(super) fn prepare_span_workspace(
+        &mut self,
+        shape: AttentionShape,
+        spans: usize,
+        mapped: usize,
+    ) -> Result<Rc<SpanScratchLease>, BackendError> {
+        self.with_span_scratch(|backend| {
+            // A native view can gain spans and cross the direct limit after preparation.
+            if rows::native_attention_shape(shape) {
+                backend.ensure_span_gather_capacity(shape, shape.max_context())?;
+            } else if spans > MAX_DIRECT_KV_SPANS {
+                backend.ensure_span_gather_capacity(shape, mapped)?;
+            }
+            let count = spans.min(MAX_DIRECT_KV_SPANS);
+            backend.ensure_span_descriptor_capacity(count * SPAN_DESCRIPTOR_WORDS)?;
+            rows::prepare_span_attention(backend, shape)
+        })?;
+        Ok(self.span_scratch_lease())
+    }
+
+    pub(super) fn span_scratch_lease(&mut self) -> Rc<SpanScratchLease> {
+        if let Some(lease) = self.span_scratch_lease.upgrade() {
+            return lease;
+        }
+        let lease = Rc::new(SpanScratchLease(Rc::clone(&self.span_scratch)));
         self.span_scratch_lease = Rc::downgrade(&lease);
+        lease
     }
 
     pub(super) fn prepare_span_descriptors(

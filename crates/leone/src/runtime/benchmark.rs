@@ -288,13 +288,7 @@ impl<B: Backend> Runtime<B> {
             });
         }
         let context_bucket = decode_graph_bucket(requested_context)?;
-        AttentionShape::new(
-            self.model.config.n_head,
-            self.model.config.n_head_kv,
-            self.model.config.head_dim,
-            context_bucket,
-        )
-        .map_err(Into::into)
+        self.attention_shape(context_bucket)
     }
 
     fn prepare_benchmark_decode_graph(
@@ -382,7 +376,7 @@ impl<B: Backend> Runtime<B> {
         chunk_tokens: usize,
     ) -> Result<PrefillBenchmarkRun, RuntimeError> {
         let context_bucket = self.validate_benchmark_prompt(prompt_tokens)?;
-        let attention_shape = self.benchmark_attention_shape(context_bucket)?;
+        let attention_shape = self.attention_shape(context_bucket)?;
         let BenchmarkState {
             mut state,
             mut activations,
@@ -432,19 +426,6 @@ impl<B: Backend> Runtime<B> {
             });
         }
         decode_graph_bucket(prompt_tokens.len()).map_err(Into::into)
-    }
-
-    fn benchmark_attention_shape(
-        &self,
-        context_bucket: usize,
-    ) -> Result<AttentionShape, RuntimeError> {
-        AttentionShape::new(
-            self.model.config.n_head,
-            self.model.config.n_head_kv,
-            self.model.config.head_dim,
-            context_bucket,
-        )
-        .map_err(Into::into)
     }
 
     fn prepare_benchmark_state(
@@ -706,13 +687,7 @@ impl<B: Backend> Runtime<B> {
             });
         }
         let context_bucket = decode_graph_bucket(requested_context)?;
-        AttentionShape::new(
-            self.model.config.n_head,
-            self.model.config.n_head_kv,
-            self.model.config.head_dim,
-            context_bucket,
-        )
-        .map_err(Into::into)
+        self.attention_shape(context_bucket)
     }
 
     fn run_cold_prefill_history(
@@ -1110,13 +1085,7 @@ impl<B: Backend> Runtime<B> {
             });
         }
         let context_bucket = decode_graph_bucket(requested_context)?;
-        AttentionShape::new(
-            self.model.config.n_head,
-            self.model.config.n_head_kv,
-            self.model.config.head_dim,
-            context_bucket,
-        )
-        .map_err(Into::into)
+        self.attention_shape(context_bucket)
     }
 
     fn run_sequential_characterization(
@@ -1254,13 +1223,7 @@ impl<B: Backend> Runtime<B> {
                 capacity: self.model.config.context_length,
             });
         }
-        AttentionShape::new(
-            self.model.config.n_head,
-            self.model.config.n_head_kv,
-            self.model.config.head_dim,
-            decode_graph_bucket(context).map_err(RuntimeError::from)?,
-        )
-        .map_err(Into::into)
+        self.attention_shape(decode_graph_bucket(context)?)
     }
 
     fn run_sequential_verify_characterization(

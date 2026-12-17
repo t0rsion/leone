@@ -39,6 +39,9 @@ the Qwen3.5 GGUF above. The dense tests use Llama 3.2 and Qwen3 separately.
 cargo +1.92 test --release -p leone-metal
 cargo +1.92 test -p leone-cli --no-default-features --features metal
 LEONE_METAL_MODEL=models/Llama-3.2-1B-Instruct-Q4_K_M.gguf \
+  cargo +1.92 test --release -p leone-cli --no-default-features --features metal -- \
+  --ignored serve_budget::metal_ --test-threads=1
+LEONE_METAL_MODEL=models/Llama-3.2-1B-Instruct-Q4_K_M.gguf \
   cargo +1.92 test --release -p leone-metal -- \
   --ignored --skip qwen_metal_ --test-threads=1
 LEONE_METAL_MODEL=models/Qwen3-8B-Q4_K_M.gguf \

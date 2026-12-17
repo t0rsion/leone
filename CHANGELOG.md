@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.5.1 - 2026-12-17
+
+### Fixed
+
+- Reserve shared Metal KV scratch at server startup. A short first request
+  could return HTTP 500 when the session budget could not also cover this
+  scratch.
+- Release partial Metal KV allocations after a failed preparation. A retry
+  can reuse the previous view without allocating its buffers again.
+
+### Upgrade from 0.5.0
+
+The Metal server holds this scratch until shutdown. If the workspace
+exceeds the memory budget at startup, reduce `--context-limit`.
+If `--kv-reservation-budget-bytes` exceeds the new maximum, lower it
+or omit it for automatic sizing.
+
 ## 0.5.0 - 2026-12-16
 
 ### Added

@@ -32,6 +32,16 @@ earlier class peaks remain recorded.
 samples. Samples include `logical_reserved_kv_bytes` separately. The response
 reports dropped event and sample counts when its bounded history fills.
 
+The Metal server reserves KV read scratch once at startup. The gather
+buffers hold F16 keys and values for the configured context. Dense models
+round this capacity up to a power of two with a minimum of 512 tokens.
+Qwen3.5 uses the exact context limit. Sessions share the buffers, which
+stay in `backend_scratch` until shutdown.
+
+The server subtracts this space before it sets the maximum
+`--kv-reservation-budget-bytes`. If an explicit value exceeds that maximum,
+startup fails. Omit the flag for automatic sizing.
+
 Hybrid admission reserves host space for sequence metadata and session leases
 before the first token. Forks and checkpoints draw on the reservation. When a
 request ends, the tracker releases unused capacity. Retained sessions keep
